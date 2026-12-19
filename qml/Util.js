@@ -437,14 +437,16 @@ var HutspotMenuItem = {
     ShowTopStuffPage: 8,
     ShowHistoryPage: 9,
     ShowRecommendedPage: 10,
-    ShowHelp: 11
+    ShowHelp: 11,
+    ShowSpokenAudioPage: 12
 }
 
 var HutspotPage = {
     Album: 0,
     Artist: 1,
     Playlist: 2,
-    GenreMoodPlaylist: 3
+    GenreMoodPlaylist: 3,
+    SpokenAudio: 4
 }
 
 var PlaylistEventType = {
