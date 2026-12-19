@@ -1,0 +1,62 @@
+.pragma library
+
+// Convert search results and saved library wrappers to the same plain data model.
+function validId(value) {
+    return typeof value === "string" && /^[A-Za-z0-9]+$/.test(value)
+}
+
+function names(list) {
+    if (!Array.isArray(list)) return ""
+    return list.map(function (item) { return item && item.name || "" }).filter(Boolean).join(", ")
+}
+
+function normalize(raw, fallbackKind) {
+    if (!raw) return null
+    var item = raw.audiobook || raw.show || raw.episode || raw.chapter || raw
+    // A full episode may contain a nested show: only unwrap saved-item wrappers.
+    if (raw.id) item = raw
+    if (!validId(item.id)) return null
+    var kind = item.type || fallbackKind
+    if (["audiobook", "show", "episode", "chapter"].indexOf(kind) < 0) kind = fallbackKind
+    if (["audiobook", "show", "episode", "chapter"].indexOf(kind) < 0) return null
+    var parentKind = item.show || item.audiobook || {}
+    var duration = Math.max(0, Number(item.duration_ms) || 0)
+    var point = item.resume_point || {}
+    var resume = point.fully_played ? 0 : Math.max(0, Number(point.resume_position_ms) || 0)
+    if (duration && resume >= duration) resume = 0
+    var image = item.images && item.images[0] || parentKind.images && parentKind.images[0]
+    var uri = typeof item.uri === "string" && /^spotify:(audiobook|show|episode|chapter):[A-Za-z0-9]+$/.test(item.uri) ? item.uri : ""
+    var link = item.external_urls && item.external_urls.spotify
+    if (typeof link !== "string" || !/^https:\/\/open\.spotify\.com\//.test(link))
+        link = "https://open.spotify.com/" + kind + "/" + item.id
+    return {
+        itemId: item.id, kind: kind, title: item.name || "",
+        subtitle: names(item.authors) || item.publisher || parentKind.name || "",
+        description: item.description || "",
+        imageUrl: image && image.url || "", uri: uri, externalUrl: link,
+        duration: duration, resume: resume, completed: point.fully_played === true,
+        playable: item.is_playable !== false && !(item.restrictions && item.restrictions.reason),
+        chapterNumber: Number(item.chapter_number) || 0
+    }
+}
+
+function collection(kind) {
+    return kind === "audiobook" || kind === "show"
+}
+
+function durationText(ms) {
+    var total = Math.floor(Math.max(0, ms) / 1000)
+    var seconds = total % 60
+    var minutes = Math.floor(total / 60) % 60
+    var hours = Math.floor(total / 3600)
+    return (hours ? hours + ":" + (minutes < 10 ? "0" : "") : "") +
+        minutes + ":" + (seconds < 10 ? "0" : "") + seconds
+}
+
+function playbackOptions(entry, deviceId, resume) {
+    if (!entry || collection(entry.kind) || !entry.playable ||
+        !/^spotify:(episode|chapter):[A-Za-z0-9]+$/.test(entry.uri)) return null
+    var options = { uris: [entry.uri], position_ms: resume ? entry.resume : 0 }
+    if (deviceId && String(deviceId) !== "-1") options.device_id = String(deviceId)
+    return options
+}
