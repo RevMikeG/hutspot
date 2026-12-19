@@ -2,8 +2,15 @@
 #define SPOTIFY_H
 
 #include <QObject>
-
-#include "o2/o2spotify.h"
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QPointer>
+#include <QSettings>
+#include <QTcpServer>
+#include <QTcpSocket>
+#include <QTimer>
+#include <QUrl>
+#include <QVariantMap>
 
 class Spotify : public QObject
 {
@@ -19,25 +26,35 @@ signals:
     void refreshFinished(int errorCode, QString errorString);
     void openBrowser(const QUrl &url);
     void closeBrowser();
+    void authenticationError(const QString &message);
 
 public slots:
-    Q_INVOKABLE void doO2Auth(const QString &scope);
-    Q_INVOKABLE QString getUserName();
-    Q_INVOKABLE QString getToken();
-    Q_INVOKABLE void refreshToken();
-    Q_INVOKABLE int getExpires();
-    Q_INVOKABLE bool isLinked();
-
-private slots:
-    void onLinkedChanged();
-    void onLinkingSucceeded();
-    void onLinkingFailed();
-    void onOpenBrowser(const QUrl &url);
-    void onCloseBrowser();
-    void onRefreshFinished(QNetworkReply::NetworkError error, QString errorString);
+    void doO2Auth(const QString &scope);
+    void cancelLogin();
+    QString getUserName();
+    QString getToken();
+    void refreshToken();
+    int getExpires();
+    bool isLinked();
+    QString clientId() const;
+    bool setClientId(const QString &value);
 
 private:
-    O2Spotify * o2Spotify;
+    void acceptConnections();
+    void readCallback(QTcpSocket *socket);
+    void respond(QTcpSocket *socket, int status, const QByteArray &message);
+    void postToken(const QByteArray &body, bool refreshing);
+    void finishToken(QNetworkReply *reply, bool refreshing);
+    void stopCallback();
+    void fail(const QString &message, bool refreshing = false);
+    void saveRefreshToken();
+    void clearSession();
+    QSettings settings_;
+    QNetworkAccessManager network_;
+    QTcpServer server_;
+    QTimer loginTimeout_;
+    QPointer<QNetworkReply> pending_;
+    QString clientId_, accessToken_, refreshToken_, state_, verifier_;
+    int expires_ = 0;
 };
-
-#endif // SPOTIFY_H
+#endif
