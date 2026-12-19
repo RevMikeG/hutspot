@@ -27,6 +27,16 @@ Page {
     }
 
     SilicaListView {
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
+            MenuItem {
+                text: qsTr("Clear History")
+                onClicked: app.clearHistory()
+            }
+        }
         id: listView
         model: searchModel
 
@@ -48,13 +58,6 @@ Page {
                 width: parent.width
                 title: qsTr("History")
                 MenuButton {}
-            }
-
-            PullDownMenu {
-                MenuItem {
-                    text: qsTr("Clear History")
-                    onClicked: app.clearHistory()
-                }
             }
 
         }

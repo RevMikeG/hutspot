@@ -205,6 +205,10 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
+            MenuItem {
                 text: qsTr("Choose playback device")
                 onClicked: chooseDevice()
             }

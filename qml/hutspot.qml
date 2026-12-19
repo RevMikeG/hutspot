@@ -209,6 +209,14 @@ ApplicationWindow {
 
     property int _attachedPage: 0 // 0 for playingPage, 1 for navigationMenuPage
 
+    function openMainMenu() {
+        var dialog = pageStack.push(Qt.resolvedUrl("components/NavigationMenuDialog.qml"))
+        dialog.done.connect(function() {
+            if (dialog.selectedMenuItem > -1)
+                app.doSelectedMenuItem(dialog.selectedMenuItem)
+        })
+    }
+
     function showPage(pageName) {
         var page
         switch(pageName) {

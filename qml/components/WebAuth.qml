@@ -11,32 +11,37 @@ Page {
     property real scale: 1.0
     allowedOrientations: Orientation.All
 
-    PageHeader {
-        id: pHeader
-        width: parent.width
-        title: qsTr("Authorization")
-        anchors.horizontalCenter: parent.horizontalCenter
-    }
+    SilicaFlickable {
+        anchors.fill: parent
+        contentHeight: height
 
-    /*PullDownMenu {
-        MenuItem {
-            text: qsTr("Close")
-            // sometimes onCloseBrowser is not fired so we need another
-            // way to continue
-            onClicked: app.loadFirstPage()
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
         }
-    }*/
 
-    WebView {
-        id: webView
-
-        y: pHeader.height + Theme.paddingLarge
-        width: parent.width - 2*Theme.paddingLarge
-        x: parent.x+Theme.paddingLarge
-        height: parent.height - pHeader.height - 2*Theme.paddingLarge
-        //experimental.preferences.developerExtrasEnabled: true
-        //experimental.preferences.navigatorQtObjectEnabled: true
+        PageHeader {
+            id: pHeader
+            width: parent.width
+            title: qsTr("Authorization")
+            anchors.horizontalCenter: parent.horizontalCenter
+        }
 
 
+
+        WebView {
+            id: webView
+
+            y: pHeader.height + Theme.paddingLarge
+            width: parent.width - 2*Theme.paddingLarge
+            x: parent.x+Theme.paddingLarge
+            height: parent.height - pHeader.height - 2*Theme.paddingLarge
+            //experimental.preferences.developerExtrasEnabled: true
+            //experimental.preferences.navigatorQtObjectEnabled: true
+
+
+        }
     }
 }

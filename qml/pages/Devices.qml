@@ -34,6 +34,10 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
+            MenuItem {
                 text: qsTr("Register Librespot Credentials")
                 visible: !app.useSoloist
                 onClicked: app.librespot.registerCredentials()

@@ -26,3 +26,6 @@ jobs:
 
       - name: Test Soloist playback-state and target routing
         run: node tests/soloist-state.test.js
+
+      - name: Check page navigation menus
+        run: node tests/main-menu.test.js

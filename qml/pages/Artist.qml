@@ -43,6 +43,10 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
+            MenuItem {
                 text: qsTr("Load Artist About Page in Browser")
                 visible: currentArtist && currentArtist.external_urls["spotify"]
                 onClicked: Qt.openUrlExternally(currentArtist.external_urls["spotify"] + "/about")

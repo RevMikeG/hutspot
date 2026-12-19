@@ -9,6 +9,13 @@ import Sailfish.Silica 1.0
 
 Page {
     SilicaFlickable {
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
+        }
+
         anchors.fill: parent
         contentHeight: column.height
 

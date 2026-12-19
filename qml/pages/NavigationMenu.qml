@@ -78,6 +78,13 @@ Page {
     }
 
     SilicaListView {
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Main menu")
+                onClicked: app.openMainMenu()
+            }
+        }
+
         id: listView
          model: menuModel
 
