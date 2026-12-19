@@ -17,14 +17,14 @@ Item {
     }
 
     function getCoverArt(defaultValue, ignoreContext) {
-        if (ignoreContext) {
+        if (ignoreContext || playbackState.spoken) {
             if (playbackState.coverArtUrl)
                 return playbackState.coverArtUrl
             return defaultValue
         }
 
         if (playbackState.contextDetails)
-            if (playbackState.contextDetails.images)
+            if (playbackState.contextDetails.images && playbackState.contextDetails.images.length)
                 return playbackState.contextDetails.images[0].url
         return defaultValue;
     }
@@ -45,7 +45,7 @@ Item {
         repeat: true
         onTriggered: {
             // pretend progress (ms), refresh() will set the actual value
-            if (playbackState.is_playing) {
+            if (playbackState.is_playing && playbackState.item) {
                 if (playbackState.progress_ms < playbackState.item.duration_ms) {
                     playbackState.progress_ms += 1000
                 } else
@@ -54,7 +54,7 @@ Item {
 
             // close to switching tracks so refresh every time
             // also reload playbackState if we haven't done it in a long time
-            if(playbackState.is_playing
+            if(playbackState.is_playing && playbackState.item
                && (playbackState.item.duration_ms - playbackState.progress_ms) < 3000) {
                 refreshPlaybackState()
                 refreshCount = 0
@@ -285,7 +285,7 @@ Item {
         _waitForPlaybackState = true
         var oldContextId = playbackState.context ? playbackState.context.uri : undefined;
 
-        Spotify.getMyCurrentPlaybackState({}, function (error, state) {
+        Spotify.getMyCurrentPlaybackState({additional_types: 'track,episode'}, function (error, state) {
             _waitForPlaybackState = false
             if(_ignorePlaybackState) {
                 _ignorePlaybackState = false
@@ -294,7 +294,9 @@ Item {
 
             if (state) {
                 playbackState.importState(state)
-                if (state.context && state.context.uri !== oldContextId) {
+                if (playbackState.spoken || !state.context) {
+                    playbackState.contextDetails = null
+                } else if (state.context && state.context.uri !== oldContextId) {
                     var cid = Util.getIdFromURI(playbackState.context.uri)
                     switch (state.context.type) {
                         case 'album':
