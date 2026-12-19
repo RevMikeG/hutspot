@@ -152,4 +152,4 @@ INCLUDEPATH += src/qmdnsengine
 
 PKGCONFIG += openssl
 
-CONFIG += console
+CONFIG += console c++11
