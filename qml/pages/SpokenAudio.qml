@@ -144,7 +144,6 @@ Page {
         busy = true
         feedback = ""
         if (local) {
-            app.controller.selectLocalPlayback(item)
             app.soloist.playSpoken(item.uri, options.position_ms, function(error) {
                 busy = false
                 if (error) feedback = error
