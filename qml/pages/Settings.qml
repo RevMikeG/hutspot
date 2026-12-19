@@ -30,7 +30,7 @@ Page {
         PushUpMenu {
             MenuItem {
                 text: qsTr("Login")
-                onClicked: spotify.doO2Auth(Spotify._scope, app.auth_using_browser.value)
+                onClicked: spotify.doO2Auth(Spotify._scope)
             }
             MenuItem {
                 text: qsTr("Refresh Token")
@@ -224,14 +224,33 @@ Page {
                 }
             }
 
-            TextSwitch {
-                id: auth_using_browser
-                text: qsTr("Authorize using Browser")
-                description: qsTr("Use external Browser to login at Spotify")
-                checked: app.auth_using_browser.value
-                onCheckedChanged: {
-                    app.auth_using_browser.value = checked
-                    app.auth_using_browser.sync()
+            SectionHeader { text: qsTr("Spotify authentication") }
+
+            TextField {
+                id: spotifyClientId
+                width: parent.width
+                label: qsTr("Spotify client ID")
+                placeholderText: label
+                text: spotify.clientId()
+                inputMethodHints: Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
+            }
+
+            Label {
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                x: Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                text: qsTr("If the original client ID no longer works, enter your own Spotify developer client ID. Register http://127.0.0.1:8888/ as the redirect URI. No client secret is needed.")
+            }
+
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Save and sign in")
+                onClicked: {
+                    if (spotify.setClientId(spotifyClientId.text)) {
+                        spotifyClientId.text = spotify.clientId()
+                        spotify.doO2Auth(Spotify._scope)
+                    }
                 }
             }
 
