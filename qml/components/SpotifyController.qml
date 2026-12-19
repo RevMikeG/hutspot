@@ -463,7 +463,10 @@ Item {
                 return
             }
 
-            if (localTransport && app.soloist.snapshot && app.soloist.snapshot.is_active) return
+            if (localSelected && app.soloist.snapshot && app.soloist.snapshot.is_active) {
+                updateLocalState(app.soloist.snapshot)
+                return
+            }
             if (state) {
                 playbackState.importState(state)
                 if (playbackState.spoken || !state.context) {
