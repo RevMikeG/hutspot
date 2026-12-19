@@ -34,16 +34,18 @@ Item {
         onPreviousRequested: app.controller.previous()
     }
     onItemChanged: {
-        artistsString = Util.createItemsString(item.artists, qsTr("no artist known"))
-        if (item.album.images && item.album.images.length > 0)
-            coverArtUrl = item.album.images[0].url;
-        else coverArtUrl = "";
+        var current = item || {}
+        var parent = current.show || current.audiobook || current.album || {}
+        artistsString = (current.type === "episode" || current.type === "chapter" || current.type === "audiobook") ? (parent.name || parent.publisher || qsTr("Spoken audio")) : Util.createItemsString(current.artists || [], qsTr("no artist known"))
+        var images = current.images && current.images.length ? current.images : parent.images || []
+        coverArtUrl = images.length ? images[0].url : ""
 
         var metadata = {}
-        metadata[Mpris.metadataToString(Mpris.Title)] = item.name
+        metadata[Mpris.metadataToString(Mpris.Title)] = current.name || ""
         metadata[Mpris.metadataToString(Mpris.Artist)] = artistsString
         mprisPlayer.metadata = metadata
     }
+    readonly property bool spoken: !!item && (item.type === "episode" || item.type === "chapter" || item.type === "audiobook")
     property string artistsString: ""
     property string coverArtUrl: ""
 
@@ -87,6 +89,6 @@ Item {
         timestamp = state.timestamp;
         progress_ms = state.progress_ms;
         is_playing = state.is_playing;
-        item = state.item;
+        item = state.item || {id: -1, duration_ms: 0, name: "", artists: [], album: {name: "", images: []}};
     }
 }
