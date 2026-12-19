@@ -240,9 +240,12 @@ ApplicationWindow {
             page = pageStack.push(Qt.resolvedUrl("pages/Search.qml"))
             break;
         case 'SpokenAudioPage':
-            pageStack.clear()
-            page = pageStack.push(Qt.resolvedUrl("pages/SpokenAudio.qml"))
-            break;
+            // Spoken audio is a child of the current browsing page, not an app root.
+            if (pageStack.currentPage && pageStack.currentPage.objectName === "SpokenAudioPage" &&
+                    !pageStack.currentPage.detail)
+                return
+            pushPage(Util.HutspotPage.SpokenAudio, {})
+            return;
         case 'GenreMoodPage':
             pageStack.clear()
             page = pageStack.push(Qt.resolvedUrl("pages/GenreMood.qml"))
@@ -287,7 +290,10 @@ ApplicationWindow {
             pageUrl = Qt.resolvedUrl("pages/Search.qml")
             break;
         case 'SpokenAudioPage':
-            pageUrl = Qt.resolvedUrl("pages/SpokenAudio.qml")
+            // Migrate the saved root from older releases to a navigable page.
+            firstPage.value = "SearchPage"
+            firstPage.sync()
+            pageUrl = Qt.resolvedUrl("pages/Search.qml")
             break;
         case 'GenreMoodPage':
             pageUrl = Qt.resolvedUrl("pages/GenreMood.qml")

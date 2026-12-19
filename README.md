@@ -111,3 +111,14 @@ sfdk build
 This integration is experimental until native execution, pairing and audible
 playback have been confirmed on a Jolla. In particular, check the downloaded
 binary's glibc/runtime requirements before attempting setup.
+
+
+### 0.8-2 spoken-audio corrections
+
+The spoken-audio page has an explicit Back action and is no longer a saved app
+root. Existing saved spoken-audio roots migrate to Search. Spotify Connect
+device IDs are refreshed before remote spoken-audio play requests. On Jolla,
+the optional official Soloist control interface can be used for episodes and
+chapters rather than relying on the Web API's documented track playback.
+See [local spoken-audio setup](docs/soloist.md#optional-local-spoken-audio-playback-08-2).
+The new path requires on-device playback and resume testing.

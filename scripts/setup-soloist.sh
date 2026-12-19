@@ -7,8 +7,8 @@ if [ "$(id -u)" -eq 0 ]; then
     echo "Run as your ordinary Sailfish user, not root." >&2
     exit 1
 fi
-if [ "$#" -ne 1 ] || [ ! -f "${1:-}" ] || [ ! -x "${1:-}" ]; then
-    echo "Usage: sh scripts/setup-soloist.sh /path/to/extracted/soloist" >&2
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ] || [ ! -f "${1:-}" ] || [ ! -x "${1:-}" ]; then
+    echo "Usage: sh scripts/setup-soloist.sh /path/to/extracted/soloist [--local-control|--no-local-control]" >&2
     exit 1
 fi
 source_binary=$1
@@ -24,6 +24,22 @@ bin_dir="$HOME/.local/bin"
 config_dir="$HOME/.config/hutspot-soloist"
 unit_dir="$HOME/.config/systemd/user"
 key_file="$config_dir/soloist.env"
+unit_file="$unit_dir/hutspot-soloist.service"
+ws_args=
+case ${2:-} in
+    --local-control)
+        ws_args=' --ws 127.0.0.1:0'
+        echo "Enabling unauthenticated loopback-only Soloist control. Other local processes may access it." >&2 ;;
+    --no-local-control) ;;
+    '')
+        # Preserve an existing explicit opt-in across binary updates.
+        if [ -f "$unit_file" ] && grep -Fq -- '--ws 127.0.0.1:0' "$unit_file"; then
+            ws_args=' --ws 127.0.0.1:0'
+        fi ;;
+    *)
+        echo "Unknown setup option." >&2
+        exit 1 ;;
+esac
 mkdir -p "$bin_dir" "$config_dir" "$unit_dir"
 chmod 700 "$config_dir"
 tty_state=
@@ -72,7 +88,8 @@ stage=$(mktemp "$bin_dir/.soloist.XXXXXX")
 install -m 755 "$source_binary" "$stage"
 mv -f "$stage" "$bin_dir/soloist"
 stage=
-cat > "$unit_dir/hutspot-soloist.service" <<'UNIT'
+{
+cat <<'UNIT'
 [Unit]
 Description=Spotify Soloist for Hutspot
 After=network.target
@@ -81,14 +98,17 @@ Conflicts=librespot.service
 [Service]
 Type=simple
 EnvironmentFile=%h/.config/hutspot-soloist/soloist.env
-ExecStart=%h/.local/bin/soloist --device-name "Jolla (Soloist)" --api-key ${SOLOIST_API_KEY} --data-dir %h/.local/share/hutspot-soloist --cache-dir %h/.cache/hutspot-soloist --cache-size 500
+UNIT
+printf '%s%s\n' 'ExecStart=%h/.local/bin/soloist --device-name "Jolla (Soloist)" --api-key ${SOLOIST_API_KEY} --data-dir %h/.local/share/hutspot-soloist --cache-dir %h/.cache/hutspot-soloist --cache-size 500' "$ws_args"
+cat <<'UNIT'
 Restart=on-failure
 RestartSec=10
 RestartPreventExitStatus=10
 
 # Static user service: Hutspot or the user starts it; do not enable at boot.
 UNIT
-chmod 644 "$unit_dir/hutspot-soloist.service"
+} > "$unit_file"
+chmod 644 "$unit_file"
 systemctl --user daemon-reload
 systemctl --user try-restart hutspot-soloist.service
 echo "Soloist installed. In Hutspot select Spotify Soloist under Settings > Playback engine."

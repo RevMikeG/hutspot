@@ -26,6 +26,7 @@ Page {
     property int offset: 0
     property int generation: 0
     property string feedback: ""
+    readonly property bool localPlayback: app.useSoloist
 
     ListModel { id: results }
 
@@ -33,7 +34,9 @@ Page {
         if (error && error.status === 401) return qsTr("Please sign in to Spotify again.")
         if (error && error.status === 403) return qsTr("Spotify has denied access. Check your account, app permissions and device.")
         if (error && error.status === 429) return qsTr("Spotify is rate limiting requests. Please try again later.")
-        return qsTr("Spotify could not complete the request.") + (error && error.status ? " (" + error.status + ")" : "")
+        var code = error && error.status ? " (" + error.status + ")" : ""
+        var reason = error && error.message ? ": " + error.message : ""
+        return qsTr("Spotify could not complete the request.") + code + reason
     }
 
     function resetList() {
@@ -116,22 +119,64 @@ Page {
         })
     }
 
-    function playEntry(resume) {
-        if (!app.hasValidToken || !detail || busy) return
-        var options = Spoken.playbackOptions(entry, app.controller.getDeviceId(), resume)
+    function goBack() {
+        if (pageStack.depth > 1)
+            pageStack.pop()
+        else
+            app.showPage("SearchPage")
+    }
+
+    function chooseDevice() {
+        app.doSelectedMenuItem(Util.HutspotMenuItem.ShowDevicesPage)
+    }
+
+    function playEntry(resume, local) {
+        if (!app.hasValidToken || !detail || busy || detailBusy) return
+        var item = entry
+        var options = Spoken.playbackOptions(item, null, resume)
         if (!options) {
             feedback = qsTr("This item is unavailable for playback.")
             return
         }
         busy = true
         feedback = ""
-        Spotify.play(options, function(error) {
-            busy = false
-            if (error) feedback = errorMessage(error) + " " + qsTr("Select a compatible Spotify Connect device or open this item in Spotify.")
-            else {
-                feedback = qsTr("Playback requested on your Spotify Connect device.")
-                app.controller.delayedRefreshPlaybackState()
+        if (local) {
+            app.soloist.playSpoken(item.uri, options.position_ms, function(error) {
+                busy = false
+                if (error) feedback = error
+                else {
+                    feedback = qsTr("Playing on Jolla (Soloist).")
+                    app.controller.delayedRefreshPlaybackState()
+                }
+            })
+            return
+        }
+
+        // Resolve a fresh Connect device rather than reusing a possibly stale ID.
+        Spotify.getMyDevices(function(error, data) {
+            if (error) {
+                busy = false
+                feedback = qsTr("Could not refresh playback devices.") + " " + errorMessage(error)
+                return
             }
+            var device = Spoken.resolveDevice(data && data.devices,
+                app.deviceId.value, app.deviceName.value)
+            if (!device) {
+                busy = false
+                feedback = qsTr("No available selected device. Open Devices and select a Spotify Connect device.")
+                return
+            }
+            options.device_id = device.id
+            Spotify.play(options, function(playError) {
+                busy = false
+                if (playError) {
+                    feedback = errorMessage(playError) + " " +
+                        qsTr("Spotify Web API playback of episodes and chapters is not guaranteed. Choose a compatible device, use Soloist on Jolla, or open this item in Spotify.")
+                } else {
+                    feedback = qsTr("Playback requested on your Spotify Connect device.")
+                    app.controller.delayedRefreshPlaybackState()
+                }
+            })
         })
     }
 
@@ -152,6 +197,10 @@ Page {
         model: results
 
         PullDownMenu {
+            MenuItem {
+                text: qsTr("Choose playback device")
+                onClicked: chooseDevice()
+            }
             MenuItem {
                 text: qsTr("Refresh")
                 onClicked: {
@@ -180,6 +229,11 @@ Page {
                     entry.kind === "show" ? qsTr("Podcast") :
                     entry.kind === "chapter" ? qsTr("Chapter") : qsTr("Episode")) : qsTr("Audiobooks & Podcasts")
                 MenuButton { z: 1 }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Back")
+                onClicked: goBack()
             }
             ComboBox {
                 visible: !detail
@@ -263,16 +317,25 @@ Page {
             Button {
                 visible: detail && !isCollection
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: detail && entry.resume > 0 ? qsTr("Resume at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play")
+                text: localPlayback ?
+                    (detail && entry.resume > 0 ? qsTr("Resume on Jolla at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play on Jolla (Soloist)")) :
+                    (detail && entry.resume > 0 ? qsTr("Resume at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play"))
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy && entry.uri.length > 0
-                onClicked: playEntry(true)
+                onClicked: playEntry(true, localPlayback)
             }
             Button {
                 visible: detail && !isCollection && entry.resume > 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Play from beginning")
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy
-                onClicked: playEntry(false)
+                onClicked: playEntry(false, localPlayback)
+            }
+            Button {
+                visible: detail && !isCollection && localPlayback
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Play on selected Connect device")
+                enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy && entry.uri.length > 0
+                onClicked: playEntry(true, false)
             }
             Label {
                 visible: detail && !isCollection && !entry.playable

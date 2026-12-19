@@ -58,3 +58,17 @@ assert.equal(request.contentType,'application/json');
 assert.deepEqual(request.postData,{uris:['spotify:episode:E12'],position_ms:25000});
 assert.ok(api._scope.includes('user-read-playback-position'));
 console.log('PASS: spoken audio normalization, resume, restrictions, API routes, save/remove and playback payloads');
+
+const local = {id:'new-local',name:'Jolla (Soloist)',is_active:true};
+const remote = {id:'remote',name:'Desk',is_active:false};
+assert.equal(spoken.resolveDevice([local,remote],'old-local','Jolla (Soloist)').id,'new-local');
+assert.equal(spoken.resolveDevice([local,remote],'remote','Desk').id,'remote');
+assert.equal(spoken.resolveDevice([local,remote],'missing','Missing'),null);
+assert.equal(spoken.resolveDevice([local,remote],'','').id,'new-local');
+assert.equal(spoken.resolveDevice([{...local,is_restricted:true}], 'new-local','Jolla (Soloist)'),null);
+assert.equal(spoken.resolveDevice([{...local,id:'other'},local], 'stale','Jolla (Soloist)'),null);
+assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.uri},status:'playing',is_active:true},episode.uri),true);
+assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:'spotify:episode:other'},status:'playing',is_active:true},episode.uri),false);
+assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.uri},status:'buffering',is_active:true},episode.uri),false);
+assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.uri},status:'playing',is_active:false},episode.uri),false);
+console.log('PASS: stale Connect IDs, restricted devices and Soloist playback confirmation');

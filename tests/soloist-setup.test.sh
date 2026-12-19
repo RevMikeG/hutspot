@@ -37,11 +37,18 @@ grep -Fxq 'SOLOIST_API_KEY=test-key-ONLY' "$key"
 grep -Fxq 'RestartPreventExitStatus=10' "$unit"
 grep -Fxq 'Conflicts=librespot.service' "$unit"
 grep -Fq -- '--api-key ${SOLOIST_API_KEY}' "$unit"
-! grep -q 'test-key-ONLY' "$unit"
-! grep -q -- '--ws' "$unit"
+if grep -q 'test-key-ONLY' "$unit"; then echo "Key leaked to unit" >&2; exit 1; fi
+if grep -q -- '--ws' "$unit"; then echo "Control port enabled without opt-in" >&2; exit 1; fi
 grep -Fxq -- '--user daemon-reload' "$SYSTEMCTL_TEST_LOG"
 grep -Fxq -- '--user try-restart hutspot-soloist.service' "$SYSTEMCTL_TEST_LOG"
 # An update must not request or replace the stored key.
 sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
 grep -Fxq 'SOLOIST_API_KEY=test-key-ONLY' "$key"
-echo "PASS: installer rejects bad input, retains credentials on update, and installs a static user service."
+if grep -q -- '--ws' "$unit"; then echo "Control port enabled without opt-in" >&2; exit 1; fi
+sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" --local-control </dev/null
+grep -Fq -- '--ws 127.0.0.1:0' "$unit"
+sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
+grep -Fq -- '--ws 127.0.0.1:0' "$unit"
+sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" --no-local-control </dev/null
+if grep -q -- '--ws' "$unit"; then echo "Control port enabled without opt-in" >&2; exit 1; fi
+echo "PASS: installer rejects bad input, retains credentials, and preserves explicit loopback-only control preference."

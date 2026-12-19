@@ -60,3 +60,29 @@ function playbackOptions(entry, deviceId, resume) {
     if (deviceId && String(deviceId) !== "-1") options.device_id = String(deviceId)
     return options
 }
+
+
+// Device identifiers can change between Spotify Connect sessions. Only use
+// the requested device (or the active one if no preference was supplied).
+function resolveDevice(devices, selectedId, selectedName) {
+    if (!Array.isArray(devices)) return null
+    var valid = devices.filter(function(d) { return d && d.id && d.id !== "-1" && !d.is_restricted })
+    var preferred = selectedId && String(selectedId) !== "-1"
+    if (preferred) {
+        for (var i = 0; i < valid.length; ++i)
+            if (String(valid[i].id) === String(selectedId)) return valid[i]
+    }
+    if (selectedName) {
+        var named = valid.filter(function(d) { return d.name === selectedName })
+        if (named.length === 1) return named[0]
+    }
+    if (preferred || selectedName) return null
+    var active = valid.filter(function(d) { return d.is_active === true })
+    return active.length === 1 ? active[0] : null
+}
+
+// A Soloist play acknowledgement is not proof that the item has loaded.
+function isSoloistPlaying(state, uri) {
+    return !!(state && state.type === "playback_state" && state.item &&
+        state.item.uri === uri && state.status === "playing" && state.is_active === true)
+}

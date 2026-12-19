@@ -3,7 +3,10 @@
  * License: MIT
  */
 import QtQuick 2.0
+import Sailfish.Silica 1.0
 import org.nemomobile.dbus 2.0
+import org.hildon.components 1.0
+import "../SpokenAudio.js" as Spoken
 
 Item {
     id: root
@@ -62,6 +65,119 @@ Item {
                 root.lastError = qsTr("Could not control Soloist. Check the systemd user service.")
                 root.refresh()
             })
+    }
+
+    // The CLI uses the official loopback-only endpoint created by opt-in setup.
+    // No API keys are passed to or read by Hutspot.
+    property var spokenCallback: null
+    property string spokenUri: ""
+    property int spokenPosition: 0
+    property int pollAttempts: 0
+
+    function runCtl(args, callback) {
+        if (ctl.callback || ctl.state !== Processes.NotRunning) {
+            callback(qsTr("Soloist is busy."), "")
+            return
+        }
+        ctl.callback = callback
+        ctlTimeout.restart()
+        ctl.start(StandardPaths.home + "/.local/bin/soloist",
+            ["ctl"].concat(args).concat(["--data-dir", StandardPaths.home + "/.local/share/hutspot-soloist"]))
+    }
+
+    function finishCtl(error, output) {
+        ctlTimeout.stop()
+        var callback = ctl.callback
+        ctl.callback = null
+        if (callback) callback(error, output)
+    }
+
+    Process {
+        id: ctl
+        property var callback: null
+        onErrorChanged: {
+            if (ctl.error === Processes.FailedToStart)
+                root.finishCtl(qsTr("Soloist executable unavailable."), "")
+        }
+        onFinished: {
+            var output = ctl.readAllStandardOutput()
+            ctl.readAllStandardError()
+            root.finishCtl(ctl.exitCode === 0 && ctl.exitStatus === Processes.NormalExit ? "" :
+                qsTr("Soloist control command failed. Enable local control using the updated setup script and confirm the receiver is paired."), output)
+        }
+    }
+
+    Timer {
+        id: ctlTimeout
+        interval: 10000
+        onTriggered: {
+            if (ctl.state !== Processes.NotRunning)
+                ctl.kill()
+            root.finishCtl(qsTr("Soloist control command timed out."), "")
+        }
+    }
+
+    function finishSpoken(error) {
+        spokenPoll.stop()
+        var callback = spokenCallback
+        spokenCallback = null
+        if (callback) callback(error)
+    }
+
+    function playSpoken(uri, position, callback) {
+        if (!serviceRunning) {
+            callback(qsTr("Start Soloist using Devices or Settings first."))
+            return
+        }
+        if (spokenCallback) {
+            callback(qsTr("Soloist is busy."))
+            return
+        }
+        if (!/^spotify:(episode|chapter):[A-Za-z0-9]+$/.test(uri)) {
+            callback(qsTr("Invalid spoken-audio URI."))
+            return
+        }
+        spokenCallback = callback
+        spokenUri = uri
+        spokenPosition = Math.max(0, Math.floor(Number(position) || 0))
+        pollAttempts = 0
+        runCtl(["play", uri], function(error) {
+            if (error) finishSpoken(error)
+            else spokenPoll.restart()
+        })
+    }
+
+    Timer {
+        id: spokenPoll
+        interval: 650
+        onTriggered: root.verifySpoken()
+    }
+
+    function verifySpoken() {
+        if (!spokenCallback) return
+        runCtl(["now", "--json"], function(error, output) {
+            if (error) {
+                finishSpoken(error)
+                return
+            }
+            var state = null
+            try { state = JSON.parse(output) } catch (e) {}
+            if (Spoken.isSoloistPlaying(state, spokenUri)) {
+                // Never seek until Soloist confirms the requested item is playing.
+                // Skip seeking if playback is already at the requested position.
+                if (state.position && Math.abs(state.position.position_ms - spokenPosition) < 1500) {
+                    finishSpoken("")
+                } else {
+                    runCtl(["seek", String(spokenPosition)], function(seekError) {
+                        finishSpoken(seekError ? qsTr("Item started, but Soloist could not restore the requested position.") : "")
+                    })
+                }
+            } else if (++pollAttempts < 12) {
+                spokenPoll.restart()
+            } else {
+                finishSpoken(qsTr("Soloist did not confirm playback of this item. Check your account entitlement and try an ordinary podcast episode."))
+            }
+        })
     }
 
     DBusInterface {

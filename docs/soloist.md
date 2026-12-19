@@ -78,7 +78,7 @@ systemctl --user stop hutspot-soloist.service
 If startup fails, inspect the service journal locally and redact secrets
 before reporting only the relevant failure. An inaccessible key, missing
 library, Spotify account restriction or expired build can prevent startup.
-No unauthenticated WebSocket interface is opened.
+By default no unauthenticated control port is opened.
 
 ## Updates and expiry
 
@@ -104,3 +104,38 @@ and rerun setup to enter the new key; then start the service again.
   exposing the key.
 
 Offline installer regression test: `bash tests/soloist-setup.test.sh` (ordinary Linux user).
+
+
+## Optional local spoken-audio playback (0.8-2)
+
+Spotify's documented Web API start-playback endpoint lists tracks rather than
+episodes. Soloist's official local control API supports playable episode URIs,
+including the episode URIs returned for audiobook chapters. Audiobook playback
+still depends on the account entitlement and the Soloist engine.
+
+To explicitly enable local control on the Jolla, pull the updated source and run:
+
+```sh
+cd ~/hutspot-soloist
+git pull --ff-only
+sh scripts/setup-soloist.sh "$HOME/.local/bin/soloist" --local-control
+systemctl --user start hutspot-soloist.service
+"$HOME/.local/bin/soloist" ctl status --data-dir "$HOME/.local/share/hutspot-soloist"
+```
+
+The service binds the official, unauthenticated WebSocket API to 127.0.0.1
+with a dynamic port. It is not exposed to other devices on the LAN; local
+processes (including a browser able to access the port) may nevertheless control
+playback, because Soloist does not authenticate local API clients. Enable it
+only if you accept that limitation. Use `--no-local-control` to remove it.
+No Spotify key is read by Hutspot to send these commands.
+
+Select Soloist in Hutspot Settings, open an episode or chapter, and choose
+**Play on Jolla (Soloist)** (or Resume). Hutspot uses the official ctl interface,
+checks the reported item and playback status before seeking, and reports a
+failure rather than assuming an acknowledged command has played. To control
+another device, use **Play on selected Connect device**; the fresh Connect
+device list is checked before making that request.
+
+The browser now remains a child of the search or library page and has an
+explicit Back button. Existing saved spoken-audio root pages migrate to Search.
