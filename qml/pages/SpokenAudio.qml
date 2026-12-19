@@ -149,6 +149,9 @@ Page {
                 busy = false
                 if (error) feedback = error
                 else {
+                    app.controller.selectLocalPlayback(item)
+                    if (app.soloist.snapshot)
+                        app.controller.updateLocalState(app.soloist.snapshot)
                     feedback = qsTr("Playing on Jolla (Soloist).")
                     app.controller.delayedRefreshPlaybackState()
                 }
@@ -330,6 +333,15 @@ Page {
                     if (currentLocalItem) app.controller.playPause()
                     else playEntry(true, localPlayback)
                 }
+            }
+            SoloistVolume {
+                visible: detail && !isCollection && app.useSoloist && app.soloist.serviceRunning
+            }
+            Button {
+                visible: currentLocalItem
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Now playing")
+                onClicked: app.showPage("PlayingPage")
             }
             Button {
                 visible: detail && !isCollection && entry.resume > 0

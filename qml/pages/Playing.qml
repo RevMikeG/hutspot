@@ -51,7 +51,7 @@ Page {
 
         SilicaListView {
             id: listView
-            model: app.controller.playbackState.spoken ? null : searchModel
+            model: searchModel
 
             clip: true
             height: parent.height
@@ -105,7 +105,7 @@ Page {
                         id: imageItem
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width * 0.75
-                        height: sourceSize.height*(width/sourceSize.width)
+                        height: sourceSize.width > 0 ? sourceSize.height * (width / sourceSize.width) : width
                         source:  app.controller.getCoverArt(defaultImageSource, showTrackInfo)
                         fillMode: Image.PreserveAspectFit
                         onPaintedHeightChanged: parent.height = Math.min(parent.parent.width, paintedHeight)
@@ -235,6 +235,8 @@ Page {
                     height: Theme.paddingMedium
                     opacity: 0
                 }
+
+                SoloistVolume { width: parent.width }
 
                 Separator {
                     width: parent.width
@@ -1024,6 +1026,7 @@ Page {
     onStatusChanged: {
         switch (status) {
         case PageStatus.Activating:
+            app.controller.refreshPlaybackState()
             app.glassyBackground.state = "Visible"
             app.dockedPanel.setHidden()
             break;

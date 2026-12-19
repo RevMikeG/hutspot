@@ -95,6 +95,20 @@ Item {
         onTriggered: refreshPlaybackState()
     }
 
+    // Discover a currently active local receiver only when no remote was selected.
+    Timer {
+        interval: 2000
+        repeat: true
+        running: app.useSoloist && app.soloist.serviceRunning && !app.deviceName.value &&
+                 (Qt.application.active || cover.status === Cover.Active)
+        onTriggered: app.soloist.refreshSnapshot(function(error, state) {
+            if (!error && state && state.is_active && !app.deviceName.value) {
+                selectLocalPlayback(null)
+                updateLocalState(state)
+            }
+        })
+    }
+
     Timer {
         id: localRefresh
         interval: 350
