@@ -34,8 +34,10 @@ Item {
     property alias devices: devicesModel
     property var selectedSpokenEntry: null
     property bool explicitlyLocal: false
+    property var pendingLocalSeek: null
+    property int localSeekSerial: 0
     readonly property bool localSelected: Local.selectLocal(app.useSoloist, app.soloist.serviceRunning,
-        app.deviceName.value, playbackState.device ? playbackState.device.name : "")
+        app.deviceName.value, playbackState.device ? playbackState.device.name : "", explicitlyLocal)
     readonly property bool localTransport: localSelected && (app.soloist.localControlReady || explicitlyLocal)
 
     function selectLocalPlayback(entry) {
@@ -62,6 +64,10 @@ Item {
             if (devicesModel.get(i).name === Local.deviceName) { known = devicesModel.get(i); break }
         var adapted = Local.convert(state, known, playbackState.item, selectedSpokenEntry)
         if (!adapted) return
+        var reconciled = Local.reconcileSeek(pendingLocalSeek,
+            adapted.item && adapted.item.uri, adapted.progress_ms, Date.now())
+        pendingLocalSeek = reconciled.pending
+        adapted.progress_ms = reconciled.position
         var oldContextUri = playbackState.context && playbackState.context.uri
         playbackState.importState(adapted)
         var newContextUri = adapted.context && adapted.context.uri
@@ -206,9 +212,20 @@ Item {
     }
 
     function seek(position) {
-        var value = Math.max(0, Math.floor(position))
+        var duration = playbackState.item ? Number(playbackState.item.duration_ms) : 0
+        var value = Math.max(0, Math.floor(Number(position) || 0))
+        if (duration > 0) value = Math.min(value, duration)
         if (localTransport) {
-            runLocal(["seek", String(value)], null, function() { playbackState.progress_ms = value })
+            var sequence = ++localSeekSerial
+            pendingLocalSeek = {uri: playbackState.item && playbackState.item.uri,
+                                position: value, until: Date.now() + 8000}
+            runLocal(["seek", String(value)], function(error) {
+                if (sequence !== localSeekSerial) return
+                if (error) {
+                    pendingLocalSeek = null
+                    app.showErrorMessage(null, error)
+                }
+            }, function() { playbackState.progress_ms = value })
             return
         }
         Spotify.seek(value, playbackOptions(), function(error) {

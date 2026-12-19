@@ -26,9 +26,20 @@ function entityId(uri) {
     return typeof uri === "string" ? uri.split(":").pop() : ""
 }
 
-function selectLocal(backend, running, selectedName, activeName) {
-    return !!(backend && running && (selectedName === deviceName ||
+function selectLocal(backend, running, selectedName, activeName, explicitlyLocal) {
+    return !!(backend && running && (explicitlyLocal || selectedName === deviceName ||
         (!selectedName && activeName === deviceName)))
+}
+
+// Keep a newly requested seek visible while the receiver applies it.  The
+// receiver's reported position is authoritative after confirmation or timeout.
+function reconcileSeek(pending, uri, reported, now) {
+    var position = Math.max(0, Number(reported) || 0)
+    if (!pending || !uri || pending.uri !== uri)
+        return {position: position, pending: null}
+    if (Math.abs(position - pending.position) <= 2500 || now >= pending.until)
+        return {position: position, pending: null}
+    return {position: pending.position, pending: pending}
 }
 
 // Adapt the official local playback snapshot to the existing Hutspot UI model.

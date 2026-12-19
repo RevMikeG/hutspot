@@ -347,14 +347,17 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - durationLabel.width - progressLabel.width
                     minimumValue: 0
-                    maximumValue: app.controller.playbackState.item
-                                  ? app.controller.playbackState.item.duration_ms
-                                  : ""
-                    handleVisible: false
+                    maximumValue: app.controller.playbackState.item &&
+                                  app.controller.playbackState.item.duration_ms > 0
+                                  ? app.controller.playbackState.item.duration_ms : 1
+                    enabled: app.controller.playbackState.item &&
+                             app.controller.playbackState.item.duration_ms > 0
+                    handleVisible: true
+                    value: app.controller.playbackState.progress_ms
                     onPressed: isPressed = true
                     onReleased: {
-                        app.controller.seek(Math.round(value))
                         isPressed = false
+                        app.controller.seek(Math.round(value))
                     }
                     Connections {
                         target: app.controller.playbackState

@@ -430,6 +430,10 @@ ApplicationWindow {
             if(!error) {
                 deviceId.value = newId
                 deviceName.value = newName
+                // A deliberate transfer to another Connect device must end
+                // the local override; selecting Soloist keeps it active.
+                controller.explicitlyLocal = (newName === "Jolla (Soloist)")
+                controller.pendingLocalSeek = null
                 deviceId.sync()
                 deviceName.sync()
                 controller.refreshPlaybackState()

@@ -36,4 +36,15 @@ assert.equal(paused.device.volume_percent,25);
 assert.equal(local.convert({...state,is_active:false},null,null,null),null);
 assert.equal(local.convert({...state,type:'unexpected'},null,null,null),null);
 assert.equal(local.convert({...state,status:'buffering'},null,null,null).is_playing,true);
+
+// An explicit local start can seed the screen before device discovery finishes.
+assert.equal(local.selectLocal(true,true,'','No device',true),true);
+assert.equal(local.selectLocal(false,true,'','No device',true),false);
+assert.equal(local.selectLocal(true,false,'','No device',true),false);
+const pending = {uri:state.item.uri,position:90000,until:10000};
+assert.equal(local.reconcileSeek(pending,state.item.uri,22000,5000).position,90000);
+assert.equal(local.reconcileSeek(pending,state.item.uri,91000,5000).pending,null);
+assert.equal(local.reconcileSeek(pending,state.item.uri,22000,10000).position,22000);
+assert.equal(local.reconcileSeek(pending,'spotify:episode:other',123,5000).pending,null);
+
 console.log('PASS: local target selection, spoken snapshot, pause, volume and remote-device isolation');
