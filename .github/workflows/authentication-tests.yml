@@ -29,3 +29,6 @@ jobs:
 
       - name: Check page navigation menus
         run: node tests/main-menu.test.js
+
+      - name: Test search category routing
+        run: node tests/search-category.test.js

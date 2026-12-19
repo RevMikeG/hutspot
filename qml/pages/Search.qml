@@ -11,6 +11,7 @@ import Sailfish.Silica 1.0
 import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
+import "../SearchCategory.js" as SearchCategory
 
 Page {
     id: searchPage
@@ -19,6 +20,8 @@ Page {
     property int searchInType: 0
     property bool showBusy: false
     property string searchString: ""
+    property int searchCategory: 0
+    property int musicGeneration: 0
 
     property int currentIndex: -1
 
@@ -37,7 +40,7 @@ Page {
 
     SilicaListView {
         id: listView
-        model: searchModel
+        model: searchCategory === 0 ? searchModel : null
 
         width: parent.width
         anchors.top: parent.top
@@ -66,6 +69,8 @@ Page {
                 id: pHeader
                 width: parent.width
                 title: {
+                    if (searchCategory === 1) return qsTr("Search audiobooks")
+                    if (searchCategory === 2) return qsTr("Search podcasts")
                     switch(_itemClass) {
                     case 0: return Util.createPageHeaderLabel(qsTr("Search "), qsTr("Albums"), Theme)
                     case 1: return Util.createPageHeaderLabel(qsTr("Search "), qsTr("Artists"), Theme)
@@ -79,9 +84,30 @@ Page {
                     anchors.fill: parent
                     propagateComposedEvents: true
                     onClicked: {
-                        nextItemClass()
-                        refresh()
+                        if (searchCategory === 0) {
+                            nextItemClass()
+                            refresh()
+                        }
                     }
+                }
+            }
+
+            ComboBox {
+                width: parent.width
+                label: qsTr("Search for")
+                currentIndex: searchPage.searchCategory
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Music") }
+                    MenuItem { text: qsTr("Audiobooks") }
+                    MenuItem { text: qsTr("Podcasts") }
+                }
+                onCurrentIndexChanged: {
+                    if (currentIndex < 0 || currentIndex > 2 || searchPage.searchCategory === currentIndex) return
+                    searchPage.searchCategory = currentIndex
+                    searchPage.musicGeneration++
+                    searchPage._loading = false
+                    searchPage.showBusy = false
+                    searchModel.clear()
                 }
             }
 
@@ -95,12 +121,7 @@ Page {
                     value: searchField.text.toLowerCase().trim()
                 }
                 EnterKey.enabled: text.length > 0
-                EnterKey.onClicked: {
-                    refresh()
-                    Util.updateSearchHistory(searchField.text.trim(),
-                                             app.search_history,
-                                             app.search_history_max_size.value)
-                }
+                EnterKey.onClicked: searchPage.performSearch()
                 EnterKey.iconSource: "image://theme/icon-m-search"
                 Component.onCompleted: searchField.forceActiveFocus()
 
@@ -133,10 +154,8 @@ Page {
                                     return
                                 searchField.text = ms.items.get(ms.selectedIndex).name
                                 searchField.forceActiveFocus()
-                                refresh()
-                                Util.updateSearchHistory(searchField.text.trim(),
-                                                         app.search_history,
-                                                         app.search_history_max_size.value)                            })
+                                searchPage.performSearch()
+                            })
                                 listView.positionViewAtBeginning() // see above
                         }
                     }
@@ -149,6 +168,13 @@ Page {
                         }
                     }
                 }
+            }
+
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Search")
+                enabled: searchField.text.trim().length > 0
+                onClicked: searchPage.performSearch()
             }
 
             Rectangle {
@@ -194,7 +220,7 @@ Page {
 
         ViewPlaceholder {
             enabled: listView.count === 0
-            text: qsTr("Nothing found")
+            text: searchCategory === 0 ? qsTr("Nothing found") : qsTr("Enter a search and select Search")
         }
 
         onAtYEndChanged: {
@@ -226,9 +252,20 @@ Page {
         app.current_item_classes.search = i
     }
 
+    function performSearch() {
+        var query = searchField.text.trim()
+        if (!query) return
+        searchField.focus = false
+        Util.updateSearchHistory(query, app.search_history, app.search_history_max_size.value)
+        var request = SearchCategory.spokenRequest(searchCategory, query)
+        if (request) app.pushPage(Util.HutspotPage.SpokenAudio, request)
+        else refresh()
+    }
+
     function refresh() {
-        if(searchString === "")
-            return
+        if (searchCategory !== 0 || searchString === "") return
+        musicGeneration++
+        _loading = false
         if(_itemClass === -1)
             nextItemClass()
         showBusy = true
@@ -262,7 +299,9 @@ Page {
         var options = {offset: searchModel.count, limit: cursorHelper.limit}
         if(app.query_for_market.value)
             options.market = "from_token"
+        var requestGeneration = musicGeneration
         Spotify.search(Util.processSearchString(searchString), types, options, function(error, data) {
+            if (requestGeneration !== musicGeneration || searchCategory !== 0) return
             if(data) {
                 var artistIds = []
                 try {

@@ -51,6 +51,7 @@ DISTFILES += \
     qml/pages/Search.qml \
     qml/pages/SpokenAudio.qml \
     qml/SpokenAudio.js \
+    qml/SearchCategory.js \
     qml/SoloistState.js \
     qml/components/SearchResultListItem.qml \
     qml/pages/MyStuff.qml \

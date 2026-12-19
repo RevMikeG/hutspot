@@ -250,29 +250,36 @@ Page {
                 visible: !detail
                 width: parent.width
                 label: qsTr("Content")
+                currentIndex: page.kind === "show" ? 1 : page.kind === "episode" ? 2 : 0
                 menu: ContextMenu {
                     MenuItem { text: qsTr("Audiobooks") }
                     MenuItem { text: qsTr("Podcasts") }
                     MenuItem { text: qsTr("Episodes") }
                 }
                 onCurrentIndexChanged: {
-                    page.kind = ["audiobook", "show", "episode"][currentIndex] || "audiobook"
-                    if (ready && !detail) resetList()
+                    if (!ready || detail || currentIndex < 0 || currentIndex > 2) return
+                    var nextKind = ["audiobook", "show", "episode"][currentIndex] || "audiobook"
+                    if (page.kind !== nextKind) {
+                        page.kind = nextKind
+                        resetList()
+                    }
                 }
             }
             TextSwitch {
                 visible: !detail
                 text: qsTr("My saved library")
-                checked: true
+                checked: page.savedMode
                 onCheckedChanged: {
+                    if (!ready || detail || savedMode === checked) return
                     savedMode = checked
-                    if (ready && !detail) resetList()
+                    resetList()
                 }
             }
             SearchField {
                 visible: !detail && !savedMode
                 width: parent.width
                 placeholderText: qsTr("Search Spotify")
+                text: page.submittedQuery
                 EnterKey.iconSource: "image://theme/icon-m-search"
                 EnterKey.enabled: text.trim().length > 0
                 EnterKey.onClicked: {
