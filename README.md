@@ -122,3 +122,13 @@ the optional official Soloist control interface can be used for episodes and
 chapters rather than relying on the Web API's documented track playback.
 See [local spoken-audio setup](docs/soloist.md#optional-local-spoken-audio-playback-08-2).
 The new path requires on-device playback and resume testing.
+
+
+### 0.8-3 – Soloist playback controls and Sailfish audio role
+
+Local pause/resume, seek, skips and volume use the official Soloist control
+interface; the local playback snapshot drives the current-item UI, including
+spoken audio. Remote Connect devices still use the Web API. The setup script
+sets the Sailfish media-role property; see the [audio policy instructions](docs/soloist.md#media-volume-and-transport-controls-08-3)
+if hardware buttons still control the ringtone. Physical output levels require
+handset testing.

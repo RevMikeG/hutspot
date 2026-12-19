@@ -351,9 +351,7 @@ Page {
                     handleVisible: false
                     onPressed: isPressed = true
                     onReleased: {
-                        Spotify.seek(Math.round(value), function(error, data) {
-                            app.controller.playbackState.progress_ms = Math.round(value)
-                         })
+                        app.controller.seek(Math.round(value))
                         isPressed = false
                     }
                     Connections {

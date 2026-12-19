@@ -27,6 +27,9 @@ Page {
     property int generation: 0
     property string feedback: ""
     readonly property bool localPlayback: app.useSoloist
+    readonly property bool currentLocalItem: localPlayback && detail && !isCollection &&
+        app.controller.localTransport && app.controller.playbackState.item &&
+        app.controller.playbackState.item.uri === entry.uri
 
     ListModel { id: results }
 
@@ -141,6 +144,7 @@ Page {
         busy = true
         feedback = ""
         if (local) {
+            app.controller.selectLocalPlayback(item)
             app.soloist.playSpoken(item.uri, options.position_ms, function(error) {
                 busy = false
                 if (error) feedback = error
@@ -317,11 +321,15 @@ Page {
             Button {
                 visible: detail && !isCollection
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: localPlayback ?
+                text: currentLocalItem ?
+                    (app.controller.playbackState.is_playing ? qsTr("Pause") : qsTr("Resume")) : localPlayback ?
                     (detail && entry.resume > 0 ? qsTr("Resume on Jolla at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play on Jolla (Soloist)")) :
                     (detail && entry.resume > 0 ? qsTr("Resume at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play"))
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy && entry.uri.length > 0
-                onClicked: playEntry(true, localPlayback)
+                onClicked: {
+                    if (currentLocalItem) app.controller.playPause()
+                    else playEntry(true, localPlayback)
+                }
             }
             Button {
                 visible: detail && !isCollection && entry.resume > 0

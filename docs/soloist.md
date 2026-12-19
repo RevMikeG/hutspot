@@ -139,3 +139,47 @@ device list is checked before making that request.
 
 The browser now remains a child of the search or library page and has an
 explicit Back button. Existing saved spoken-audio root pages migrate to Search.
+
+
+## Media volume and transport controls (0.8-3)
+
+The local transport controls use Soloist's official CLI, including pause, resume,
+seek, next/previous, repeat, shuffle and volume. Its snapshots provide the
+playing/paused state, position and volume. Control requests are serialized so
+that a periodic status query cannot block a user pause request; status queries
+are skipped while commands are queued. Other Connect devices use the original
+Web API control path. The spoken-audio detail page also has a Pause/Resume
+action for the current local item.
+
+For Sailfish PulseAudio, the updated setup script launches Soloist with the
+`PULSE_PROP_media.role=x-maemo` process environment property. It preserves the
+opt-in local control setting and does not change system-wide volume levels.
+
+If the hardware rocker still controls the ringtone instead of playback, install
+the dedicated policy file as root (not while in a call):
+```sh
+devel-su
+mkdir -p /etc/pulse/xpolicy.conf.d
+printf '[stream]\nexe = soloist\ngroup = player\n' > /etc/pulse/xpolicy.conf.d/hutspot-soloist.conf
+exit
+```
+
+Stop Soloist and restart PulseAudio as the ordinary user (this interrupts
+audio streams), then start Soloist again:
+```sh
+systemctl --user stop hutspot-soloist.service
+systemctl --user restart pulseaudio
+systemctl --user start hutspot-soloist.service
+```
+
+This uses the same Sailfish audio classification approach documented by the
+[Hutspot project](https://sailfish-spotify.github.io/hutspot/librespot.html)
+and [community wiki](https://sailfishos.wiki/books/apps/page/use-librespot-to-play-songs).
+The changes apply only to Soloist, not ringtone volume, and do not amplify above
+100%. If audio is still quiet, use the native media volume and inspect
+`pactl list sink-inputs` while playing: check the Soloist stream's media role,
+volume, mute and sink. The exact hardware routing must be tested on the Jolla.
+Remove the dedicated policy file and restart PulseAudio to undo the policy
+change. The previous key remains private and does not need to be re-entered.
+
+Run `node tests/soloist-state.test.js` for local snapshot/target regression checks.

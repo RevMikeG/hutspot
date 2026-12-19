@@ -27,7 +27,7 @@ Item {
 
         canSeek: false
 
-        onPauseRequested: app.controller.playPause()
+        onPauseRequested: app.controller.pause()
         onPlayRequested: app.controller.play()
         onPlayPauseRequested: app.controller.playPause()
         onNextRequested: app.controller.next()

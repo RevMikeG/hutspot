@@ -318,12 +318,19 @@ Page {
             minimumValue: 0
             maximumValue: 100
             handleVisible: false
+            property bool adjusting: false
             value: app.controller.playbackState.device.volume_percent
+            onPressed: adjusting = true
+            Connections {
+                target: app.controller.playbackState
+                onDeviceChanged: {
+                    if (!volumeSlider.adjusting)
+                        volumeSlider.value = app.controller.playbackState.device.volume_percent
+                }
+            }
             onReleased: {
-                Spotify.setVolume(Math.round(value), function(error, data) {
-                    if(!error)
-                        app.controller.refreshPlaybackState();
-                })
+                adjusting = false
+                app.controller.setVolume(Math.round(value))
             }
         }
     }

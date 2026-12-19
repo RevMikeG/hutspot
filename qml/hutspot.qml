@@ -428,10 +428,12 @@ ApplicationWindow {
         var newName = name
         Spotify.transferMyPlayback([id],{}, function(error, data) {
             if(!error) {
-                controller.refreshPlaybackState()
                 deviceId.value = newId
                 deviceName.value = newName
-                callback(null, data)
+                deviceId.sync()
+                deviceName.sync()
+                controller.refreshPlaybackState()
+                if (callback) callback(null, data)
             } else
                 showErrorMessage(error, qsTr("Failed to transfer to") + " " + deviceName.value)
         })

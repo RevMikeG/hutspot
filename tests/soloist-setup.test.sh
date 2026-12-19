@@ -36,6 +36,7 @@ test "$(stat -c %a "$(dirname "$key")")" = 700
 grep -Fxq 'SOLOIST_API_KEY=test-key-ONLY' "$key"
 grep -Fxq 'RestartPreventExitStatus=10' "$unit"
 grep -Fxq 'Conflicts=librespot.service' "$unit"
+grep -Fq 'ExecStart=/bin/env "PULSE_PROP_media.role=x-maemo"' "$unit"
 grep -Fq -- '--api-key ${SOLOIST_API_KEY}' "$unit"
 if grep -q 'test-key-ONLY' "$unit"; then echo "Key leaked to unit" >&2; exit 1; fi
 if grep -q -- '--ws' "$unit"; then echo "Control port enabled without opt-in" >&2; exit 1; fi

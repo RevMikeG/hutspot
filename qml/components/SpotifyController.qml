@@ -9,6 +9,7 @@ import QtQuick 2.0
 import Sailfish.Silica 1.0
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
+import "../SoloistState.js" as Local
 
 
 Item {
@@ -31,6 +32,88 @@ Item {
 
     property alias playbackState: playbackState
     property alias devices: devicesModel
+    property var selectedSpokenEntry: null
+    property bool explicitlyLocal: false
+    readonly property bool localSelected: Local.selectLocal(app.useSoloist, app.soloist.serviceRunning,
+        app.deviceName.value, playbackState.device ? playbackState.device.name : "")
+    readonly property bool localTransport: localSelected && (app.soloist.localControlReady || explicitlyLocal)
+
+    function selectLocalPlayback(entry) {
+        selectedSpokenEntry = entry
+        explicitlyLocal = true
+        app.deviceName.value = Local.deviceName
+        var id = ""
+        for (var i = 0; i < devicesModel.count; ++i) {
+            if (devicesModel.get(i).name === Local.deviceName) {
+                id = devicesModel.get(i).id
+                break
+            }
+        }
+        app.deviceId.value = id
+        app.deviceName.sync()
+        app.deviceId.sync()
+        if (app.soloist.snapshot) updateLocalState(app.soloist.snapshot)
+    }
+
+    function updateLocalState(state) {
+        if (!localSelected) return
+        var known = playbackState.device
+        for (var i = 0; i < devicesModel.count; ++i)
+            if (devicesModel.get(i).name === Local.deviceName) { known = devicesModel.get(i); break }
+        var adapted = Local.convert(state, known, playbackState.item, selectedSpokenEntry)
+        if (!adapted) return
+        var oldContextUri = playbackState.context && playbackState.context.uri
+        playbackState.importState(adapted)
+        var newContextUri = adapted.context && adapted.context.uri
+        if (playbackState.spoken || oldContextUri !== newContextUri) playbackState.contextDetails = null
+        if (!playbackState.spoken && newContextUri && oldContextUri !== newContextUri) {
+            var expected = newContextUri
+            var type = adapted.context.type
+            var response = function(error, data) {
+                if (!error && data && localSelected && playbackState.context && playbackState.context.uri === expected)
+                    playbackState.contextDetails = data
+            }
+            var id = Util.getIdFromURI(expected)
+            if (type === "album") Spotify.getAlbum(id, {}, response)
+            else if (type === "artist") Spotify.getArtist(id, {}, response)
+            else if (type === "playlist") Spotify.getPlaylist(id, {}, response)
+        }
+    }
+
+    Connections {
+        target: app.soloist
+        onSnapshotChanged: {
+            if (localSelected && app.soloist.snapshot)
+                updateLocalState(app.soloist.snapshot)
+        }
+    }
+
+    Timer {
+        interval: 1500
+        repeat: true
+        running: localSelected && (Qt.application.active || playbackState.is_playing || cover.status === Cover.Active)
+        onTriggered: refreshPlaybackState()
+    }
+
+    Timer {
+        id: localRefresh
+        interval: 350
+        onTriggered: refreshPlaybackState()
+    }
+
+    function runLocal(args, callback, apply) {
+        app.soloist.control(args, function(error) {
+            if (!error && apply && localSelected) apply()
+            if (callback) callback(error || null)
+            else if (error) app.showErrorMessage(null, error)
+            localRefresh.restart()
+        })
+    }
+
+    function playbackOptions() {
+        var id = getDeviceId()
+        return id && id !== "-1" ? {device_id: id} : {}
+    }
 
     ListModel {
         id: devicesModel
@@ -54,6 +137,7 @@ Item {
 
             // close to switching tracks so refresh every time
             // also reload playbackState if we haven't done it in a long time
+            if (localSelected) return
             if(playbackState.is_playing && playbackState.item
                && (playbackState.item.duration_ms - playbackState.progress_ms) < 3000) {
                 refreshPlaybackState()
@@ -88,12 +172,34 @@ Item {
         }
     }
 
+    function updateVolume(value) {
+        var device = {}
+        for (var key in playbackState.device) device[key] = playbackState.device[key]
+        device.volume_percent = value
+        playbackState.device = device
+    }
+
     function setVolume(volume) {
-        var value = Math.round(volume);
-        Spotify.setVolume(value, function(error, data) {
-            if (!error) {
-                playbackState.device.volume_percent = value;
-            }
+        var value = Local.boundedVolume(volume)
+        if (localTransport) {
+            runLocal(["volume", String(value)], null, function() { updateVolume(value) })
+            return
+        }
+        Spotify.setVolume(value, playbackOptions(), function(error) {
+            if (!error) updateVolume(value)
+            else app.showErrorMessage(error, qsTr("Volume change failed"))
+        })
+    }
+
+    function seek(position) {
+        var value = Math.max(0, Math.floor(position))
+        if (localTransport) {
+            runLocal(["seek", String(value)], null, function() { playbackState.progress_ms = value })
+            return
+        }
+        Spotify.seek(value, playbackOptions(), function(error) {
+            if (!error) playbackState.progress_ms = value
+            else app.showErrorMessage(error, qsTr("Seek failed"))
         })
     }
 
@@ -180,7 +286,7 @@ Item {
                     devicesModel.clear();
                     for (var i=0; i < data.devices.length; i++) {
                         devicesModel.append(data.devices[i]);
-                        if (data.devices[i].is_active)
+                        if (data.devices[i].is_active && !localTransport)
                             playbackState.device = data.devices[i]
                     }
                     devicesReloaded()
@@ -203,9 +309,10 @@ Item {
     }
 
     function next(callback) {
+        if (localTransport) { runLocal(["next"], callback); return }
         // TODO: use playback queue to find out what happens next!
         // exciting!
-        Spotify.skipToNext({}, function(error, data) {
+        Spotify.skipToNext(playbackOptions(), function(error, data) {
             if (callback)
                 callback(error, data)
             refreshPlaybackState()
@@ -213,7 +320,8 @@ Item {
     }
 
     function previous(callback) {
-        Spotify.skipToPrevious({}, function(error, data) {
+        if (localTransport) { runLocal(["prev"], callback); return }
+        Spotify.skipToPrevious(playbackOptions(), function(error, data) {
             if (callback)
                 callback(error, data)
             refreshPlaybackState()
@@ -221,7 +329,11 @@ Item {
     }
 
     function play(callback) {
-        Spotify.play({'device_id': getDeviceId()}, function(error, data) {
+        if (localTransport) {
+            runLocal(["play"], callback, function() { playbackState.is_playing = true })
+            return
+        }
+        Spotify.play(playbackOptions(), function(error, data) {
             if(!error) {
                 playbackState.is_playing = true;
                 if(_waitForPlaybackState)
@@ -235,7 +347,11 @@ Item {
     }
 
     function pause(callback) {
-        Spotify.pause({'device_id': getDeviceId()}, function(error, data) {
+        if (localTransport) {
+            runLocal(["pause"], callback, function() { playbackState.is_playing = false })
+            return
+        }
+        Spotify.pause(playbackOptions(), function(error, data) {
             if(!error) {
                 playbackState.is_playing = false;
                 if(_waitForPlaybackState)
@@ -256,7 +372,11 @@ Item {
     }
 
     function setRepeat(value, callback) {
-        Spotify.setRepeat(value, {}, function(error, data) {
+        if (localTransport) {
+            runLocal(["repeat", value], callback, function() { playbackState.repeat_state = value })
+            return
+        }
+        Spotify.setRepeat(value, playbackOptions(), function(error, data) {
             if (!error) {
                 playbackState.repeat_state = value;
                 delayedRefreshPlaybackState();
@@ -267,7 +387,11 @@ Item {
     }
 
     function setShuffle(value, callback) {
-        Spotify.setShuffle(value, {}, function(error, data) {
+        if (localTransport) {
+            runLocal(["shuffle", value ? "on" : "off"], callback, function() { playbackState.shuffle_state = value })
+            return
+        }
+        Spotify.setShuffle(value, playbackOptions(), function(error, data) {
             if (!error) {
                 playbackState.shuffle_state = value;
                 delayedRefreshPlaybackState();
@@ -282,6 +406,22 @@ Item {
     property bool _ignorePlaybackState: false
 
     function refreshPlaybackState() {
+        if (localSelected) {
+            app.soloist.refreshSnapshot(function(error, state) {
+                if (!localSelected) return
+                if (state && state.is_active) return // snapshot signal already updated the UI
+                // Only use Web API state when the local receiver is inactive or the
+                // user has not enabled the optional local interface.
+                refreshWebPlaybackState()
+            })
+            return
+        }
+        explicitlyLocal = false
+        refreshWebPlaybackState()
+    }
+
+    function refreshWebPlaybackState() {
+        if (_waitForPlaybackState) return
         _waitForPlaybackState = true
         var oldContextId = playbackState.context ? playbackState.context.uri : undefined;
 
@@ -292,6 +432,7 @@ Item {
                 return
             }
 
+            if (localTransport && app.soloist.snapshot && app.soloist.snapshot.is_active) return
             if (state) {
                 playbackState.importState(state)
                 if (playbackState.spoken || !state.context) {
@@ -377,9 +518,9 @@ Item {
     }
 
     function getDeviceId() {
-        return (playbackState.device && playbackState.device.id !== "-1")
-               ? playbackState.device.id
-               : app.deviceId.value
+        var selected = app.deviceId.value
+        if (selected && selected !== "-1") return selected
+        return playbackState.device && playbackState.device.id !== "-1" ? playbackState.device.id : ""
     }
 
 }

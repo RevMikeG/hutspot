@@ -23,3 +23,6 @@ jobs:
         run: node tests/spoken-audio.test.js
       - name: Test Soloist installer with mocked executable and systemd
         run: bash tests/soloist-setup.test.sh
+
+      - name: Test Soloist playback-state and target routing
+        run: node tests/soloist-state.test.js

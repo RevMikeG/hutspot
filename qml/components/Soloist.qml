@@ -7,6 +7,7 @@ import Sailfish.Silica 1.0
 import org.nemomobile.dbus 2.0
 import org.hildon.components 1.0
 import "../SpokenAudio.js" as Spoken
+import "../SoloistState.js" as State
 
 Item {
     id: root
@@ -73,16 +74,36 @@ Item {
     property string spokenUri: ""
     property int spokenPosition: 0
     property int pollAttempts: 0
+    property var snapshot: null
+    property bool localControlReady: false
+    property var ctlQueue: []
+    readonly property bool ctlBusy: ctl.callback !== null || ctlQueue.length > 0 || ctl.state !== Processes.NotRunning
 
     function runCtl(args, callback) {
-        if (ctl.callback || ctl.state !== Processes.NotRunning) {
+        if (!serviceRunning) {
+            callback(qsTr("Soloist is not running."), "")
+            return
+        }
+        if (ctlQueue.length >= 12) {
             callback(qsTr("Soloist is busy."), "")
             return
         }
-        ctl.callback = callback
-        ctlTimeout.restart()
-        ctl.start(StandardPaths.home + "/.local/bin/soloist",
-            ["ctl"].concat(args).concat(["--data-dir", StandardPaths.home + "/.local/share/hutspot-soloist"]))
+        ctlQueue = ctlQueue.concat([{args: args, callback: callback}])
+        ctlPump.restart()
+    }
+
+    Timer {
+        id: ctlPump
+        interval: 10
+        onTriggered: {
+            if (ctl.callback || ctl.state !== Processes.NotRunning || !root.ctlQueue.length) return
+            var request = root.ctlQueue[0]
+            root.ctlQueue = root.ctlQueue.slice(1)
+            ctl.callback = request.callback
+            ctlTimeout.restart()
+            ctl.start(StandardPaths.home + "/.local/bin/soloist",
+                ["ctl"].concat(request.args).concat(["--data-dir", StandardPaths.home + "/.local/share/hutspot-soloist"]))
+        }
     }
 
     function finishCtl(error, output) {
@@ -90,6 +111,36 @@ Item {
         var callback = ctl.callback
         ctl.callback = null
         if (callback) callback(error, output)
+        ctlPump.restart()
+    }
+
+    function rememberState(output) {
+        var state = null
+        try { state = JSON.parse(output) } catch (e) {}
+        if (!State.validSnapshot(state)) return null
+        localControlReady = true
+        snapshot = state
+        return state
+    }
+
+    // Periodic state reads must not queue up in front of user commands.
+    function refreshSnapshot(callback) {
+        if (!serviceRunning || ctlBusy || spokenCallback) return false
+        runCtl(["now", "--json"], function(error, output) {
+            var state = error ? null : rememberState(output)
+            if (!state) {
+                localControlReady = false
+                snapshot = null
+            }
+            callback(error || (!state ? qsTr("Soloist playback state unavailable.") : ""), state)
+        })
+        return true
+    }
+
+    function control(args, callback) {
+        if (args[0] === "pause" && spokenCallback)
+            finishSpoken(qsTr("Playback paused."))
+        runCtl(args, function(error) { callback(error) })
     }
 
     Process {
@@ -142,6 +193,7 @@ Item {
         spokenPosition = Math.max(0, Math.floor(Number(position) || 0))
         pollAttempts = 0
         runCtl(["play", uri], function(error) {
+            if (!spokenCallback) return
             if (error) finishSpoken(error)
             else spokenPoll.restart()
         })
@@ -160,8 +212,8 @@ Item {
                 finishSpoken(error)
                 return
             }
-            var state = null
-            try { state = JSON.parse(output) } catch (e) {}
+            if (!spokenCallback) return
+            var state = rememberState(output)
             if (Spoken.isSoloistPlaying(state, spokenUri)) {
                 // Never seek until Soloist confirms the requested item is playing.
                 // Skip seeking if playback is already at the requested position.
@@ -190,6 +242,10 @@ Item {
 
         function updateState() {
             root.activeState = path !== "" ? getProperty("ActiveState") || "unknown" : "unknown"
+            if (!root.serviceRunning) {
+                root.snapshot = null
+                root.localControlReady = false
+            }
         }
 
         onPropertiesChanged: updateState()

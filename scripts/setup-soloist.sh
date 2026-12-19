@@ -99,7 +99,7 @@ Conflicts=librespot.service
 Type=simple
 EnvironmentFile=%h/.config/hutspot-soloist/soloist.env
 UNIT
-printf '%s%s\n' 'ExecStart=%h/.local/bin/soloist --device-name "Jolla (Soloist)" --api-key ${SOLOIST_API_KEY} --data-dir %h/.local/share/hutspot-soloist --cache-dir %h/.cache/hutspot-soloist --cache-size 500' "$ws_args"
+printf '%s%s\n' 'ExecStart=/bin/env "PULSE_PROP_media.role=x-maemo" %h/.local/bin/soloist --device-name "Jolla (Soloist)" --api-key ${SOLOIST_API_KEY} --data-dir %h/.local/share/hutspot-soloist --cache-dir %h/.cache/hutspot-soloist --cache-size 500' "$ws_args"
 cat <<'UNIT'
 Restart=on-failure
 RestartSec=10
