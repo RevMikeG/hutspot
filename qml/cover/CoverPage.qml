@@ -96,7 +96,7 @@ CoverBackground {
            maximumLineCount: 2
            elide: Text.ElideRight
            text: app.controller.playbackState.item
-                 ? Util.createItemsString(app.controller.playbackState.item.artists, "")
+                 ? app.controller.playbackState.artistsString
                  : ""
            color: Theme.secondaryColor
            visible: text != ""
