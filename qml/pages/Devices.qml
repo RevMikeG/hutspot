@@ -35,23 +35,34 @@ Page {
         PullDownMenu {
             MenuItem {
                 text: qsTr("Register Librespot Credentials")
-                onClicked: librespot.registerCredentials()
+                visible: !app.useSoloist
+                onClicked: app.librespot.registerCredentials()
             }
             MenuItem {
                 text: qsTr("Reload Devices")
-                onClicked: app.controller.reloadDevices()
+                onClicked: {
+                    if (app.useSoloist)
+                        app.soloist.refresh()
+                    app.controller.reloadDevices()
+                }
             }
             MenuItem {
-                enabled: librespot.serviceEnabled
+                enabled: app.useSoloist ? app.soloist.serviceAvailable && !app.soloist.busy : app.librespot.serviceEnabled
                 visible: enabled
-                text: librespot.serviceRunning
-                      ? qsTr("Stop Librespot")
-                      : qsTr("Start Librespot")
+                text: app.useSoloist
+                      ? (app.soloist.serviceRunning ? qsTr("Stop Soloist") : qsTr("Start Soloist"))
+                      : (app.librespot.serviceRunning ? qsTr("Stop Librespot") : qsTr("Start Librespot"))
                 onClicked: {
-                    if(librespot.serviceRunning)
-                        librespot.stop()
-                    else
-                        librespot.start()
+                    if (app.useSoloist) {
+                        if (app.soloist.serviceRunning)
+                            app.soloist.stop()
+                        else
+                            app.soloist.start()
+                    } else if (app.librespot.serviceRunning) {
+                        app.librespot.stop()
+                    } else {
+                        app.librespot.start()
+                    }
                 }
             }
         }
@@ -125,7 +136,8 @@ Page {
                         }
                     }
                     MenuItem {
-                        enabled: sp === 0 && app.librespot.hasLibreSpotCredentials()
+                        visible: !app.useSoloist
+                        enabled: !app.useSoloist && sp === 0 && app.librespot.hasLibrespotCredentials()
                         text: qsTr("Connect using Authorization Blob")
                         onClicked: {                            
                             var name = app.foundDevices[deviceIndex].remoteName

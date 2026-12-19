@@ -1,7 +1,7 @@
 name: Authentication tests
 on:
   push:
-    branches: [oauth-pkce]
+    branches: [oauth-pkce, soloist-playback]
   pull_request:
 permissions:
   contents: read
@@ -18,3 +18,8 @@ jobs:
           qmake authenticationtest.pro
           make -j2
           ./authenticationtest
+
+      - name: Test spoken-audio data handling
+        run: node tests/spoken-audio.test.js
+      - name: Test Soloist installer with mocked executable and systemd
+        run: bash tests/soloist-setup.test.sh

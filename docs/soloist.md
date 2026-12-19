@@ -1,0 +1,106 @@
+# Spotify Soloist on Sailfish OS (experimental)
+
+Hutspot 0.8 can manage a separately installed Spotify Soloist user service
+instead of the legacy librespot service. Soloist is Spotify's own headless
+Connect playback engine. Hutspot continues to browse the Spotify Web API and
+control the selected Connect device; it does not embed Soloist, extract audio,
+reuse librespot credentials, or bypass playback permissions.
+
+## Before installing
+
+- Sailfish OS must be able to execute Spotify's Linux binary. ARM64, ARM32
+  and x86-64 downloads are provided, but Sailfish is not a documented tested
+  platform. A newer glibc or other shared library may be required.
+- A Premium account is required to generate a personal Soloist key. Visit
+  [Spotify for Developers](https://developer.spotify.com/dashboard) and generate
+  your own **Spotify Soloist API Key**. This is separate from Hutspot's Web API
+  client ID and OAuth tokens.
+- Read Spotify's [getting started guide](https://developer.spotify.com/personal/documentation/soloist/tutorials/getting-started)
+  and use its official [downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates).
+  Do not share keys or redistribute Spotify's executable.
+- The setup script requires Bash, install, mktemp and systemd user services.
+  No kernel or system-library replacement is needed or recommended.
+
+## Install on your Jolla
+
+Run as the ordinary user, not root. Download the archive appropriate for
+`uname -m`; the example is for aarch64.
+
+```sh
+mkdir -p ~/soloist-download
+cd ~/soloist-download
+curl -fL -o soloist.tar.gz https://soloist-builds.spotifycdn.com/soloist_release_arm64.tar.gz
+tar -xzf soloist.tar.gz
+./soloist --version
+```
+
+If the version command fails (e.g. GLIBC not found), stop here. Do not replace
+the handset's glibc. Report the non-secret error output.
+
+From a clone of the `soloist-playback` branch:
+
+```sh
+bash scripts/setup-soloist.sh "$HOME/soloist-download/soloist"
+```
+
+Enter your personal Soloist key when prompted. The script saves it in an
+owner-only environment file, places the separately downloaded executable under
+`~/.local/bin`, and installs a static user service `hutspot-soloist.service`.
+It does not enable any service at boot. Starting Soloist through systemd
+stops the conflicting librespot service.
+
+Never paste the key into GitHub, Hutspot's Web API client-ID setting, chat,
+screenshots or logs. Soloist requires the key as a command-line argument;
+process listings and systemd status/log output can therefore expose it.
+The script avoids putting the literal key in the unit, command history or
+repository. Do not publish raw process listings or service logs.
+
+## Start playback
+
+1. Build and install Hutspot 0.8 from the `soloist-playback` branch using the
+   Sailfish SDK (see the repository README).
+2. In Settings, select **Spotify Soloist (experimental)** as the playback engine.
+   Choose **Start Soloist** if it is stopped. Enable **Manage local playback**
+   if you want Hutspot to start/stop the selected service automatically.
+3. Pair the receiver using an official Spotify app on the same local network:
+   select **Jolla (Soloist)** and play a track.
+4. In Hutspot, sign into the same Spotify account, open Devices and choose
+   **Reload Devices**. Long-press Jolla (Soloist) and choose **Set as Current**.
+
+The service can be started and stopped without Hutspot:
+
+```sh
+systemctl --user start hutspot-soloist.service
+systemctl --user is-active hutspot-soloist.service
+systemctl --user stop hutspot-soloist.service
+```
+
+If startup fails, inspect the service journal locally and redact secrets
+before reporting only the relevant failure. An inaccessible key, missing
+library, Spotify account restriction or expired build can prevent startup.
+No unauthenticated WebSocket interface is opened.
+
+## Updates and expiry
+
+Spotify's builds expire 90 days after build time. Obtain the current archive
+from the official download page and repeat extraction and setup.
+The script preserves the key, data directory and device identity; it updates
+the binary and restarts the service only if it was already running.
+Exit status 10 stops automatic restart attempts until the binary is updated.
+If you rotate the key, stop the service, remove the private environment file
+and rerun setup to enter the new key; then start the service again.
+
+## Testing checklist
+
+- Initial executable compatibility on Sailfish (including glibc).
+- Service starts, pairs and appears in the official Spotify device list.
+- Audible playback, pause/resume, skip and volume via Hutspot.
+- Existing remote Connect playback continues to work.
+- Librespot and Soloist do not run concurrently as managed user units.
+- Restart retains pairing and the selected engine.
+- Podcast and audiobook playback depend on Spotify entitlement, API access,
+  and Soloist support; these have not been verified.
+- Missing service, failed start, and expired build are handled without
+  exposing the key.
+
+Offline installer regression test: `bash tests/soloist-setup.test.sh` (ordinary Linux user).

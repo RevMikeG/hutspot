@@ -23,7 +23,8 @@ Page {
         PullDownMenu {
             MenuItem {
                 text: qsTr("Register Librespot Credentials")
-                onClicked: librespot.registerCredentials()
+                visible: !app.useSoloist
+                onClicked: app.librespot.registerCredentials()
             }
         }
 
@@ -79,44 +80,77 @@ Page {
                 }
             }
 
-            TextSwitch {
-                id: start_stop_librespot
-                text: qsTr("Control Librespot")
-                description: qsTr("Start Librespot when launched and stop it on exit")
-                checked: app.start_stop_librespot.value
-                onCheckedChanged: {
-                    app.start_stop_librespot.value = checked
-                    app.start_stop_librespot.sync()
+            SectionHeader { text: qsTr("Local playback") }
+
+            ComboBox {
+                label: qsTr("Playback engine")
+                currentIndex: app.useSoloist ? 1 : 0
+                menu: ContextMenu {
+                    MenuItem {
+                        text: qsTr("Librespot (legacy)")
+                        onClicked: app.selectPlaybackBackend("librespot")
+                    }
+                    MenuItem {
+                        text: qsTr("Spotify Soloist (experimental)")
+                        onClicked: app.selectPlaybackBackend("soloist")
+                    }
                 }
             }
 
             TextSwitch {
-                id: launchLibrespot
-                text: {
-                    if(!librespot.serviceEnabled)
-                        return qsTr("Cannot start Librespot")
-                    else
-                        return librespot.serviceRunning
-                                ? qsTr("Stop Librespot")
-                                : qsTr("Start Librespot")
-                }
-                description: {
-                    if(!librespot.serviceEnabled)
-                        return qsTr("Librespot is not available")
-                    else
-                        return librespot.serviceRunning
-                                ? qsTr("Running")
-                                : qsTr("Not Running")
-                }
-                enabled: librespot.serviceEnabled
-                checked: librespot.serviceRunning
+                text: qsTr("Manage local playback")
+                description: qsTr("Start the selected engine when Hutspot launches and stop it on exit")
+                checked: app.start_stop_librespot.value
                 onCheckedChanged: {
-                    if(checked) {
-                        if(!librespot.serviceRunning)
-                            librespot.start()
-                    } else
-                        librespot.stop()
+                    if (checked === app.start_stop_librespot.value)
+                        return
+                    app.start_stop_librespot.value = checked
+                    app.start_stop_librespot.sync()
+                    if (checked && app.useSoloist && app.soloist.serviceAvailable && !app.soloist.serviceRunning)
+                        app.soloist.start()
                 }
+            }
+
+            Button {
+                visible: !app.useSoloist
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: app.librespot.serviceEnabled
+                text: app.librespot.serviceRunning ? qsTr("Stop Librespot") : qsTr("Start Librespot")
+                onClicked: {
+                    if (app.librespot.serviceRunning)
+                        app.librespot.stop()
+                    else
+                        app.librespot.start()
+                }
+            }
+
+            Label {
+                visible: app.useSoloist
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                text: app.soloist.statusText
+            }
+
+            Button {
+                visible: app.useSoloist
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: app.soloist.serviceAvailable && !app.soloist.busy
+                text: app.soloist.serviceRunning ? qsTr("Stop Soloist") : qsTr("Start Soloist")
+                onClicked: {
+                    if (app.soloist.serviceRunning)
+                        app.soloist.stop()
+                    else
+                        app.soloist.start()
+                }
+            }
+
+            Button {
+                visible: app.useSoloist
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Soloist setup instructions")
+                onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/hutspot/blob/soloist-playback/docs/soloist.md")
             }
 
             TextSwitch {
@@ -259,10 +293,6 @@ Page {
 
     }
 
-    Librespot {
-        id: librespot
-    }
-
     // The shared DockedPanel needs mouse events
     // and some ListView events
     propagateComposedEvents: true
@@ -274,6 +304,7 @@ Page {
             app.dockedPanel.resetHidden()
 
         if (status === PageStatus.Activating) {
+            app.soloist.refresh()
             searchLimit.text = app.searchLimit.value
             searchHistoryLimit.text = app.search_history_max_size.value
             navigation_menu_type.currentIndex = app.navigation_menu_type.value

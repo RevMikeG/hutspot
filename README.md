@@ -84,3 +84,30 @@ that they have an album or artist. Normal music browsing remains unchanged.
 Test the JavaScript route and data-shape regressions without Spotify:
 `node tests/spoken-audio.test.js`. Live API access and physical-device playback
 still require testing on Sailfish.
+
+
+## 0.8 – Experimental Spotify Soloist
+
+This branch adds **Spotify Soloist** as an optional local playback engine with
+start/stop controls in Settings and Devices. It uses the official Connect
+receiver rather than librespot for playback, while preserving the existing
+Web API interface, authentication, music browsing and spoken-audio features.
+Librespot remains the default until you choose Soloist.
+
+Follow [Soloist setup and updates](docs/soloist.md) for the official download,
+private API key, compatibility check, user service and pairing. No Spotify
+binary or API key is included. Soloist binaries expire after 90 days; install
+a current official build when necessary.
+
+Build on the SDK host:
+
+```sh
+git clone --branch soloist-playback https://github.com/RevMikeG/hutspot.git
+cd hutspot
+sfdk config target=SailfishOS-5.1.0.11-aarch64
+sfdk build
+```
+
+This integration is experimental until native execution, pairing and audible
+playback have been confirmed on a Jolla. In particular, check the downloaded
+binary's glibc/runtime requirements before attempting setup.

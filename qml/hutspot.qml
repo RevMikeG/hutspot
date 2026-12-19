@@ -120,6 +120,43 @@ ApplicationWindow {
     property alias queue: queue
     property alias playingPage: playingPage
     property alias librespot: librespot
+    property alias soloist: soloist
+    readonly property bool useSoloist: playback_backend.value === "soloist"
+
+    function selectPlaybackBackend(backend) {
+        if (backend !== "soloist" && backend !== "librespot")
+            return
+        if (playback_backend.value === backend)
+            return
+        var wasSoloist = useSoloist
+        playback_backend.value = backend
+        playback_backend.sync()
+        if (start_stop_librespot.value) {
+            if (wasSoloist && soloist.serviceAvailable)
+                soloist.stop()
+            else if (!wasSoloist && librespot.serviceRunning)
+                librespot.stop()
+            if (backend === "soloist") {
+                if (soloist.serviceAvailable && !soloist.serviceRunning)
+                    soloist.start()
+                else
+                    soloist.refresh()
+            } else if (librespot.serviceEnabled && hasValidToken) {
+                librespot.start()
+            }
+        }
+    }
+
+    function stopManagedPlayback() {
+        if (!start_stop_librespot.value)
+            return
+        if (useSoloist) {
+            if (soloist.serviceAvailable)
+                soloist.stop()
+        } else {
+            librespot.stop()
+        }
+    }
     property string playerName: "Hutspot"
 
     property var doBeforeStart: doBeforeStart
@@ -421,7 +458,7 @@ ApplicationWindow {
     }
 
     onHasValidTokenChanged: {
-        if(start_stop_librespot.value) {
+        if(!useSoloist && start_stop_librespot.value) {
             if(librespot.serviceEnabled) {
                 if(hasValidToken) {
                     librespotAtStart.notifyHappend(librespotAtStart.validTokenMask)
@@ -444,7 +481,7 @@ ApplicationWindow {
             happendMask |= event
             if((happendMask & triggerMask) === triggerMask) {
                 // only do something when wished for
-                if(!start_stop_librespot.value)
+                if(useSoloist || !start_stop_librespot.value)
                     return
                 if(!librespot.serviceRunning) {
                     console.log("Librespot is not running so start it")
@@ -473,11 +510,7 @@ ApplicationWindow {
     // thanks to harbour-storeman.qml
     Connections {
         target: __quickWindow
-        onClosing: {
-            if(start_stop_librespot.value) {
-                librespot.stop()
-            }
-        }
+        onClosing: stopManagedPlayback()
     }
 
     property int tokenExpireTime: 0 // seconds from epoch
@@ -566,7 +599,9 @@ ApplicationWindow {
 
     signal devicesChanged()
 
-    onDevicesChanged: {        
+    onDevicesChanged: {
+        if (useSoloist)
+            return
         // for logging Librespot discovery
         var ls = isLibrespotInDiscoveredList()
         if(ls !== null) {
@@ -1054,6 +1089,27 @@ ApplicationWindow {
         id: librespot
     }
 
+    Soloist {
+        id: soloist
+        onServiceAvailableChanged: {
+            if (serviceAvailable && app.useSoloist && start_stop_librespot.value && !serviceRunning && !busy)
+                start()
+        }
+        onServiceRunningChanged: {
+            if (serviceRunning && app.useSoloist)
+                soloistDeviceRefresh.restart()
+        }
+    }
+
+    Timer {
+        id: soloistDeviceRefresh
+        interval: 2000
+        onTriggered: {
+            if (app.useSoloist && app.hasValidToken)
+                spotifyController.reloadDevices()
+        }
+    }
+
     // check if the Librespot service is known to Spotify
     function isLibrespotInDevicesList() {
         var i
@@ -1267,6 +1323,12 @@ ApplicationWindow {
             id: firstPage
             key: "/hutspot/first_page"
             defaultValue: ""
+    }
+
+    ConfigurationValue {
+            id: playback_backend
+            key: "/hutspot/playback_backend"
+            defaultValue: "librespot"
     }
 
     ConfigurationValue {
@@ -1783,8 +1845,8 @@ ApplicationWindow {
                 if(initialNetworkStateKnown) {
                     showConfirmDialog(qsTr("Lost Network Connection. Quit?"),
                                       function() { Qt.quit() })
-                    if(start_stop_librespot.value)
-                        librespot.stop()
+                    if (!useSoloist)
+                        stopManagedPlayback()
                 } else {
                     scheduleDelayedAction(function() {
                         showConfirmDialog(qsTr("There seems to be no network connection. Quit?"),

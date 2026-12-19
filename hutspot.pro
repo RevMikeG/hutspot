@@ -66,6 +66,7 @@ DISTFILES += \
     qml/pages/TopStuff.qml \
     qml/pages/Devices.qml \
     qml/components/Librespot.qml \
+    qml/components/Soloist.qml \
     qml/components/MetaInfoPanel.qml \
     qml/components/SearchResultContextMenu.qml \
     qml/components/AlbumTrackContextMenu.qml \

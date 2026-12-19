@@ -23,11 +23,11 @@ Item {
     }*/
 
     onServiceRunningChanged: {
-        if(librespot.serviceRunning)
+        if(app.useSoloist || librespot.serviceRunning)
             return
         var ldevName = librespot.getName()
         var device = spotifyController.playbackState.device
-        if(device.name !== ldevName)
+        if(!device || !ldevName || device.name !== ldevName)
             return
         // Librespot is not running anymore and was the current device
         // Spotify might transfer playing so pause
