@@ -484,9 +484,10 @@ Page {
 
                     Label {
                         id: spotifyConnectLabel
-                        text: app.controller.playbackState.device !== undefined ? "Listening on <b>" + app.controller.playbackState.device.name + "</b>" : ""
+                        text: localMetadata ? qsTr("Listening on <b>Jolla (this device)</b>") :
+                              (app.controller.playbackState.device ? qsTr("Listening on <b>%1</b>").arg(app.controller.playbackState.device.name) : "")
                     }
-                    visible: app.controller.playbackState.device !== undefined
+                    visible: !!localMetadata || !!app.controller.playbackState.device
                 }
             }
         }
