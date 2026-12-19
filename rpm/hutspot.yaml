@@ -1,8 +1,8 @@
 Name: hutspot
 Summary: Spotify controller for SailfishOS
-Version: 0.5
+Version: 0.6
 Group: Applications/Multimedia
-URL: https://github.com/wdehoog/playspot
+URL: https://github.com/RevMikeG/hutspot
 License: MIT
 Release: 1
 # The contents of the Group field should be one of the groups listed here:
