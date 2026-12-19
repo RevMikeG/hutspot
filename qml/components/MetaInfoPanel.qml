@@ -15,6 +15,7 @@ Item {
     property string secondLabelText: ""
     property string thirdLabelText: ""
     property bool isFavorite: false
+    property bool favoriteEnabled: true
 
     property alias firstLabel: firstLabel
     property alias secondLabel: secondLabel
@@ -82,6 +83,7 @@ Item {
             }
             Image {
                 id: savedImage
+                visible: favoriteEnabled
                 //anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 asynchronous: true
