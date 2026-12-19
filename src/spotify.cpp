@@ -1,137 +1,274 @@
-#include <QNetworkAccessManager>
-#include <QNetworkRequest>
-#include <QDesktopServices>
-#include <QDebug>
-
 #include "spotify.h"
+#include <QCryptographicHash>
+#include <QDateTime>
+#include <QFile>
+#include <QJsonDocument>
+#include <QHostAddress>
+#include <QJsonObject>
+#include <QRegExp>
+#include <QUrlQuery>
+#include <openssl/rand.h>
 
-#include "o2/o0globals.h"
-#include "o2/o2requestor.h"
-#include "o2/o0settingsstore.h"
+namespace {
+const char defaultClientId[] = "388f2d2f105b45ef95e159ac87ef5733";
+const char redirectUri[] = "http://127.0.0.1:8888/";
+const char tokenEndpoint[] = "https://accounts.spotify.com/api/token";
 
-//#error Setup your Spotify application "https://beta.developer.spotify.com/dashboard/applications"
-const char O2_CONSUMER_KEY[] = "388f2d2f105b45ef95e159ac87ef5733";
-const char O2_CONSUMER_SECRET[] = "c926747234ef4fc8aefb2759f2c3d571";
-const int localPort = 8888;
+QString randomUrlString()
+{
+    unsigned char bytes[32];
+    if (RAND_bytes(bytes, sizeof bytes) != 1)
+        return QString();
+    return QString::fromLatin1(QByteArray(reinterpret_cast<const char *>(bytes), sizeof bytes)
+        .toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+}
 
-const char O2_REPLY_CONTENT[] =
-"<!DOCTYPE html>"
-"<html>"
-"<head>"
-"<style type=\"text/css\">"
-"  h1 {text-align: center;}"
-"</style>"
-"</head>"
-"<body>"
-"<h1>Hutspot</h1>"
-"<br>"
-"<h1>Spotify authorization redirected</h1>"
-"<br>"
-"<h1>You can close this page and return to the App.</h1>"
-"</body>"
-"</html>";
+QByteArray encode(const QList<QPair<QString, QString> > &fields)
+{
+    QByteArray data;
+    for (const auto &field : fields) {
+        if (!data.isEmpty()) data += '&';
+        data += QUrl::toPercentEncoding(field.first) + '=' + QUrl::toPercentEncoding(field.second);
+    }
+    return data;
+}
+}
 
 Spotify::Spotify(QObject *parent) : QObject(parent)
 {
-    o2Spotify = new O2Spotify(this);
-    o2Spotify->setClientId(O2_CONSUMER_KEY);
-    o2Spotify->setClientSecret(O2_CONSUMER_SECRET);
-    o2Spotify->setLocalPort(localPort);
-
-    // Create a store object for writing the received tokens
-    O0SettingsStore *store = new O0SettingsStore(O2_ENCRYPTION_KEY);
-    store->setGroupKey("spotify");
-    o2Spotify->setGrantFlow(O2::GrantFlowAuthorizationCode);
-    o2Spotify->setStore(store);
-    o2Spotify->setReplyContent(O2_REPLY_CONTENT);
-
-    // Connect signals
-    connect(o2Spotify, SIGNAL(linkedChanged()), this, SLOT(onLinkedChanged()));
-    connect(o2Spotify, SIGNAL(linkingFailed()), this, SLOT(onLinkingFailed()));
-    connect(o2Spotify, SIGNAL(linkingSucceeded()), this, SLOT(onLinkingSucceeded()));
-    connect(o2Spotify, SIGNAL(openBrowser(QUrl)), this, SLOT(onOpenBrowser(QUrl)));
-    connect(o2Spotify, SIGNAL(closeBrowser()), this, SLOT(onCloseBrowser()));
-    connect(o2Spotify, SIGNAL(refreshFinished(QNetworkReply::NetworkError, QString)), this, SLOT(onRefreshFinished(QNetworkReply::NetworkError, QString)));
-
+    clientId_ = settings_.value("spotify-pkce/clientId", QString::fromLatin1(defaultClientId)).toString();
+    refreshToken_ = settings_.value("spotify-pkce/refreshToken").toString();
+    loginTimeout_.setSingleShot(true);
+    connect(&server_, &QTcpServer::newConnection, this, &Spotify::acceptConnections);
+    connect(&loginTimeout_, &QTimer::timeout, this, [this]() {
+        stopCallback();
+        fail(tr("Spotify did not return authorisation to Hutspot. Start Login again."));
+    });
 }
 
-void Spotify::doO2Auth(const QString &scope) {
-    if (scope.length() > 0)
-        o2Spotify->setScope(scope);
+QString Spotify::clientId() const { return clientId_; }
+QString Spotify::getUserName() { return QString(); }
+QString Spotify::getToken() { return accessToken_; }
+int Spotify::getExpires() { return expires_; }
+bool Spotify::isLinked() { return !refreshToken_.isEmpty() || !accessToken_.isEmpty(); }
 
-    qDebug() << "Starting OAuth...";
-    o2Spotify->unlink();
-    o2Spotify->link();
+bool Spotify::setClientId(const QString &value)
+{
+    const QString candidate = value.trimmed().isEmpty() ? QString::fromLatin1(defaultClientId) : value.trimmed();
+    if (!QRegExp("[0-9a-fA-F]{32}").exactMatch(candidate)) {
+        emit authenticationError(tr("Enter a valid 32-character Spotify client ID."));
+        return false;
+    }
+    if (candidate == clientId_) return true;
+    clearSession();
+    clientId_ = candidate;
+    settings_.setValue("spotify-pkce/clientId", clientId_);
+    settings_.sync();
+    return true;
 }
 
-QString Spotify::getUserName() {
-    if(o2Spotify)
-        return o2Spotify->username();
-    return "";
+void Spotify::saveRefreshToken()
+{
+    // User-local storage only; no token is logged. Protect the settings file with owner-only permissions.
+    if (refreshToken_.isEmpty()) settings_.remove("spotify-pkce/refreshToken");
+    else settings_.setValue("spotify-pkce/refreshToken", refreshToken_);
+    settings_.sync();
+    const bool protectedFile = !QFile::exists(settings_.fileName())
+        || QFile::setPermissions(settings_.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+    if (!protectedFile || settings_.status() != QSettings::NoError)
+        emit authenticationError(tr("Could not save Spotify login; it may be lost on restart."));
 }
 
-QString Spotify::getToken() {
-    if(o2Spotify)
-        return o2Spotify->token();
-    return "";
+void Spotify::stopCallback()
+{
+    loginTimeout_.stop();
+    server_.close();
+    const auto sockets = server_.findChildren<QTcpSocket *>();
+    for (auto socket : sockets) socket->disconnectFromHost();
+    state_.clear();
+    verifier_.clear();
 }
 
-void Spotify::refreshToken() {
-    if(o2Spotify)
-        o2Spotify->refresh();
-}
-
-int Spotify::getExpires() {
-    if(o2Spotify)
-        return o2Spotify->expires();
-    return -1;
-}
-
-void Spotify::onOpenBrowser(const QUrl &url) {
-    qDebug() << "Opening browser with URL" << url.toString();
-    //QDesktopServices::openUrl(url);
-    emit openBrowser(url);
-}
-
-void Spotify::onCloseBrowser() {
-    // don't know how to close the broser tab/window and switch to ourselves
-    qDebug() << "Spotify::onCloseBrowser()";
-    emit closeBrowser();
-}
-
-void Spotify::onRefreshFinished(QNetworkReply::NetworkError error, QString errorString) {
-    //QNetworkReply *tokenReply = qobject_cast<QNetworkReply *>(sender());
-    //qDebug() << "Spotify::onRefreshFinished(): " << error << ", " << tokenReply->errorString();
-    qDebug() << "Spotify::onRefreshFinished(): " << error;
-    emit refreshFinished(error, errorString);
-}
-
-void Spotify::onLinkedChanged() {
-    qDebug() << "Linked changed!";
+void Spotify::clearSession()
+{
+    stopCallback();
+    if (pending_) {
+        QNetworkReply *old = pending_.data();
+        pending_.clear();
+        old->abort();
+    }
+    accessToken_.clear();
+    refreshToken_.clear();
+    expires_ = 0;
+    saveRefreshToken();
     emit linkedChanged();
 }
 
-void Spotify::onLinkingSucceeded() {
-    O2Spotify *o2s = qobject_cast<O2Spotify *>(sender());
-    if (!o2s->linked()) {
+void Spotify::doO2Auth(const QString &scope)
+{
+    // A repeated network-connected signal must not invalidate an in-progress login.
+    if (server_.isListening() || pending_) return;
+    clearSession();
+    state_ = randomUrlString();
+    verifier_ = randomUrlString();
+    if (state_.isEmpty() || verifier_.isEmpty()) {
+        stopCallback();
+        fail(tr("Could not generate secure authentication data."));
         return;
     }
-    QVariantMap extraTokens = o2s->extraTokens();
-    if (!extraTokens.isEmpty()) {
-        emit extraTokensReady(extraTokens);
-        qDebug() << "Extra tokens in response:";
-        foreach (QString key, extraTokens.keys()) {
-            qDebug() << "\t" << key << ":" << (extraTokens.value(key).toString().left(3) + "...");
-        }
+    if (!server_.listen(QHostAddress::LocalHost, 8888)) {
+        stopCallback();
+        fail(tr("Cannot open the local Spotify callback on port 8888."));
+        return;
     }
+    const QString challenge = QString::fromLatin1(QCryptographicHash::hash(verifier_.toLatin1(),
+        QCryptographicHash::Sha256).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+    QUrl url("https://accounts.spotify.com/authorize");
+    url.setQuery(QString::fromLatin1(encode({
+        {"response_type", "code"}, {"client_id", clientId_}, {"redirect_uri", redirectUri},
+        {"scope", scope}, {"state", state_}, {"code_challenge_method", "S256"},
+        {"code_challenge", challenge}, {"show_dialog", "true"}
+    })), QUrl::StrictMode);
+    loginTimeout_.start(5 * 60 * 1000);
+    qInfo("Spotify: waiting for browser callback on loopback port 8888");
+    emit openBrowser(url);
+}
+
+void Spotify::cancelLogin()
+{
+    stopCallback();
+    fail(tr("Could not open the external browser. Select Login again."));
+}
+
+void Spotify::acceptConnections()
+{
+    while (server_.hasPendingConnections()) {
+        QTcpSocket *socket = server_.nextPendingConnection();
+        connect(socket, &QTcpSocket::readyRead, this, [this, socket]() { readCallback(socket); });
+        connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        QTimer::singleShot(10000, socket, [socket]() { socket->disconnectFromHost(); });
+        if (socket->bytesAvailable()) readCallback(socket);
+    }
+}
+
+void Spotify::respond(QTcpSocket *socket, int status, const QByteArray &message)
+{
+    const QByteArray body = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><h1>Hutspot</h1><p>"
+        + message + "</p></body></html>";
+    const QByteArray reason = status == 200 ? " OK" : status == 404 ? " Not Found" : " Bad Request";
+    socket->write("HTTP/1.1 " + QByteArray::number(status) + reason
+        + "\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: "
+        + QByteArray::number(body.size()) + "\r\n\r\n" + body);
+    socket->disconnectFromHost();
+}
+
+void Spotify::readCallback(QTcpSocket *socket)
+{
+    if (!server_.isListening()) { socket->disconnectFromHost(); return; }
+    QByteArray request = socket->property("request").toByteArray();
+    request += socket->readAll();
+    if (request.size() > 16384) { respond(socket, 400, "Invalid request."); return; }
+    if (!request.contains("\r\n\r\n")) {
+        socket->setProperty("request", request);
+        return;
+    }
+    socket->setProperty("request", QVariant());
+    const QList<QByteArray> parts = request.left(request.indexOf("\r\n")).split(' ');
+    if (parts.size() != 3 || parts[0] != "GET" || !parts[1].startsWith('/')) {
+        respond(socket, 400, "Invalid request."); return;
+    }
+    const QUrl url = QUrl::fromEncoded("http://127.0.0.1:8888" + parts[1], QUrl::StrictMode);
+    if (!url.isValid() || url.path() != "/") {
+        respond(socket, 404, "Not found."); return;
+    }
+    const QUrlQuery query(url);
+    const auto states = query.allQueryItemValues("state", QUrl::FullyDecoded);
+    const auto codes = query.allQueryItemValues("code", QUrl::FullyDecoded);
+    const auto errors = query.allQueryItemValues("error", QUrl::FullyDecoded);
+    if (states.size() != 1 || state_.isEmpty() || states.first() != state_) {
+        respond(socket, 400, "This is not the current Hutspot login request.");
+        return; // Ignore stray or stale callbacks; the real login can still arrive.
+    }
+    if (!errors.isEmpty()) {
+        respond(socket, 400, "Spotify authorisation was declined or failed.");
+        stopCallback();
+        emit closeBrowser();
+        fail(tr("Spotify authorisation was declined or failed."));
+        return;
+    }
+    if (codes.size() != 1 || codes.first().isEmpty()) {
+        respond(socket, 400, "Missing authorisation code."); return;
+    }
+    const QByteArray body = encode({{"grant_type", "authorization_code"}, {"client_id", clientId_},
+        {"code", codes.first()}, {"redirect_uri", redirectUri}, {"code_verifier", verifier_}});
+    respond(socket, 200, "Authorisation received. Return to Hutspot to check the result.");
+    stopCallback();
+    qInfo("Spotify: valid browser callback received; exchanging code");
+    emit closeBrowser();
+    postToken(body, false);
+}
+
+void Spotify::refreshToken()
+{
+    if (pending_ || server_.isListening()) return;
+    if (refreshToken_.isEmpty()) {
+        fail(tr("No saved Spotify login. Select Login in Settings."), true);
+        return;
+    }
+    postToken(encode({{"grant_type", "refresh_token"}, {"refresh_token", refreshToken_},
+        {"client_id", clientId_}}), true);
+}
+
+void Spotify::postToken(const QByteArray &body, bool refreshing)
+{
+    QNetworkRequest request{QUrl(tokenEndpoint)};
+    request.setHeader(QNetworkRequest::ContentTypeHeader, "application/x-www-form-urlencoded");
+    request.setRawHeader("Accept", "application/json");
+    QNetworkReply *reply = network_.post(request, body);
+    pending_ = reply;
+    connect(reply, &QNetworkReply::finished, this, [this, reply, refreshing]() { finishToken(reply, refreshing); });
+    QTimer::singleShot(30000, reply, [reply]() { if (reply->isRunning()) reply->abort(); });
+}
+
+void Spotify::finishToken(QNetworkReply *reply, bool refreshing)
+{
+    if (pending_ != reply) { reply->deleteLater(); return; }
+    pending_.clear();
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QJsonObject json = QJsonDocument::fromJson(reply->readAll()).object();
+    const bool success = reply->error() == QNetworkReply::NoError && status == 200
+        && !json.value("access_token").toString().isEmpty() && json.value("expires_in").toInt() > 0;
+    reply->deleteLater();
+    if (!success) {
+        const QString error = json.value("error").toString();
+        if (refreshing && error == "invalid_grant") {
+            refreshToken_.clear();
+            saveRefreshToken();
+        }
+        const QString hint = error == "invalid_client" ? tr(" Check the Spotify client ID.")
+            : error == "invalid_grant" ? tr(" Select Login again.")
+            : QString();
+        fail(tr("Spotify token request failed (HTTP %1).").arg(status) + hint, refreshing);
+        return;
+    }
+    accessToken_ = json.value("access_token").toString();
+    expires_ = int(QDateTime::currentMSecsSinceEpoch() / 1000) + json.value("expires_in").toInt();
+    const QString newRefresh = json.value("refresh_token").toString();
+    if (!newRefresh.isEmpty()) refreshToken_ = newRefresh;
+    saveRefreshToken();
+    qInfo("Spotify: access token received");
+    emit linkedChanged();
     emit linkingSucceeded();
+    if (refreshing) emit refreshFinished(0, QString());
 }
 
-void Spotify::onLinkingFailed() {
-    qDebug() << "Linking failed!";
+void Spotify::fail(const QString &message, bool refreshing)
+{
+    accessToken_.clear();
+    expires_ = 0;
+    qWarning("Spotify: authentication failed");
+    emit linkedChanged();
     emit linkingFailed();
-}
-
-bool Spotify::isLinked() {
-    return o2Spotify->linked();
+    emit authenticationError(message);
+    if (refreshing) emit refreshFinished(int(QNetworkReply::AuthenticationRequiredError), message);
 }
