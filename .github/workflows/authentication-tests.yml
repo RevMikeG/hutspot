@@ -1,0 +1,20 @@
+name: Authentication tests
+on:
+  push:
+    branches: [oauth-pkce]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  qt5:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install Qt 5 and OpenSSL development dependencies
+        run: sudo apt-get update && sudo apt-get install -y qtbase5-dev qt5-qmake libssl-dev
+      - name: Compile and run authentication regressions
+        working-directory: tests
+        run: |
+          qmake authenticationtest.pro
+          make -j2
+          ./authenticationtest
