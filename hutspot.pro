@@ -103,6 +103,7 @@ TRANSLATIONS += translations/hutspot.ts \
     translations/hutspot-zh.ts
 
 HEADERS += \
+    src/soloistaudioresource.h \
     src/o2/o0abstractstore.h \
     src/o2/o0baseauth.h \
     src/o2/o0export.h \
@@ -154,6 +155,6 @@ INCLUDEPATH += src/qmdnsengine
 
 #QMAKE_LFLAGS += -lssl -lcrypto
 
-PKGCONFIG += openssl
+PKGCONFIG += openssl libresourceqt5
 
 CONFIG += console c++11

@@ -232,6 +232,40 @@ Item {
         })
     }
 
+
+    // Resource belongs to Soloist's systemd MainPID, not Hutspot's process.
+    property bool resourceInterrupted: false
+    DBusInterface {
+        id: serviceDetails
+        bus: DBus.SessionBus
+        service: "org.freedesktop.systemd1"
+        iface: "org.freedesktop.systemd1.Service"
+        path: unit.path
+    }
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        triggeredOnStart: true
+        onTriggered: {
+            var playing = root.serviceRunning && app.useSoloist && root.snapshot &&
+                          root.snapshot.is_active &&
+                          (root.snapshot.status === "playing" || root.snapshot.status === "buffering")
+            if (!playing) root.resourceInterrupted = false
+            var pid = playing && unit.path ? Number(serviceDetails.getProperty("MainPID")) : 0
+            soloistAudioResource.setActive(!!playing && !root.resourceInterrupted, pid || 0)
+        }
+    }
+    Connections {
+        target: soloistAudioResource
+        onInterrupted: {
+            root.resourceInterrupted = true
+            root.control(["pause"], function(error) {
+                if (error) root.lastError = qsTr("Audio focus was lost; Soloist could not be paused.")
+            })
+        }
+    }
+
     DBusInterface {
         id: unit
         bus: DBus.SessionBus

@@ -155,31 +155,12 @@ For Sailfish PulseAudio, the updated setup script launches Soloist with the
 `PULSE_PROP_media.role=x-maemo` process environment property. It preserves the
 opt-in local control setting and does not change system-wide volume levels.
 
-If the hardware rocker still controls the ringtone instead of playback, install
-the dedicated policy file as root (not while in a call):
-```sh
-devel-su
-mkdir -p /etc/pulse/xpolicy.conf.d
-printf '[stream]\nexe = soloist\ngroup = player\n' > /etc/pulse/xpolicy.conf.d/hutspot-soloist.conf
-exit
-```
-
-Stop Soloist and restart PulseAudio as the ordinary user (this interrupts
-audio streams), then start Soloist again:
-```sh
-systemctl --user stop hutspot-soloist.service
-systemctl --user restart pulseaudio
-systemctl --user start hutspot-soloist.service
-```
-
-This uses the same Sailfish audio classification approach documented by the
-[Hutspot project](https://sailfish-spotify.github.io/hutspot/librespot.html)
-and [community wiki](https://sailfishos.wiki/books/apps/page/use-librespot-to-play-songs).
-The changes apply only to Soloist, not ringtone volume, and do not amplify above
-100%. If audio is still quiet, use the native media volume and inspect
-`pactl list sink-inputs` while playing: check the Soloist stream's media role,
-volume, mute and sink. The exact hardware routing must be tested on the Jolla.
-Remove the dedicated policy file and restart PulseAudio to undo the policy
-change. The previous key remains private and does not need to be re-entered.
+The earlier standalone xpolicy override caused playback to fail on a tested
+Jolla; do not install it. Version 0.8-4 experimentally requests a Sailfish
+player audio resource for Soloist's process while local playback is active.
+It releases the resource on pause and asks Soloist to pause if audio focus is
+lost. This needs on-device testing, including calls, competing players, volume
+buttons and playback after resume. The resource only applies while Hutspot is
+running and local-control snapshots are available.
 
 Run `node tests/soloist-state.test.js` for local snapshot/target regression checks.

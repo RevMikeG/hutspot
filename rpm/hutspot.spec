@@ -14,7 +14,7 @@ Name:       hutspot
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Spotify controller for SailfishOS
 Version:    0.8
-Release:    3
+Release:    4
 Group:      Applications/Multimedia
 License:    MIT
 URL:        https://github.com/RevMikeG/hutspot
@@ -26,6 +26,7 @@ BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
 BuildRequires:  pkgconfig(openssl)
+BuildRequires:  pkgconfig(libresourceqt5)
 BuildRequires:  qt5-qttools-linguist
 BuildRequires:  desktop-file-utils
 

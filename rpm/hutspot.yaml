@@ -4,7 +4,7 @@ Version: 0.8
 Group: Applications/Multimedia
 URL: https://github.com/RevMikeG/hutspot
 License: MIT
-Release: 3
+Release: 4
 # The contents of the Group field should be one of the groups listed here:
 # http://gitorious.org/meego-developer-tools/spectacle/blobs/master/data/GROUPS
 Group: Qt/Qt
@@ -29,6 +29,7 @@ PkgConfigBR:
   - Qt5Qml
   - Qt5Quick
   - openssl
+  - libresourceqt5
 
 # Build dependencies without a pkgconfig setup can be listed here
 PkgBR:

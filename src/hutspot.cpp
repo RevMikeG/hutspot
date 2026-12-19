@@ -22,6 +22,7 @@
 #include "connect/spconnect.h"
 #include "qdeclarativeprocess.h"
 #include "systemutil.h"
+#include "soloistaudioresource.h"
 
 int main(int argc, char *argv[])
 {
@@ -57,6 +58,9 @@ int main(int argc, char *argv[])
     qmlRegisterUncreatableType<SystemUtilEnums>("SystemUtils", 1, 0, "SystemUtils", "");
     SystemUtil systemUtil;
     view->rootContext()->setContextProperty("sysUtil", &systemUtil);
+
+    SoloistAudioResource soloistAudioResource;
+    view->rootContext()->setContextProperty("soloistAudioResource", &soloistAudioResource);
 
     view->setSource(SailfishApp::pathTo("qml/hutspot.qml"));
     view->show();
