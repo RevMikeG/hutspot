@@ -44,6 +44,13 @@ Page {
         height: parent.height - app.dockedPanel.visibleSize
         clip: app.dockedPanel.expanded
 
+        PullDownMenu {
+            MenuItem {
+                text: qsTr("Audiobooks & Podcasts")
+                onClicked: app.showPage("SpokenAudioPage")
+            }
+        }
+
         header: Column {
             id: lvColumn
 
