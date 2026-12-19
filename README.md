@@ -3,3 +3,56 @@
 Hutspot is a Spotify 'controller' for  Sailfish OS. You can browse/search albums, artists, playlists and tracks. Playing the music is done on an 'connect' device. It requires a premium Spotify account.
 
 Documentation can be found at [sailfish-spotify.github.io/hutspot](https://sailfish-spotify.github.io/hutspot/)
+
+## Experimental 0.6 authentication branch
+
+This branch replaces the active Spotify OAuth client with Authorization Code
+with PKCE (S256) and a state-validated IPv4 loopback callback. It opens the
+system browser, handles fragmented HTTP requests and ignores unrelated callbacks.
+The app never asks for or embeds a client secret in the new authentication
+implementation. The original public application ID is the default; its
+registration and Spotify's eligibility rules are outside this project's control.
+
+### If authentication still fails
+
+1. Use the [Spotify developer dashboard](https://developer.spotify.com/dashboard)
+   and register a personal Web API app if you are eligible.
+2. Register exactly `http://127.0.0.1:8888/` as a redirect URI.
+3. In Hutspot Settings, enter the app's **client ID** (not its client secret) and
+   choose **Save and sign in**. Account allowlisting and API availability are
+   governed by Spotify; personal registrations can have restricted API access.
+4. Complete the browser permissions prompt and return to Hutspot. The callback
+   page only acknowledges receipt; Hutspot displays the token exchange outcome.
+5. A new login is required when upgrading. Refresh tokens are stored in
+   owner-only user-local Qt settings, not a hardware-backed keychain.
+
+Librespot is separate and optional for authentication. For local playback it
+must be installed and separately authorised. The upstream device-discovery
+fixes are already included in the branch.
+
+### Build on a Sailfish SDK host
+
+```sh
+git clone --branch oauth-pkce https://github.com/RevMikeG/hutspot.git
+cd hutspot
+sfdk config target=SailfishOS-5.1.0.11-aarch64
+sfdk build
+```
+
+Install the resulting Hutspot 0.6 RPM on the phone and open it as the ordinary
+user. Test login, restart and token refresh, library browsing, existing Connect
+devices, and separately Librespot when installed. If login fails, report whether
+the browser returns to the Hutspot page and the app's error, not any URLs with
+query strings, authorization codes or tokens.
+
+The callback timeout is five minutes; an expired or invalid state is rejected.
+No kernel changes are required. This experimental branch has not yet been
+validated on physical Sailfish hardware.
+
+### Host-side regression tests
+
+On a host with Qt 5 development tools, QtTest and OpenSSL headers installed,
+run `cd tests && qmake authenticationtest.pro && make && ./authenticationtest`.
+The tests cover authorization URL parameters, state uniqueness, a fragmented
+invalid callback, and a valid-state denied callback without contacting Spotify.
+Port 8888 must be free. The test does not cover a successful live token exchange.
