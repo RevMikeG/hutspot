@@ -56,3 +56,31 @@ run `cd tests && qmake authenticationtest.pro && make && ./authenticationtest`.
 The tests cover authorization URL parameters, state uniqueness, a fragmented
 invalid callback, and a valid-state denied callback without contacting Spotify.
 Port 8888 must be free. The test does not cover a successful live token exchange.
+
+
+## 0.7 – Audiobooks & Podcasts
+
+Open **Audiobooks & Podcasts** from the navigation menu or the Search page
+pulley menu. Choose audiobooks, podcasts or episodes, and switch between your
+saved library and catalog search. Open a book or podcast to see the chapter or
+episode list; open an individual item to play or resume it. You can save and
+remove books, shows and episodes using the current Spotify Library API.
+
+Sign in again from Settings after upgrading to authorise
+`user-read-playback-position`. Resume is shown only if Spotify supplies a
+resume point for the item. Completed items start from the beginning.
+
+Playback is requested using the returned episode/chapter URI, with the selected
+Spotify Connect device and resume position. This is **experimental**, not a
+new audio decoder: availability depends on your account, audiobook entitlement,
+market, API tier, and the playback device. Librespot may not support audiobook
+or podcast playback. If Spotify/Connect declines a playback request, the item's
+pulley menu provides **Open in Spotify** as an explicit alternative. No
+unofficial streaming endpoints or downloads are used.
+
+The now-playing and cover display handle spoken-audio items without assuming
+that they have an album or artist. Normal music browsing remains unchanged.
+
+Test the JavaScript route and data-shape regressions without Spotify:
+`node tests/spoken-audio.test.js`. Live API access and physical-device playback
+still require testing on Sailfish.
