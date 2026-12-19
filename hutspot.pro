@@ -49,6 +49,8 @@ DISTFILES += \
     qml/cover/CoverPage.qml \
     translations/*.ts \
     qml/pages/Search.qml \
+    qml/pages/SpokenAudio.qml \
+    qml/SpokenAudio.js \
     qml/components/SearchResultListItem.qml \
     qml/pages/MyStuff.qml \
     qml/pages/Album.qml \
