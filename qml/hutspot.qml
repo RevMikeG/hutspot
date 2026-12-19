@@ -202,6 +202,10 @@ ApplicationWindow {
             pageStack.clear()
             page = pageStack.push(Qt.resolvedUrl("pages/Search.qml"))
             break;
+        case 'SpokenAudioPage':
+            pageStack.clear()
+            page = pageStack.push(Qt.resolvedUrl("pages/SpokenAudio.qml"))
+            break;
         case 'GenreMoodPage':
             pageStack.clear()
             page = pageStack.push(Qt.resolvedUrl("pages/GenreMood.qml"))
@@ -244,6 +248,9 @@ ApplicationWindow {
             break;
         case "SearchPage":
             pageUrl = Qt.resolvedUrl("pages/Search.qml")
+            break;
+        case 'SpokenAudioPage':
+            pageUrl = Qt.resolvedUrl("pages/SpokenAudio.qml")
             break;
         case 'GenreMoodPage':
             pageUrl = Qt.resolvedUrl("pages/GenreMood.qml")
@@ -294,6 +301,9 @@ ApplicationWindow {
         case Util.HutspotMenuItem.ShowSearchPage:
             app.showPage('SearchPage')
             break
+        case Util.HutspotMenuItem.ShowSpokenAudioPage:
+            app.showPage('SpokenAudioPage')
+            break
         case Util.HutspotMenuItem.ShowDevicesPage:
             pageStack.push(Qt.resolvedUrl("pages/Devices.qml"))
             break
@@ -322,6 +332,9 @@ ApplicationWindow {
             break
         case Util.HutspotPage.Playlist:
             pageUrl = "pages/Playlist.qml"
+            break
+        case Util.HutspotPage.SpokenAudio:
+            pageUrl = "pages/SpokenAudio.qml"
             break
         case Util.HutspotPage.GenreMoodPlaylist:
             pageUrl = "pages/GenreMoodPlaylist.qml"
