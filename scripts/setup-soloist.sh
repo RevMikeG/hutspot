@@ -1,17 +1,21 @@
-#!/bin/bash
+#!/bin/sh
 # Configure a separately downloaded official Spotify Soloist executable.
 # Run as the regular Sailfish user, not via devel-su.
-set -euo pipefail
+set -eu
 umask 077
-if [[ ${EUID} -eq 0 ]]; then
+if [ "$(id -u)" -eq 0 ]; then
     echo "Run as your ordinary Sailfish user, not root." >&2
     exit 1
 fi
-if [[ $# -ne 1 || ! -f $1 || ! -x $1 ]]; then
-    echo "Usage: bash scripts/setup-soloist.sh /path/to/extracted/soloist" >&2
+if [ "$#" -ne 1 ] || [ ! -f "${1:-}" ] || [ ! -x "${1:-}" ]; then
+    echo "Usage: sh scripts/setup-soloist.sh /path/to/extracted/soloist" >&2
     exit 1
 fi
 source_binary=$1
+case $source_binary in
+    */*) ;;
+    *) source_binary=./$source_binary ;;
+esac
 if ! "$source_binary" --version; then
     echo "Soloist could not run on this system; no installation was attempted." >&2
     exit 1
@@ -22,14 +26,42 @@ unit_dir="$HOME/.config/systemd/user"
 key_file="$config_dir/soloist.env"
 mkdir -p "$bin_dir" "$config_dir" "$unit_dir"
 chmod 700 "$config_dir"
-if [[ ! -s "$key_file" ]]; then
+tty_state=
+stage=
+cleanup() {
+    if [ -n "$tty_state" ]; then
+        stty "$tty_state" 2>/dev/null || :
+    fi
+    if [ -n "$stage" ]; then
+        rm -f "$stage"
+    fi
+}
+trap cleanup 0
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+if [ ! -s "$key_file" ]; then
     printf 'Enter your personal Spotify Soloist API key (input is hidden): ' >&2
-    IFS= read -r -s key
-    printf '\n' >&2
-    if [[ ! $key =~ ^[A-Za-z0-9._~+/=-]+$ ]]; then
-        echo "Empty or unsupported key format; obtain a key from the Spotify developer dashboard." >&2
+    if [ -t 0 ]; then
+        tty_state=$(stty -g)
+        stty -echo
+    fi
+    key=
+    if ! IFS= read -r key; then
+        printf '\nNo API key entered.\n' >&2
         exit 1
     fi
+    if [ -n "$tty_state" ]; then
+        stty "$tty_state"
+        tty_state=
+    fi
+    printf '\n' >&2
+    case $key in
+        ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~+/=-]*)
+            echo "Empty or unsupported key format; obtain a key from the Spotify developer dashboard." >&2
+            exit 1 ;;
+    esac
     printf 'SOLOIST_API_KEY=%s\n' "$key" > "$key_file"
     unset key
 fi
@@ -37,9 +69,9 @@ chmod 600 "$key_file"
 
 # Replace the executable atomically, including when an earlier build is running.
 stage=$(mktemp "$bin_dir/.soloist.XXXXXX")
-trap 'rm -f "$stage"' EXIT
 install -m 755 "$source_binary" "$stage"
 mv -f "$stage" "$bin_dir/soloist"
+stage=
 cat > "$unit_dir/hutspot-soloist.service" <<'UNIT'
 [Unit]
 Description=Spotify Soloist for Hutspot

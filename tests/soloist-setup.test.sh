@@ -18,13 +18,16 @@ cat > "$tmp/soloist" <<'MOCK'
 echo "test executable"
 MOCK
 chmod +x "$tmp/bin/systemctl" "$tmp/soloist"
-if bash "$root/scripts/setup-soloist.sh" "$tmp/missing" >/dev/null 2>&1; then
+if sh "$root/scripts/setup-soloist.sh" >/dev/null 2>&1; then
+    echo "Missing argument accepted" >&2; exit 1
+fi
+if sh "$root/scripts/setup-soloist.sh" "$tmp/missing" >/dev/null 2>&1; then
     echo "Missing executable accepted" >&2; exit 1
 fi
-if printf 'not a key\n' | bash "$root/scripts/setup-soloist.sh" "$tmp/soloist" >/dev/null 2>&1; then
+if printf 'not a key\n' | sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" >/dev/null 2>&1; then
     echo "Invalid key accepted" >&2; exit 1
 fi
-printf 'test-key-ONLY\n' | bash "$root/scripts/setup-soloist.sh" "$tmp/soloist"
+printf 'test-key-ONLY\n' | sh "$root/scripts/setup-soloist.sh" "$tmp/soloist"
 unit="$HOME/.config/systemd/user/hutspot-soloist.service"
 key="$HOME/.config/hutspot-soloist/soloist.env"
 test -x "$HOME/.local/bin/soloist"
@@ -39,6 +42,6 @@ grep -Fq -- '--api-key ${SOLOIST_API_KEY}' "$unit"
 grep -Fxq -- '--user daemon-reload' "$SYSTEMCTL_TEST_LOG"
 grep -Fxq -- '--user try-restart hutspot-soloist.service' "$SYSTEMCTL_TEST_LOG"
 # An update must not request or replace the stored key.
-bash "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
+sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
 grep -Fxq 'SOLOIST_API_KEY=test-key-ONLY' "$key"
 echo "PASS: installer rejects bad input, retains credentials on update, and installs a static user service."

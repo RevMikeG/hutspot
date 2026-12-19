@@ -18,7 +18,7 @@ reuse librespot credentials, or bypass playback permissions.
 - Read Spotify's [getting started guide](https://developer.spotify.com/personal/documentation/soloist/tutorials/getting-started)
   and use its official [downloads page](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates).
   Do not share keys or redistribute Spotify's executable.
-- The setup script requires Bash, install, mktemp and systemd user services.
+- The setup script requires a POSIX-compatible shell, id, stty, install, mktemp and systemd user services.
   No kernel or system-library replacement is needed or recommended.
 
 ## Install on your Jolla
@@ -40,7 +40,7 @@ the handset's glibc. Report the non-secret error output.
 From a clone of the `soloist-playback` branch:
 
 ```sh
-bash scripts/setup-soloist.sh "$HOME/soloist-download/soloist"
+sh scripts/setup-soloist.sh "$HOME/soloist-download/soloist"
 ```
 
 Enter your personal Soloist key when prompted. The script saves it in an
