@@ -23,6 +23,7 @@ var scopes_array = [
   "user-modify-playback-state",
   "user-read-playback-state",
   "user-read-currently-playing",
+  "user-read-playback-position",
   "user-library-read",
   "user-follow-read",
   "user-top-read",
@@ -89,9 +90,11 @@ function _performRequest(requestData, callback) {
         if (req.status >= 200 && req.status < 300) {
           callback(null, data);
         } else {
-          callback(data.error);
-          if(data.error)
-              console.error("_performRequest: " + data.error.status + ": " + data.error.message);
+          var issue = {status: req.status, message: "Spotify request failed"};
+          if (data && data.error && typeof data.error === "object")
+              issue = {status: req.status, message: data.error.message || issue.message};
+          callback(issue);
+          console.error("_performRequest: " + issue.status + ": " + issue.message);
         }
       }
     }
@@ -1210,7 +1213,7 @@ function getCategoryPlaylists(categoryId, options, callback) {
  */
 function search(query, types, options, callback) {
   var requestData = {
-    url: _baseUri + '/search/',
+    url: _baseUri + '/search',
     params: {
       q: query,
       type: types.join(',')
@@ -1458,6 +1461,7 @@ function play(options, callback) {
   var requestData = {
     type: 'PUT',
     url: _baseUri + '/me/player/play',
+    contentType: 'application/json',
     params: params,
     postData: postData
   };
@@ -1659,4 +1663,42 @@ var ItemType = {
     Artist: 1,
     Playlist: 2,
     Track: 3
+}
+
+
+// Audiobooks and podcasts (Spotify Web API, Personal and Business tiers).
+function spokenGet(path, options, callback) {
+    return _performRequest({url: _baseUri + path, params: options || {}}, callback)
+}
+
+function searchSpoken(query, kind, options, callback) {
+    var params = _extend({q: query, type: kind}, options || {})
+    spokenGet('/search', params, function(error, data) {
+        callback(error, data ? data[kind === 'audiobook' ? 'audiobooks' : kind === 'show' ? 'shows' : 'episodes'] : null)
+    })
+}
+
+function getSavedSpoken(kind, options, callback) {
+    var path = kind === 'audiobook' ? '/me/audiobooks' : kind === 'show' ? '/me/shows' : '/me/episodes'
+    spokenGet(path, options, callback)
+}
+
+function getSpokenChildren(kind, id, options, callback) {
+    var path = kind === 'audiobook' ? '/audiobooks/' + encodeURIComponent(id) + '/chapters'
+                                     : '/shows/' + encodeURIComponent(id) + '/episodes'
+    spokenGet(path, options, callback)
+}
+
+function getSpokenDetails(kind, id, callback) {
+    var path = kind === 'audiobook' ? 'audiobooks' : kind === 'show' ? 'shows' : kind === 'chapter' ? 'chapters' : 'episodes'
+    spokenGet('/' + path + '/' + encodeURIComponent(id), {}, callback)
+}
+
+function spokenLibraryContains(uri, callback) {
+    spokenGet('/me/library/contains', {uris: uri}, callback)
+}
+
+function setSpokenSaved(uri, saved, callback) {
+    return _performRequest({type: saved ? 'PUT' : 'DELETE',
+        url: _baseUri + '/me/library', params: {uris: uri}}, callback)
 }
