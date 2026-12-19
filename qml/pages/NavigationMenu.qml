@@ -55,6 +55,10 @@ Page {
                           name: qsTr("Search"),
                           icon: "image://theme/icon-m-search"
                          })
+        menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowSpokenAudioPage,
+                          name: qsTr("Audiobooks & Podcasts"),
+                          icon: "image://theme/icon-m-music"
+                         })
         menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowDevicesPage,
                           name: qsTr("Devices"),
                           icon: "image://theme/icon-m-accessory-speaker"
