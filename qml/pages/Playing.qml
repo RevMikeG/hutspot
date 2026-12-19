@@ -13,10 +13,17 @@ import Sailfish.Silica 1.0
 import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
+import "../SoloistState.js" as Local
 
 Page {
     id: playingPage
     objectName: "PlayingPage"
+
+    readonly property var localMetadata: app.controller.localSelected && app.soloist.snapshot && app.soloist.snapshot.is_active
+        ? Local.convert(app.soloist.snapshot, app.controller.playbackState.device,
+                        app.controller.playbackState.item, app.controller.selectedSpokenEntry) : null
+    readonly property var displayedItem: localMetadata ? localMetadata.item : app.controller.playbackState.item
+    readonly property bool displayedSpoken: displayedItem && ["episode", "chapter", "audiobook"].indexOf(displayedItem.type) !== -1
 
     property string defaultImageSource : "image://theme/icon-l-music"
     property bool showBusy: false
@@ -110,7 +117,8 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width * 0.75
                         height: sourceSize.width > 0 ? sourceSize.height * (width / sourceSize.width) : width
-                        source:  app.controller.getCoverArt(defaultImageSource, showTrackInfo)
+                        source: localMetadata && displayedItem && displayedItem.images && displayedItem.images.length
+                            ? displayedItem.images[0].url : app.controller.getCoverArt(defaultImageSource, showTrackInfo)
                         fillMode: Image.PreserveAspectFit
                         onPaintedHeightChanged: parent.height = Math.min(parent.parent.width, paintedHeight)
                         MouseArea {
@@ -140,9 +148,9 @@ Page {
                     MetaInfoPanel {
                         id: info
                         anchors.top: parent.top
-                        firstLabelText: getFirstLabelText()
-                        secondLabelText: getSecondLabelText()
-                        thirdLabelText: getThirdLabelText()
+                        firstLabelText: localMetadata && displayedItem ? displayedItem.name : getFirstLabelText()
+                        secondLabelText: localMetadata && displayedSpoken ? (displayedItem.show || displayedItem.album || {}).name || "" : getSecondLabelText()
+                        thirdLabelText: localMetadata && displayedSpoken ? (displayedItem.type === "chapter" ? qsTr("Audiobook chapter") : qsTr("Podcast episode")) : getThirdLabelText()
 
                         favoriteEnabled: !app.controller.playbackState.spoken
                         isFavorite: isContextFavorite
@@ -351,11 +359,9 @@ Page {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - durationLabel.width - progressLabel.width
                     minimumValue: 0
-                    maximumValue: app.controller.playbackState.item &&
-                                  app.controller.playbackState.item.duration_ms > 0
-                                  ? app.controller.playbackState.item.duration_ms : 1
-                    enabled: app.controller.playbackState.item &&
-                             app.controller.playbackState.item.duration_ms > 0
+                    maximumValue: displayedItem && displayedItem.duration_ms > 0
+                                  ? displayedItem.duration_ms : 1
+                    enabled: displayedItem && displayedItem.duration_ms > 0
                     handleVisible: true
                     value: app.controller.playbackState.progress_ms
                     onPressed: isPressed = true
@@ -377,8 +383,8 @@ Page {
                     id: durationLabel
                     font.pixelSize: Theme.fontSizeSmall
                     anchors.verticalCenter: parent.verticalCenter
-                    text: app.controller.playbackState.item
-                          ? Util.getDurationString(app.controller.playbackState.item.duration_ms)
+                    text: displayedItem
+                          ? Util.getDurationString(displayedItem.duration_ms)
                           : ""
                 }
             }
