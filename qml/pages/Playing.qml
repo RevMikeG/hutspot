@@ -51,7 +51,7 @@ Page {
 
         SilicaListView {
             id: listView
-            model: searchModel
+            model: app.controller.playbackState.spoken ? null : searchModel
 
             clip: true
             height: parent.height
@@ -140,6 +140,7 @@ Page {
                         secondLabelText: getSecondLabelText()
                         thirdLabelText: getThirdLabelText()
 
+                        favoriteEnabled: !app.controller.playbackState.spoken
                         isFavorite: isContextFavorite
                         onToggleFavorite: toggleSavedFollowed()
                         onFirstLabelClicked: openMenu()
@@ -482,7 +483,7 @@ Page {
         var s = ""
         if(app.controller.playbackState === undefined)
              return s
-        if(!app.controller.playbackState.context || showTrackInfo)
+        if(app.controller.playbackState.spoken || !app.controller.playbackState.contextDetails || !app.controller.playbackState.context || showTrackInfo)
             return app.controller.playbackState.item ? app.controller.playbackState.item.name : ""
         if(app.controller.playbackState.context === null)
             return s
@@ -493,6 +494,10 @@ Page {
         var s = ""
         if(app.controller.playbackState === undefined)
              return s
+        if(app.controller.playbackState.spoken)
+            return app.controller.playbackState.artistsString
+        if(!app.controller.playbackState.contextDetails && app.controller.playbackState.context)
+            return s
         if(!app.controller.playbackState.context || showTrackInfo) {
             // no context (a single track?)
             if(app.controller.playbackState.item && app.controller.playbackState.item.album) {
@@ -522,6 +527,10 @@ Page {
         var s = ""
         if(app.controller.playbackState === undefined)
              return s
+        if(app.controller.playbackState.spoken)
+            return app.controller.playbackState.item.type === "chapter" ? qsTr("Audiobook chapter") : qsTr("Spoken audio")
+        if(!app.controller.playbackState.contextDetails && app.controller.playbackState.context)
+            return s
         if(!app.controller.playbackState.context || showTrackInfo) {
             // no context (a single track?)
             if(app.controller.playbackState.item && app.controller.playbackState.item.artists)
@@ -575,7 +584,7 @@ Page {
     }
 
     function getContextType() {
-        if(!app.controller.playbackState || !app.controller.playbackState.item)
+        if(!app.controller.playbackState || !app.controller.playbackState.item || app.controller.playbackState.spoken)
             return -1
 
         if (app.controller.playbackState.context)
@@ -605,6 +614,11 @@ Page {
     }
 
     function updateForCurrentTrack() {
+        if (app.controller.playbackState.spoken) {
+            searchModel.clear()
+            currentIndex = -1
+            return
+        }
         if (app.controller.playbackState.context) {
             switch(app.controller.playbackState.context.type) {
             case 'album':
@@ -674,6 +688,7 @@ Page {
     }
 
     onCurrentIdChanged: {
+        if (app.controller.playbackState.spoken) return
         //console.log("Playing.onCurrentIdChanged: " + currentId)
         if (app.controller.playbackState.context) {
             switch (app.controller.playbackState.context.type) {
@@ -713,6 +728,15 @@ Page {
         }
 
         onItemChanged: {
+            if (app.controller.playbackState.spoken) {
+                searchModel.clear()
+                currentIndex = -1
+                currentTrackId = app.controller.playbackState.item.id
+                pageHeaderDescription = app.controller.playbackState.artistsString
+                contextType = -1
+                waitForEndOfSnapshot = false
+                return
+            }
             //console.log("Playing.onItemChanged  currentId: " +currentId + ", currentTrackId: " + currentTrackId + ", currentIndex: " + currentIndex)
             if(currentTrackId === app.controller.playbackState.item.id) {
                 if(currentIndex === -1) // we can still miss it
@@ -808,6 +832,7 @@ Page {
 
     property bool _loadingTrack: false
     function loadCurrentTrack(id) {
+        if (app.controller.playbackState.spoken) return
         //console.log("loadCurrentTrack: [" + id +"] _loadingTrack: " + _loadingTrack)
         if(!id)
             return
@@ -876,6 +901,7 @@ Page {
     }
 
     function toggleSavedFollowed() {
+        if (app.controller.playbackState.spoken) return
         if(!app.controller.playbackState.context
            || !app.controller.playbackState.contextDetails)
             return
