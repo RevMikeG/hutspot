@@ -95,7 +95,6 @@ ApplicationWindow {
     property alias searchLimit: searchLimit
 
     property alias selected_search_targets: selected_search_targets
-    property alias auth_using_browser: auth_using_browser
     property alias start_stop_librespot: start_stop_librespot
     property alias confirm_un_follow_save: confirm_un_follow_save
     property alias navigation_menu_type: navigation_menu_type
@@ -384,7 +383,7 @@ ApplicationWindow {
 
     function startSpotify() {
         if (!spotify.isLinked()) {
-            spotify.doO2Auth(Spotify._scope, auth_using_browser.value)
+            spotify.doO2Auth(Spotify._scope)
         } else {
             var now = new Date ()
             console.log("Currently it is " + now.toDateString() + " " + now.toTimeString())
@@ -394,7 +393,7 @@ ApplicationWindow {
             // do not set the 'global' hasValidToken since we will refresh anyway
             // and that will interfere
             var hasValidToken = tokenExpireDate > now
-            console.log("Token is " + hasValidToken ? "still valid" : "expired")
+            console.log("Token is " + (hasValidToken ? "still valid" : "expired"))
 
             // with Spotify's stupid short living tokens, we can totally assume
             // it's already expired
@@ -496,6 +495,13 @@ ApplicationWindow {
         onLinkingFailed: {
             console.log("Connections.onLinkingFailed")
             app.connectionText = qsTr("Disconnected")
+            Spotify._accessToken = null
+            app.hasValidToken = false
+            app.tokenExpireTime = 0
+        }
+
+        onAuthenticationError: {
+            app.showErrorMessage(message, qsTr("Spotify authentication"))
         }
 
         onLinkingSucceeded: {
@@ -508,11 +514,17 @@ ApplicationWindow {
             var date = new Date(tokenExpireTime*1000)
             console.log("expires on: " + date.toDateString() + " " + date.toTimeString())
             app.connectionText = qsTr("Connected")
+            app.hasValidToken = tokenExpireTime > Date.now() / 1000
             loadUser()
         }
 
         onLinkedChanged: {
-            console.log("Connections.onLinkingChanged")
+            if (!spotify.isLinked()) {
+                Spotify._accessToken = null
+                app.hasValidToken = false
+                app.tokenExpireTime = 0
+                app.connectionText = qsTr("Disconnected")
+            }
         }
 
         onRefreshFinished: {
@@ -529,14 +541,9 @@ ApplicationWindow {
             }
         }
 
-        onOpenBrowser: {            
-            if(auth_using_browser.value)
-                Qt.openUrlExternally(url)
-            else
-                scheduleDelayedAction(function() {
-                    pageStack.push(Qt.resolvedUrl("components/WebAuth.qml"),
-                                   {url: url, scale: Screen.widthRatio})
-                })
+        onOpenBrowser: {
+            if (!Qt.openUrlExternally(url))
+                spotify.cancelLogin()
         }
 
         onCloseBrowser: {
@@ -1241,12 +1248,6 @@ ApplicationWindow {
             id: selected_search_targets
             key: "/hutspot/selected_search_targets"
             defaultValue: 0xFFF
-    }
-
-    ConfigurationValue {
-            id: auth_using_browser
-            key: "/hutspot/auth_using_browser"
-            defaultValue: false
     }
 
     ConfigurationValue {
