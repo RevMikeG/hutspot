@@ -13,11 +13,11 @@ Name:       hutspot
 %{!?qtc_make:%define qtc_make make}
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Spotify controller for SailfishOS
-Version:    0.5
+Version:    0.6
 Release:    1
 Group:      Applications/Multimedia
 License:    MIT
-URL:        https://github.com/wdehoog/playspot
+URL:        https://github.com/RevMikeG/hutspot
 Source0:    %{name}-%{version}.tar.bz2
 Source100:  hutspot.yaml
 Requires:   sailfishsilica-qt5 >= 0.10.9
