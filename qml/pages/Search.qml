@@ -121,7 +121,7 @@ Page {
                     value: searchField.text.toLowerCase().trim()
                 }
                 EnterKey.enabled: text.length > 0
-                EnterKey.onClicked: searchPage.performSearch()
+                EnterKey.onClicked: searchPage.performSearch(searchField.text)
                 EnterKey.iconSource: "image://theme/icon-m-search"
                 Component.onCompleted: searchField.forceActiveFocus()
 
@@ -154,7 +154,7 @@ Page {
                                     return
                                 searchField.text = ms.items.get(ms.selectedIndex).name
                                 searchField.forceActiveFocus()
-                                searchPage.performSearch()
+                                searchPage.performSearch(searchField.text)
                             })
                                 listView.positionViewAtBeginning() // see above
                         }
@@ -174,7 +174,7 @@ Page {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Search")
                 enabled: searchField.text.trim().length > 0
-                onClicked: searchPage.performSearch()
+                onClicked: searchPage.performSearch(searchField.text)
             }
 
             Rectangle {
@@ -252,10 +252,9 @@ Page {
         app.current_item_classes.search = i
     }
 
-    function performSearch() {
-        var query = searchField.text.trim()
+    function performSearch(text) {
+        var query = text.trim()
         if (!query) return
-        searchField.focus = false
         Util.updateSearchHistory(query, app.search_history, app.search_history_max_size.value)
         var request = SearchCategory.spokenRequest(searchCategory, query)
         if (request) app.pushPage(Util.HutspotPage.SpokenAudio, request)
