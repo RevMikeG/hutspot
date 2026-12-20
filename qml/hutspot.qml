@@ -161,7 +161,7 @@ ApplicationWindow {
             librespot.stop()
         }
     }
-    property string playerName: "Hutspot"
+    property string playerName: "Hutspot Solo"
 
     property var doBeforeStart: doBeforeStart
 

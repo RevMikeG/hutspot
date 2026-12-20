@@ -1,4 +1,55 @@
-# Hutspot
+# Hutspot Solo
+
+![Hutspot Solo launcher icon](icons/128x128/hutspot.png)
+
+Hutspot Solo is an independent Spotify client for Sailfish OS, developed from
+the original MIT-licensed [Hutspot project](https://github.com/sailfish-spotify/hutspot).
+It provides music, audiobook and podcast browsing and playback using Spotify
+Connect or a separately installed official Spotify Soloist receiver.
+
+## 1.0.0-1 — new identity
+
+- Music, playlists, podcasts and audiobooks; local and remote playback controls.
+- Spotify resume metadata with a local-only fallback, automatic audiobook
+  chapter advancement, Continue listening, managed queue and sleep timer.
+- A page-local docked mini-player and hamburger menu.
+- In-app Soloist build checks, official updates and rollback.
+
+A Premium Spotify account, supported content and the appropriate API
+permissions are required. Spotify playback speed is not currently exposed
+by the documented Soloist controls. No Spotify binary, personal API key,
+or content is included. This is not an official Spotify application.
+
+### Upgrade and build
+
+Install the new RPM over the existing Hutspot 0.9.0 installation. The visible
+launcher name and icon change to Hutspot Solo, but the package name, executable,
+desktop ID, QSettings application name, configuration paths and Soloist service
+remain unchanged in this compatibility release. Existing authentication,
+receiver pairing and private keys, book progress, preferences and playlists
+therefore do not require a data migration. A future package-ID change will
+require separate migration testing.
+
+On a Sailfish SDK host with the existing development checkout:
+
+```sh
+cd ~/sailfish-dev/hutspot-soloist
+git switch soloist-playback
+git pull --ff-only
+sfdk config target=SailfishOS-5.1.0.11-aarch64
+sfdk build
+```
+
+Install `hutspot-1.0.0-1.aarch64.rpm`. For setup and maintenance of the
+receiver, follow [Soloist setup and updates](docs/soloist.md).
+
+The original developer credits remain in the About page and [MIT license](LICENSE).
+The new launcher is an original design; the editable master is
+[icons/hutspot-solo.svg](icons/hutspot-solo.svg).
+
+## Development history
+
+The following sections describe earlier builds and are retained for reference.
 
 Hutspot is a Spotify 'controller' for  Sailfish OS. You can browse/search albums, artists, playlists and tracks. Playing the music is done on an 'connect' device. It requires a premium Spotify account.
 
@@ -132,3 +183,4 @@ spoken audio. Remote Connect devices still use the Web API. The setup script
 sets the Sailfish media-role property; see the [audio policy instructions](docs/soloist.md#media-volume-and-transport-controls-08-3)
 if hardware buttons still control the ringtone. Physical output levels require
 handset testing.
+

@@ -53,7 +53,7 @@ Page {
             MenuItem { text: qsTr("Main menu"); onClicked: app.openMainMenu() }
             MenuItem { text: qsTr("Reload receiver queue"); onClicked: refreshReceiver() }
             MenuItem {
-                text: qsTr("Clear Hutspot queue")
+                text: qsTr("Clear Hutspot Solo queue")
                 enabled: pending.count > 0 && !app.listening.transitioning
                 onClicked: app.listening.clearQueue()
             }
@@ -62,11 +62,11 @@ Page {
             id: column
             width: parent.width
             PageHeader { title: qsTr("Playback queue") }
-            SectionHeader { text: qsTr("Hutspot queue") }
+            SectionHeader { text: qsTr("Hutspot Solo queue") }
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
                 wrapMode: Text.WordWrap; color: Theme.secondaryColor
-                text: qsTr("These items play in order on Jolla while Hutspot is running. Long-press to move or remove an item.")
+                text: qsTr("These items play in order on Jolla while Hutspot Solo is running. Long-press to move or remove an item.")
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -77,7 +77,7 @@ Page {
             Label {
                 visible: pending.count === 0
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
-                text: qsTr("No items queued in Hutspot.")
+                text: qsTr("No items queued in Hutspot Solo.")
                 color: Theme.secondaryColor
             }
             Repeater {
@@ -120,7 +120,7 @@ Page {
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
                 wrapMode: Text.WordWrap; color: Theme.secondaryColor
-                text: qsTr("Upcoming items reported by Spotify. This queue is read-only in Hutspot.")
+                text: qsTr("Upcoming items reported by Spotify. This queue is read-only in Hutspot Solo.")
             }
             BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; running: loading; visible: running; size: BusyIndicatorSize.Medium }
             Label {

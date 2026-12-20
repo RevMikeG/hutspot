@@ -8,7 +8,7 @@ def source(name):
 spec = source("rpm/hutspot.spec")
 version = re.search(r"^Version:\s*(\S+)", spec, re.M).group(1)
 release = re.search(r"^Release:\s*(\S+)", spec, re.M).group(1)
-assert f'hutspot {version}-{release}' in source("qml/pages/About.qml")
+assert f'Hutspot Solo {version}-{release}' in source("qml/pages/About.qml")
 assert f"Release: {release}" in source("rpm/hutspot.yaml")
 assert "scripts/maintain-soloist.sh scripts/setup-soloist.sh" in spec
 for file in ["src/soloistmaintenance.cpp", "src/soloistmaintenance.h", "qml/pages/Playlists.qml"]:

@@ -103,7 +103,7 @@ Page {
 
             TextSwitch {
                 text: qsTr("Manage local playback")
-                description: qsTr("Start the selected engine when Hutspot launches and stop it on exit")
+                description: qsTr("Start the selected engine when Hutspot Solo launches and stop it on exit")
                 checked: app.start_stop_librespot.value
                 onCheckedChanged: {
                     if (checked === app.start_stop_librespot.value)
@@ -180,7 +180,7 @@ Page {
 
             TextField {
                 id: hutspotQueueName
-                label: qsTr("Hutspot Queue Playlist name")
+                label: qsTr("Queue playlist name")
                 width: parent.width
                 onTextChanged: {
                     if(text.length > 0) // ToDo: can we cancel an edit?

@@ -174,7 +174,7 @@ PlayerDockPage {
                     onClicked: app.listening.enqueue(item, true)
                 }
                 MenuItem {
-                    text: qsTr("Add to Hutspot queue")
+                    text: qsTr("Add to Hutspot Solo queue")
                     visible: app.useSoloist
                     onClicked: app.listening.enqueue(item, false)
                 }

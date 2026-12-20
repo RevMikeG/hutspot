@@ -9,7 +9,7 @@
 #   - icon definition filename in desktop file must be changed
 #   - translation filenames have to be changed
 
-# The name of your application
+# Keep the compatibility application ID. The launcher and UI are Hutspot Solo.
 TARGET = hutspot
 
 CONFIG += sailfishapp
@@ -67,6 +67,7 @@ DISTFILES += \
     qml/pages/SoloistMaintenance.qml \
     qml/pages/Artist.qml \
     icons/256x256/hutspot.png \
+    icons/hutspot-solo.svg \
     rpm/hutspot.yaml \
     rpm/hutspot.spec \
     rpm/hutspot.changes.in \

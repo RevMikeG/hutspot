@@ -311,7 +311,7 @@ Item {
         var old = pendingQueue
         pendingQueue = Listen.queueAdd(old, entry, front)
         if (old === pendingQueue) app.showErrorMessage(null, qsTr("This item cannot be queued, or the queue is full."))
-        else app.showErrorMessage(null, front ? qsTr("Added to play next") : qsTr("Added to Hutspot queue"))
+        else app.showErrorMessage(null, front ? qsTr("Added to play next") : qsTr("Added to Hutspot Solo queue"))
     }
     function removeQueue(index) {
         if (index < 0 || index >= pendingQueue.length) return

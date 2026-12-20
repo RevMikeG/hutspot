@@ -3,13 +3,14 @@ Type=Application
 X-Nemo-Application-Type=silica-qt5
 Icon=hutspot
 Exec=hutspot
-Name=hutspot
+Name=Hutspot Solo
 # translation example:
 # your app name in German locale (de)
 #
 # Remember to comment out the following line, if you do not want to use
 # a different app name in German locale (de).
-Name[de]=hutspot
+Name[de]=Hutspot Solo
 
 [X-Sailjail]
 Sandboxing=Disabled
+

@@ -12,9 +12,9 @@ Name:       hutspot
 %{!?qtc_qmake5:%define qtc_qmake5 %qmake5}
 %{!?qtc_make:%define qtc_make make}
 %{?qtc_builddir:%define _builddir %qtc_builddir}
-Summary:    Spotify controller for SailfishOS
-Version:    0.9.0
-Release:    3
+Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
+Version:    1.0.0
+Release:    1
 Group:      Applications/Multimedia
 License:    MIT
 URL:        https://github.com/RevMikeG/hutspot
@@ -31,7 +31,8 @@ BuildRequires:  qt5-qttools-linguist
 BuildRequires:  desktop-file-utils
 
 %description
-Short description of my Sailfish OS Application
+Hutspot Solo is an independent Spotify client for Sailfish OS, based on Hutspot.
+It supports the Spotify Web API, Connect and a separately installed Soloist receiver.
 
 
 %prep

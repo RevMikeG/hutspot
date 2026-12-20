@@ -1,6 +1,6 @@
 # Spotify Soloist on Sailfish OS (experimental)
 
-Hutspot 0.8 can manage a separately installed Spotify Soloist user service
+Hutspot Solo can manage a separately installed Spotify Soloist user service
 instead of the legacy librespot service. Soloist is Spotify's own headless
 Connect playback engine. Hutspot continues to browse the Spotify Web API and
 control the selected Connect device; it does not embed Soloist, extract audio,
@@ -57,7 +57,7 @@ repository. Do not publish raw process listings or service logs.
 
 ## Start playback
 
-1. Build and install Hutspot 0.8 from the `soloist-playback` branch using the
+1. Build and install the current Hutspot Solo RPM from the `soloist-playback` branch using the
    Sailfish SDK (see the repository README).
 2. In Settings, select **Spotify Soloist (experimental)** as the playback engine.
    Choose **Start Soloist** if it is stopped. Enable **Manage local playback**
@@ -266,3 +266,12 @@ through the same playback controller as the full Playing page. The bar stays
 in place instead of hiding and reopening during scrolling. The show-delay
 setting remains available for the legacy all-icons docked panel. The full
 Playing page has its own controls and a hamburger shortcut to the same menu.
+
+
+## Hutspot Solo 1.0 compatibility release
+
+The launcher, cover and About page use the Hutspot Solo name and original
+launcher artwork. Existing technical IDs stay the same for this release:
+`hutspot` RPM/executable/desktop entry, `/hutspot` configuration namespace,
+Qt's `wdehoog/hutspot` settings, and the `hutspot-soloist.service` user
+receiver. The upgrade does not copy, export or reset credentials or data.

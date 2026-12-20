@@ -115,17 +115,24 @@ CoverBackground {
             leftMargin: Theme.horizontalPageMargin
         }
 
+        Image {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Theme.iconSizeLarge
+            height: width
+            fillMode: Image.PreserveAspectFit
+            source: app.getAppIconSource()
+        }
         Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            font.pixelSize: Theme.fontSizeLarge
-            text: qsTr("Nothing is playing")
+            font.pixelSize: Theme.fontSizeSmall
+            text: qsTr("Hutspot Solo")
             wrapMode: Text.WordWrap
         }
         Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("Tap here to play something")
+            text: qsTr("Nothing is playing")
             wrapMode: Text.WordWrap
             color: Theme.secondaryColor
         }
@@ -199,7 +206,7 @@ CoverBackground {
             spacing: Theme.paddingMedium
             Label {
                 id: spotifyLabel
-                text: qsTr("Hutspot")
+                text: qsTr("Hutspot Solo")
             }
         }
 
@@ -226,4 +233,5 @@ CoverBackground {
         }
     }*/
 }
+
 

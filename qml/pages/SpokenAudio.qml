@@ -405,7 +405,7 @@ PlayerDockPage {
             Button {
                 visible: detail && !isCollection && localPlayback
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Add to Hutspot queue")
+                text: qsTr("Add to Hutspot Solo queue")
                 enabled: entry.playable
                 onClicked: app.listening.enqueue(app.listening.resumeEntry(entry), false)
             }
@@ -501,7 +501,7 @@ PlayerDockPage {
                     onClicked: app.listening.enqueue(JSON.parse(payload), true)
                 }
                 MenuItem {
-                    text: qsTr("Add to Hutspot queue")
+                    text: qsTr("Add to Hutspot Solo queue")
                     visible: detail && isCollection
                     onClicked: app.listening.enqueue(JSON.parse(payload), false)
                 }

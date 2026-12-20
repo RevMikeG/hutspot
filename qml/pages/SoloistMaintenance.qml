@@ -64,7 +64,7 @@ Page {
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 wrapMode: Text.WordWrap
                 color: Theme.secondaryColor
-                text: qsTr("Soloist builds are valid for 90 days. Hutspot checks the installed build daily while open. Updates come directly from Spotify. Stop Soloist before installing, updating or changing its key; this prevents playback being interrupted by maintenance.")
+                text: qsTr("Soloist builds are valid for 90 days. Hutspot Solo checks the installed build daily while open. Updates come directly from Spotify. Stop Soloist before installing, updating or changing its key; this prevents playback being interrupted by maintenance.")
             }
             Button {
                 visible: engine.unitConfigured || engine.serviceAvailable
@@ -79,7 +79,7 @@ Page {
                 wrapMode: Text.WordWrap
                 color: Theme.highlightColor
                 visible: !engine.helperAvailable
-                text: qsTr("Maintenance helper not found in this package. Reinstall the latest Hutspot RPM. Your existing receiver and credentials are unchanged.")
+                text: qsTr("Maintenance helper not found in this package. Reinstall the latest Hutspot Solo RPM. Your existing receiver and credentials are unchanged.")
             }
             Button {
                 visible: engine.backupAvailable

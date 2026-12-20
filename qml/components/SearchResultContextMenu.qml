@@ -80,7 +80,7 @@ ContextMenu {
     }
     MenuItem {
         visible: app.useSoloist && type === Util.SpotifyItemType.Track && Util.isTrackPlayable(item)
-        text: qsTr("Add to Hutspot queue")
+        text: qsTr("Add to Hutspot Solo queue")
         onClicked: app.listening.enqueue(item, false)
     }
     MenuItem {

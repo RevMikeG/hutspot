@@ -22,7 +22,7 @@ Item {
     property string queuePlaylistUri: ""
     property string queuePlaylistSnapshotId: ""
 
-    readonly property string queuePlaylistDescription: qsTr("Playlist used as a queue by Hutspot")
+    readonly property string queuePlaylistDescription: qsTr("Playlist used as a queue by Hutspot Solo")
 
     property string queuePlaylistName: app.hutspot_queue_playlist_name.value
 
@@ -66,7 +66,7 @@ Item {
             })
             break
         case 1: // create it
-            app.showConfirmDialog(qsTr("Hutspot wants to create playlist:<br><br><b>") + queuePlaylistName + "</b><br><br>"
+            app.showConfirmDialog(qsTr("Hutspot Solo wants to create playlist:<br><br><b>") + queuePlaylistName + "</b><br><br>"
                                        +qsTr("which will be used as it's player queue. Is that Ok?"),
                                   function() {
                 // create the playlist

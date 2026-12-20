@@ -54,12 +54,12 @@ Page {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeLarge
-                        text: "hutspot 0.9.0-3"
+                        text: "Hutspot Solo 1.0.0-1"
                     }
 
                     Label {
                         horizontalAlignment: Text.AlignHCenter
-                        text: qsTr("Spotify controller for Sailfish OS")
+                        text: qsTr("Music, podcasts and audiobooks for Spotify on Sailfish OS")
                         width: parent.width
                         wrapMode: Text.WordWrap
                     }
@@ -69,7 +69,7 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeExtraSmall
                         //: I doubt this needs to be translated
-                        text: qsTr("Copyright (C) 2019")
+                        text: qsTr("Based on the original Hutspot project")
                         truncationMode: TruncationMode.Fade
                         width: parent.width
                     }
@@ -110,7 +110,17 @@ Page {
                 text:
 "Willem-Jan de Hoog
 Maciej Janiszewski
-rgrnetalk"
+rgrnetalk
+RevMikeG (Hutspot Solo development)"
+            }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: qsTr("Independent client for Spotify. Not an official Spotify application.")
             }
 
             SectionHeader {

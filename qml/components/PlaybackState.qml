@@ -1,5 +1,5 @@
 /**
- * Hutspot. 
+ * Hutspot.
  * Copyright (C) 2018 Maciej Janiszewski
  *
  * License: MIT
@@ -10,13 +10,13 @@ import QtQuick 2.0
 import org.nemomobile.mpris 1.0
 import "../Util.js" as Util
 
-Item {   
+Item {
     MprisPlayer {
         id: mprisPlayer
         serviceName: "hutspot"
         playbackStatus: is_playing ? Mpris.Playing : Mpris.Paused
 
-        identity: qsTr("Simple Spotify Controller")
+        identity: qsTr("Hutspot Solo")
 
         canControl: true
 
@@ -92,3 +92,4 @@ Item {
         item = state.item || {id: -1, duration_ms: 0, name: "", artists: [], album: {name: "", images: []}};
     }
 }
+

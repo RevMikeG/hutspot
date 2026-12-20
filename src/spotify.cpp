@@ -46,7 +46,7 @@ Spotify::Spotify(QObject *parent) : QObject(parent)
     connect(&server_, &QTcpServer::newConnection, this, &Spotify::acceptConnections);
     connect(&loginTimeout_, &QTimer::timeout, this, [this]() {
         stopCallback();
-        fail(tr("Spotify did not return authorisation to Hutspot. Start Login again."));
+        fail(tr("Spotify did not return authorisation to Hutspot Solo. Start Login again."));
     });
 }
 
@@ -177,7 +177,7 @@ void Spotify::acceptConnections()
 
 void Spotify::respond(QTcpSocket *socket, int status, const QByteArray &message)
 {
-    const QByteArray body = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><h1>Hutspot</h1><p>"
+    const QByteArray body = "<!DOCTYPE html><html><head><meta charset=\"utf-8\"></head><body><h1>Hutspot Solo</h1><p>"
         + message + "</p></body></html>";
     const QByteArray reason = status == 200 ? " OK" : status == 404 ? " Not Found" : " Bad Request";
     socket->write("HTTP/1.1 " + QByteArray::number(status) + reason
@@ -210,7 +210,7 @@ void Spotify::readCallback(QTcpSocket *socket)
     const auto codes = query.allQueryItemValues("code", QUrl::FullyDecoded);
     const auto errors = query.allQueryItemValues("error", QUrl::FullyDecoded);
     if (states.size() != 1 || state_.isEmpty() || states.first() != state_) {
-        respond(socket, 400, "This is not the current Hutspot login request.");
+        respond(socket, 400, "This is not the current Hutspot Solo login request.");
         return; // Ignore stray or stale callbacks; the real login can still arrive.
     }
     if (!errors.isEmpty()) {
@@ -225,7 +225,7 @@ void Spotify::readCallback(QTcpSocket *socket)
     }
     const QByteArray body = encode({{"grant_type", "authorization_code"}, {"client_id", clientId_},
         {"code", codes.first()}, {"redirect_uri", redirectUri}, {"code_verifier", verifier_}});
-    respond(socket, 200, "Authorisation received. Return to Hutspot to check the result.");
+    respond(socket, 200, "Authorisation received. Return to Hutspot Solo to check the result.");
     stopCallback();
     qInfo("Spotify: valid browser callback received; exchanging code");
     emit closeBrowser();

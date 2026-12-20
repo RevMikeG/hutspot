@@ -30,7 +30,7 @@ Page {
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
                 color: Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                text: qsTr("Playback will pause when the timer finishes, provided Hutspot is still running and the same device is selected.")
+                text: qsTr("Playback will pause when the timer finishes, provided Hutspot Solo is still running and the same device is selected.")
             }
             Repeater {
                 model: [15, 30, 45, 60, 90]
