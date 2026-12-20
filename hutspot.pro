@@ -17,6 +17,7 @@ QT += network
 
 SOURCES += \
     src/spotify.cpp \
+    src/userterms.cpp \
     src/hutspot.cpp \
     src/soloistmaintenance.cpp \
     src/qdeclarativeprocess.cpp \
@@ -44,6 +45,8 @@ DISTFILES += \
     qml/cover/CoverPage.qml \
     translations/*.ts \
     qml/pages/Search.qml \
+    qml/pages/Terms.qml \
+    qml/TermsGate.qml \
     qml/pages/SpokenAudio.qml \
     qml/SpokenAudio.js \
     qml/ListeningState.js \
@@ -117,6 +120,7 @@ HEADERS += \
     src/soloistaudioresource.h \
     src/soloistmaintenance.h \
     src/spotify.h \
+    src/userterms.h \
     src/IconProvider.h \
     src/qdeclarativeprocess.h \
     src/qmdnsengine/bitmap_p.h \
@@ -169,4 +173,7 @@ INSTALLS += soloist_tools
 DISTFILES += scripts/setup-soloist.sh scripts/maintain-soloist.sh
 
 # Preserve the app and third-party licence texts in source distributions.
-DISTFILES += LICENSE THIRD_PARTY_NOTICES.txt
+DISTFILES += LICENSE THIRD_PARTY_NOTICES.txt docs/terms.md docs/privacy.md
+legal_docs.files = docs/terms.md docs/privacy.md
+legal_docs.path = /usr/share/$$TARGET/legal
+INSTALLS += legal_docs

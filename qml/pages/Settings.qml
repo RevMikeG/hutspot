@@ -369,8 +369,13 @@ Page {
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Terms of use")
+                onClicked: pageStack.push(Qt.resolvedUrl("Terms.qml"), {inMainApp: true})
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Privacy information")
-                onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/hutspot/blob/soloist-playback/docs/privacy.md")
+                onClicked: pageStack.push(Qt.resolvedUrl("Terms.qml"), {privacyOnly: true, inMainApp: true})
             }
 
 

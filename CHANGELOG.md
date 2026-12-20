@@ -2,6 +2,10 @@
 
 ## 1.4.1
 
+- Review and accept the terms of use before Spotify or the local receiver
+  starts. Read the terms and privacy notice offline from Settings at any time.
+  Acceptance is remembered until either document changes.
+
 - Recover saved sign-in automatically after temporary connection failures,
   without asking for a new login unless Spotify rejects the saved grant.
 - Respect Spotify's retry delay and time out unresponsive requests without

@@ -8,6 +8,10 @@ layout: default
 
 ## Before you begin
 
+Read the [terms of use](terms.md) and [privacy information](privacy.md)
+before installing. The app displays both documents locally when it first
+opens; acceptance is required before sign-in or receiver management.
+
 You need a compatible Sailfish OS phone, an internet connection, a Spotify
 Premium account and appropriate Spotify Web API access. To play on the phone,
 you will also need a compatible Soloist receiver and personal Soloist API key.
@@ -30,7 +34,7 @@ Open the downloaded RPM from the file manager to install it, or use the
 terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.4.1-1.aarch64.rpm
+devel-su pkcon install-local hutspot-1.4.1-2.aarch64.rpm
 ```
 
 Use the actual filename of your downloaded package. If installation is blocked
@@ -45,7 +49,8 @@ listening progress and separately installed Soloist receiver are retained.
 
 ## First launch
 
-1. Open Hutspot Solo from the app grid.
+1. Open Hutspot Solo from the app grid and review the terms and privacy notice.
+   Accept to continue; declining closes the app without changing your settings.
 2. In Settings, enter your own eligible Web API client ID.
 3. Select Save and sign in and complete the browser authorisation.
 4. Return to the app and select Devices to choose a Spotify Connect receiver.

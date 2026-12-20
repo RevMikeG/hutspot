@@ -61,7 +61,7 @@ assert.match(qml,/if \(!spotify.isLinked\(\) \|\| accountDisconnected\) \{\s*pag
 assert.match(qml,/if \(accountDisconnected\) return\s*listening.saveCurrent\(\)/)
 assert.match(read('qml/components/SpotifyController.qml'),/localSelected: !app.accountDisconnected && Local.selectLocal/)
 assert.match(read('qml/pages/Settings.qml'),/Disconnect Spotify account/)
-assert.match(read('qml/pages/Settings.qml'),/docs\/privacy.md/)
+assert.match(read('qml/pages/Settings.qml'),/Terms.qml.*privacyOnly: true/)
 assert.ok(!/console\.log\(response\)|console\.log\(JSON.stringify\(environment\)\)|console\.log\("\[stdout\]|console\.log\("\[stderr\]/.test(local))
 assert.ok(!/qDebug\(\).*<< userName|qDebug\(\).*<< authData/.test(read('src/connect/spconnect.cpp')))
 assert.ok(!api.includes('"user-read-email"'))

@@ -16,6 +16,8 @@
 
 #include <sailfishapp.h>
 #include <QUrl>
+#include <QTimer>
+#include "userterms.h"
 
 #include "IconProvider.h"
 #include "spotify.h"
@@ -25,6 +27,34 @@
 #include "systemutil.h"
 #include "soloistaudioresource.h"
 #include "soloistmaintenance.h"
+
+// Only construct network/discovery and playback objects after explicit consent.
+// In particular the SPMDNS constructor starts network discovery itself.
+static void loadClient(QQuickView *view, const UserTerms &userTerms)
+{
+    if (!userTerms.accepted()) return;
+    Spotify &spotify = *new Spotify(view);
+    view->rootContext()->setContextProperty("spotify", &spotify);
+
+    QQmlEngine *engine = view->engine();
+    engine->addImageProvider(QLatin1String("hutspot-icons"), new IconProvider);
+
+    SPMDNS &spMdns = *new SPMDNS(view);
+    view->rootContext()->setContextProperty("spMdns", &spMdns);
+    SPConnect &spConnect = *new SPConnect(view);
+    view->rootContext()->setContextProperty("spConnect", &spConnect);
+
+    SystemUtil &systemUtil = *new SystemUtil(view);
+    view->rootContext()->setContextProperty("sysUtil", &systemUtil);
+
+    SoloistAudioResource &soloistAudioResource = *new SoloistAudioResource(view);
+    view->rootContext()->setContextProperty("soloistAudioResource", &soloistAudioResource);
+
+    const QUrl maintenanceUrl = SailfishApp::pathTo("tools/maintain-soloist.sh");
+    SoloistMaintenance &soloistMaintenance = *new SoloistMaintenance(maintenanceUrl.isLocalFile() ? maintenanceUrl.toLocalFile() : maintenanceUrl.toString(), view);
+    view->rootContext()->setContextProperty("soloistMaintenance", &soloistMaintenance);
+    view->setSource(SailfishApp::pathTo("qml/hutspot.qml"));
+}
 
 int main(int argc, char *argv[])
 {
@@ -41,36 +71,25 @@ int main(int argc, char *argv[])
     buildDateTime.append(__TIME__);
     view->rootContext()->setContextProperty("BUILD_DATE_TIME", buildDateTime);
 
-    Spotify spotify;
-    view->rootContext()->setContextProperty("spotify", &spotify);
-
     qmlRegisterUncreatableType<QDeclarativeProcessEnums>("org.hildon.components", 1, 0, "Processes", "");
     qmlRegisterType<QDeclarativeProcess>("org.hildon.components", 1, 0, "Process");
-
-    // custom icon loader
-    QQmlEngine *engine = view->engine();
-    engine->addImageProvider(QLatin1String("hutspot-icons"), new IconProvider);
-
-    SPMDNS spMdns;
-    view->rootContext()->setContextProperty("spMdns", &spMdns);
-
-    SPConnect spConnect;
-    view->rootContext()->setContextProperty("spConnect", &spConnect);
-
     qmlRegisterUncreatableType<SystemUtilEnums>("SystemUtils", 1, 0, "SystemUtils", "");
-    SystemUtil systemUtil;
-    view->rootContext()->setContextProperty("sysUtil", &systemUtil);
 
-    SoloistAudioResource soloistAudioResource;
-    view->rootContext()->setContextProperty("soloistAudioResource", &soloistAudioResource);
-
-    const QUrl maintenanceUrl = SailfishApp::pathTo("tools/maintain-soloist.sh");
-    SoloistMaintenance soloistMaintenance(maintenanceUrl.isLocalFile() ? maintenanceUrl.toLocalFile() : maintenanceUrl.toString());
-    view->rootContext()->setContextProperty("soloistMaintenance", &soloistMaintenance);
-
-    view->setSource(SailfishApp::pathTo("qml/hutspot.qml"));
+    UserTerms userTerms(SailfishApp::pathTo("legal/terms.md").toLocalFile(),
+                        SailfishApp::pathTo("legal/privacy.md").toLocalFile());
+    view->rootContext()->setContextProperty("userTerms", &userTerms);
+    QObject::connect(&userTerms, &UserTerms::declined, app, &QCoreApplication::quit);
+    if (userTerms.accepted()) {
+        loadClient(view, userTerms);
+    } else {
+        QObject::connect(&userTerms, &UserTerms::acceptedChanged, view, [view, &userTerms]() {
+            // Finish the accept button event before replacing its QML window.
+            QTimer::singleShot(0, view, [view, &userTerms]() { loadClient(view, userTerms); });
+        });
+        view->setSource(SailfishApp::pathTo("qml/TermsGate.qml"));
+    }
     view->show();
-
-    return app->exec();
+    const int result = app->exec();
+    delete view;
+    return result;
 }
-

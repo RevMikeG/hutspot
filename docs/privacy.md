@@ -8,8 +8,13 @@ layout: default
 
 Hutspot Solo is a device-local client. It communicates with Spotify to sign
 you in, retrieve your library and listening information, and control
-playback. If enabled, it also discovers compatible receivers on your local
-network and communicates with the selected receiver.
+playback. It discovers compatible receivers on your local network and
+communicates with the selected receiver; legacy receiver discovery can
+also be enabled in Settings.
+
+Review this notice and the [terms of use](terms.md) before installing or
+accepting the application. The information below describes how Hutspot Solo
+uses and protects your data.
 
 ## Information used by the app
 
@@ -29,7 +34,18 @@ while the app is open.
 Hutspot Solo does not include a separate analytics or telemetry service.
 Spotify processes your requests under its own
 [privacy policy](https://www.spotify.com/legal/privacy-policy/).
-Album artwork is retrieved from Spotify-provided image addresses.
+Album artwork is retrieved from Spotify-provided image addresses. The app
+stores a local record identifying the accepted terms and privacy notice; no
+acceptance record is sent to a separate server.
+
+## Cookies and external websites
+
+The native app does not set tracking or advertising cookies and does not
+permit third-party tracking cookies within an embedded browser. Sign-in and
+external links open in the phone's system browser, where Spotify, GitHub or
+other sites may set their own cookies under their own privacy policies.
+You can view and remove those cookies or restrict them in your browser's
+privacy settings. Hutspot Solo does not receive those browser cookies.
 
 ## Local receiver
 
@@ -76,6 +92,13 @@ rm -rf ~/.config/hutspot-soloist ~/.local/share/hutspot-soloist ~/.cache/hutspot
 
 They do not delete your Spotify account. If you use a separate legacy
 Librespot receiver, manage its credentials and session independently.
+
+## Privacy questions
+
+Manage disconnection and deletion directly on your device as described
+above. For other privacy questions, use the repository's Issues tab to ask
+for assistance or request a private contact route. Do not post personal
+information or credentials in a public issue.
 
 ## Reporting a problem
 

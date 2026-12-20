@@ -5,6 +5,8 @@
 #include <QDateTime>
 #include <QStandardPaths>
 #include "spotify.h"
+#include "userterms.h"
+#include <QFile>
 
 class AuthenticationTest : public QObject {
     Q_OBJECT
@@ -131,6 +133,82 @@ private slots:
         QSettings persisted;
         persisted.sync();
         QVERIFY(!persisted.contains("spotify-pkce/refreshToken"));
+    }
+    void legalAcceptance() {
+        QTemporaryDir documents;
+        QVERIFY(documents.isValid());
+        const QString termsPath = documents.filePath("terms.md");
+        const QString privacyPath = documents.filePath("privacy.md");
+        auto write = [](const QString &path, const QByteArray &contents) {
+            QFile file(path);
+            return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(contents) == contents.size();
+        };
+        QVERIFY(write(termsPath, "---\ntitle: Terms\n---\n# Terms\nRead before accepting.\n"));
+        QVERIFY(write(privacyPath, "# Privacy\nDevice-local data.\n"));
+        const QString key = "hutspot-legal/acceptedAgreement";
+        QSettings settings;
+        settings.remove(key);
+        settings.setValue("test-existing-listening-state", "keep");
+        settings.sync();
+        {
+            UserTerms terms(termsPath, privacyPath);
+            QVERIFY(terms.available());
+            QVERIFY(!terms.accepted());
+            QVERIFY(terms.termsText().startsWith("Terms\n"));
+            QVERIFY(!terms.termsText().contains("title:"));
+            QSignalSpy declined(&terms, SIGNAL(declined()));
+            QSignalSpy accepted(&terms, SIGNAL(acceptedChanged()));
+            terms.decline();
+            QCOMPARE(declined.count(), 1);
+            QCOMPARE(accepted.count(), 0);
+            settings.sync();
+            QVERIFY(!settings.contains(key));
+            QCOMPARE(settings.value("test-existing-listening-state").toString(), QString("keep"));
+            QVERIFY(terms.accept());
+            QCOMPARE(accepted.count(), 1);
+            QVERIFY(terms.accepted());
+            QVERIFY(terms.accept()); // idempotent
+            QCOMPARE(accepted.count(), 1);
+        }
+        {
+            UserTerms reopened(termsPath, privacyPath);
+            QVERIFY(reopened.accepted());
+        }
+        settings.sync();
+        const QString previousAcceptance = settings.value(key).toString();
+        QVERIFY(!previousAcceptance.isEmpty());
+        QVERIFY(write(privacyPath, "# Updated privacy\nChanged notice.\n"));
+        {
+            UserTerms updated(termsPath, privacyPath);
+            QVERIFY(updated.available());
+            QVERIFY(!updated.accepted());
+            updated.decline();
+            settings.sync();
+            QCOMPARE(settings.value(key).toString(), previousAcceptance);
+            QVERIFY(updated.accept());
+        }
+        {
+            UserTerms reopened(termsPath, privacyPath);
+            QVERIFY(reopened.accepted());
+        }
+        QVERIFY(write(termsPath, "# Changed terms\nReview again.\n"));
+        {
+            UserTerms updated(termsPath, privacyPath);
+            QVERIFY(!updated.accepted());
+        }
+        QVERIFY(QFile::remove(termsPath));
+        {
+            UserTerms missing(termsPath, privacyPath);
+            QVERIFY(!missing.available());
+            QVERIFY(!missing.accepted());
+            QVERIFY(!missing.accept());
+            QVERIFY(!missing.errorMessage().isEmpty());
+        }
+        settings.sync();
+        QCOMPARE(settings.value("test-existing-listening-state").toString(), QString("keep"));
+        settings.remove(key);
+        settings.remove("test-existing-listening-state");
+        settings.sync();
     }
     void invalidClientId() {
         Spotify spotify;

@@ -38,8 +38,9 @@ Hutspot Solo does not provide offline downloads or playback speed adjustment.
 
 ## Getting started
 
-1. Follow the [installation guide](docs/installation.md) to install the RPM.
-2. Open Hutspot Solo and follow the [Spotify sign-in instructions](docs/authentication.md).
+1. Read the [terms of use](docs/terms.md) and [privacy information](docs/privacy.md),
+   then follow the [installation guide](docs/installation.md) to install the RPM.
+2. Open Hutspot Solo, review and accept the terms, and follow the [Spotify sign-in instructions](docs/authentication.md).
 3. To listen on your phone, use [Soloist setup and updates](docs/soloist.md).
    Alternatively, choose another receiver in Devices.
 4. Use Your Library or Search to find something to play.
@@ -54,6 +55,7 @@ For supported architectures, dependencies and upgrade instructions, see the
 - [Soloist setup and maintenance](docs/soloist.md)
 - [Troubleshooting](docs/troubleshooting.md)
 - [Privacy and account disconnection](docs/privacy.md)
+- [Terms of use](docs/terms.md)
 - [What's new](CHANGELOG.md)
 
 If you encounter a problem, use the Issues tab in this repository. Include

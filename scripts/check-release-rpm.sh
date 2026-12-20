@@ -14,6 +14,10 @@ for pkg in "$@"; do
     files=$(rpm -qpl "$pkg") || fail "Could not read RPM file list"
     for required in /usr/bin/hutspot /usr/share/applications/hutspot.desktop \
         /usr/share/hutspot/qml/hutspot.qml \
+        /usr/share/hutspot/qml/TermsGate.qml \
+        /usr/share/hutspot/qml/pages/Terms.qml \
+        /usr/share/hutspot/legal/terms.md \
+        /usr/share/hutspot/legal/privacy.md \
         /usr/share/hutspot/qml/NativePlayback.js \
         /usr/share/hutspot/tools/setup-soloist.sh \
         /usr/share/hutspot/tools/maintain-soloist.sh; do

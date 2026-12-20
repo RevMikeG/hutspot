@@ -14,7 +14,7 @@ Name:       hutspot
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
 Version:    1.4.1
-Release:    1
+Release:    2
 Group:      Applications/Multimedia
 License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
 URL:        https://github.com/RevMikeG/hutspot
@@ -72,6 +72,9 @@ done
 # Keep licence texts inside the application-owned data directory.
 install -d %{buildroot}%{_datadir}/%{name}/licenses
 install -m 644 LICENSE THIRD_PARTY_NOTICES.txt %{buildroot}%{_datadir}/%{name}/licenses/
+# The consent gate reads these exact, packaged documents offline.
+install -d %{buildroot}%{_datadir}/%{name}/legal
+install -m 644 docs/terms.md docs/privacy.md %{buildroot}%{_datadir}/%{name}/legal/
 # << install post
 
 desktop-file-install --delete-original       \
@@ -88,6 +91,9 @@ desktop-file-install --delete-original       \
 # << files
 
 %changelog
+* Sun Dec 20 2026 Hutspot Solo contributors - 1.4.1-2
+- Add first-launch terms acceptance and offline privacy information.
+
 * Sun Dec 20 2026 Hutspot Solo contributors - 1.4.1-1
 - Improve Spotify network and authentication recovery and Soloist expiry handling.
 

@@ -1787,6 +1787,10 @@
         <source>Privacy information</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Terms of use</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SleepTimer</name>
@@ -2494,6 +2498,52 @@
     </message>
 </context>
 <context>
+    <name>Terms</name>
+    <message>
+        <source>Main menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Privacy information</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Terms of use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Before continuing, read the terms of use and privacy information. Declining closes Hutspot Solo without starting playback or changing your existing settings.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>I agree to the terms of use</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>I have had the opportunity to read the privacy information.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Accept and continue</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Decline and close</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>These terms have been accepted on this device.</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>TermsGate</name>
+    <message>
+        <source>Hutspot Solo</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
     <name>TopStuff</name>
     <message>
         <source>Nothing found</source>
@@ -2513,6 +2563,17 @@
     </message>
     <message>
         <source>Main menu</source>
+        <translation type="unfinished"></translation>
+    </message>
+</context>
+<context>
+    <name>UserTerms</name>
+    <message>
+        <source>The terms or privacy notice are missing. Reinstall Hutspot Solo before continuing.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not save your acceptance. Check application storage and try again.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

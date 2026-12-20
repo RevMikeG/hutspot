@@ -27,6 +27,7 @@ and the selected receiver.
 
 - [Troubleshooting](troubleshooting.md)
 - [Privacy and account disconnection](privacy.md)
+- [Terms of use](terms.md).
 - [What's new](../CHANGELOG.md)
 
 ## Acknowledgements
