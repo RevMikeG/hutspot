@@ -53,8 +53,16 @@ function resume(entry, records) {
 }
 
 function refreshed(entry, fresh) {
-    if (!fresh || fresh.uri !== entry.uri) return entry
+    if (!fresh || fresh.itemId !== entry.itemId ||
+            (fresh.kind !== entry.kind && !(entry.kind === "chapter" && fresh.kind === "episode"))) return entry
+    // Some detail responses omit URI or encode chapter URIs differently.
+    // Preserve the selected playable URI for the same verified item identity.
+    if (fresh.uri && fresh.uri !== entry.uri &&
+            !(entry.kind === "chapter" && /^spotify:(episode|chapter):/.test(fresh.uri) &&
+              fresh.uri.split(":").pop() === entry.itemId)) return entry
     var updated = copy(fresh)
+    if (entry.uri) updated.uri = entry.uri
+    if (entry.kind === "chapter") updated.kind = "chapter"
     if (entry.parentId && (!updated.parentId || entry.parentKind === "audiobook")) {
         updated.parentId = entry.parentId
         updated.parentKind = entry.parentKind

@@ -274,6 +274,19 @@ Page {
 
             SectionHeader { text: qsTr("Spotify authentication") }
 
+            Label {
+                visible: app.hasValidToken
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                x: Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                text: spotify.playbackPositionPermission === "granted" ?
+                    qsTr("Playback position permission: granted") :
+                    spotify.playbackPositionPermission === "missing" ?
+                    qsTr("Playback position permission: not granted. Sign in again.") :
+                    qsTr("Playback position permission: unknown. Sign in again to check.")
+            }
+
             TextField {
                 id: spotifyClientId
                 width: parent.width

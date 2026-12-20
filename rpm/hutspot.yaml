@@ -4,7 +4,7 @@ Version: 0.9.0
 Group: Applications/Multimedia
 URL: https://github.com/RevMikeG/hutspot
 License: MIT
-Release: 1
+Release: 2
 # The contents of the Group field should be one of the groups listed here:
 # http://gitorious.org/meego-developer-tools/spectacle/blobs/master/data/GROUPS
 Group: Qt/Qt

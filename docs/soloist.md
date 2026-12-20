@@ -247,3 +247,13 @@ want to replace it. My Playlists is available directly from the main menu.
 Run `node tests/listening-state.test.js` for the progress, sequencing and
 queue regression checks. Actual playback timing, background execution and
 chapter entitlement need device testing.
+
+### Diagnosing missing Spotify resume metadata (0.9.0-2)
+
+Settings → Spotify authentication displays whether Spotify's token response
+confirms the playback-position permission. Choose **Save and sign in** for
+a fresh authorization rather than refreshing the existing grant. An episode
+or chapter's detail page distinguishes failed requests, unavailable permission,
+and a successful response without a resume point. The app logs only the
+content type, metadata status and permission status for this diagnostic, not
+the token or raw response. A missing resume point does not erase local progress.

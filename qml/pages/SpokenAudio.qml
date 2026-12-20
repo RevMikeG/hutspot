@@ -27,6 +27,7 @@ Page {
     property int offset: 0
     property int generation: 0
     property string feedback: ""
+    property string resumeMetadataStatus: ""
     readonly property bool localPlayback: app.useSoloist
     readonly property var resumeInfo: detail && !isCollection ? app.listening.resumeEntry(entry) : null
     readonly property bool currentLocalItem: localPlayback && detail && !isCollection &&
@@ -99,7 +100,12 @@ Page {
         detailBusy = true
         Spotify.getSpokenDetails(entry.kind, entry.itemId, function(error, data) {
             detailBusy = false
-            var updated = data ? Spoken.normalize(data, entry.kind) : null
+            if (!isCollection) {
+                resumeMetadataStatus = Spoken.resumeMetadataStatus(error, data, entry.kind)
+                console.log("Spoken resume: " + entry.kind + ", " + resumeMetadataStatus +
+                    ", permission: " + spotify.playbackPositionPermission)
+            }
+            var updated = !error && data ? Spoken.normalize(data, entry.kind) : null
             if (updated) entry = app.listening.resumeEntry(Listen.refreshed(entry, updated))
         })
         if (canSave) {
@@ -110,6 +116,28 @@ Page {
                 }
             })
         }
+    }
+
+    function resumeStatusText() {
+        if (resumeInfo && resumeInfo.resumeSource === "spotify")
+            return qsTr("Resume position from Spotify")
+        var reason
+        if (spotify.playbackPositionPermission === "missing")
+            reason = qsTr("Spotify has not granted playback position permission. Sign in again in Settings.")
+        else if (resumeMetadataStatus.indexOf("http:") === 0)
+            reason = qsTr("Spotify position request failed (HTTP %1).").arg(resumeMetadataStatus.slice(5))
+        else if (resumeMetadataStatus === "absent")
+            reason = spotify.playbackPositionPermission === "granted" ?
+                qsTr("Spotify returned no resume point, despite playback position permission being granted.") :
+                qsTr("Spotify returned no resume point. Sign in again to check playback position permission.")
+        else if (resumeMetadataStatus === "invalid")
+            reason = qsTr("Spotify returned incomplete resume metadata.")
+        else if (resumeMetadataStatus === "available")
+            reason = qsTr("Spotify returned resume metadata for a different item.")
+        else
+            reason = qsTr("Spotify position unavailable.")
+        return resumeInfo && resumeInfo.resumeSource === "local" ?
+            reason + " " + qsTr("Using local progress.") : reason
     }
 
     function changeSaved(wanted) {
@@ -353,10 +381,10 @@ Page {
                 }
             }
             Label {
-                visible: detail && !isCollection && resumeInfo && (resumeInfo.resumeSource === "spotify" || resumeInfo.resumeSource === "local") && !detailBusy
+                visible: detail && !isCollection && !detailBusy && app.hasValidToken && (resumeMetadataStatus.length > 0 || (resumeInfo && resumeInfo.resumeSource !== "none"))
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2*x
-                text: resumeInfo && resumeInfo.resumeSource === "spotify" ? qsTr("Resume position from Spotify") : qsTr("Spotify position unavailable — using local progress")
+                text: resumeStatusText()
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall
                 wrapMode: Text.WordWrap

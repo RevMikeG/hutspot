@@ -1,11 +1,13 @@
 #include "spotify.h"
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDebug>
 #include <QFile>
 #include <QJsonDocument>
 #include <QHostAddress>
 #include <QJsonObject>
 #include <QRegExp>
+#include <QStringList>
 #include <QUrlQuery>
 #include <openssl/rand.h>
 
@@ -38,6 +40,8 @@ Spotify::Spotify(QObject *parent) : QObject(parent)
 {
     clientId_ = settings_.value("spotify-pkce/clientId", QString::fromLatin1(defaultClientId)).toString();
     refreshToken_ = settings_.value("spotify-pkce/refreshToken").toString();
+    grantedScopeKnown_ = !refreshToken_.isEmpty() && settings_.contains("spotify-pkce/grantedScope");
+    if (grantedScopeKnown_) grantedScope_ = settings_.value("spotify-pkce/grantedScope").toString();
     loginTimeout_.setSingleShot(true);
     connect(&server_, &QTcpServer::newConnection, this, &Spotify::acceptConnections);
     connect(&loginTimeout_, &QTimer::timeout, this, [this]() {
@@ -51,6 +55,22 @@ QString Spotify::getUserName() { return QString(); }
 QString Spotify::getToken() { return accessToken_; }
 int Spotify::getExpires() { return expires_; }
 bool Spotify::isLinked() { return !refreshToken_.isEmpty() || !accessToken_.isEmpty(); }
+
+QString Spotify::playbackPositionPermission() const
+{
+    if (!grantedScopeKnown_) return QStringLiteral("unknown");
+    const QStringList scopes = grantedScope_.simplified().split(' ');
+    return scopes.contains(QStringLiteral("user-read-playback-position"))
+        ? QStringLiteral("granted") : QStringLiteral("missing");
+}
+
+void Spotify::setGrantedScope(const QString &scope, bool known)
+{
+    if (grantedScope_ == scope && grantedScopeKnown_ == known) return;
+    grantedScope_ = scope;
+    grantedScopeKnown_ = known;
+    emit playbackPositionPermissionChanged();
+}
 
 bool Spotify::setClientId(const QString &value)
 {
@@ -72,6 +92,9 @@ void Spotify::saveRefreshToken()
     // User-local storage only; no token is logged. Protect the settings file with owner-only permissions.
     if (refreshToken_.isEmpty()) settings_.remove("spotify-pkce/refreshToken");
     else settings_.setValue("spotify-pkce/refreshToken", refreshToken_);
+    if (!refreshToken_.isEmpty() && grantedScopeKnown_)
+        settings_.setValue("spotify-pkce/grantedScope", grantedScope_);
+    else settings_.remove("spotify-pkce/grantedScope");
     settings_.sync();
     const bool protectedFile = !QFile::exists(settings_.fileName())
         || QFile::setPermissions(settings_.fileName(), QFileDevice::ReadOwner | QFileDevice::WriteOwner);
@@ -99,6 +122,7 @@ void Spotify::clearSession()
     }
     accessToken_.clear();
     refreshToken_.clear();
+    setGrantedScope(QString(), false);
     expires_ = 0;
     saveRefreshToken();
     emit linkedChanged();
@@ -243,6 +267,7 @@ void Spotify::finishToken(QNetworkReply *reply, bool refreshing)
         const QString error = json.value("error").toString();
         if (refreshing && error == "invalid_grant") {
             refreshToken_.clear();
+            setGrantedScope(QString(), false);
             saveRefreshToken();
         }
         const QString hint = error == "invalid_client" ? tr(" Check the Spotify client ID.")
@@ -255,7 +280,14 @@ void Spotify::finishToken(QNetworkReply *reply, bool refreshing)
     expires_ = int(QDateTime::currentMSecsSinceEpoch() / 1000) + json.value("expires_in").toInt();
     const QString newRefresh = json.value("refresh_token").toString();
     if (!newRefresh.isEmpty()) refreshToken_ = newRefresh;
+    // The token response is authoritative, not the scopes we requested.
+    // A refresh response can omit scope; retain the last confirmed grant.
+    if (json.value("scope").isString())
+        setGrantedScope(json.value("scope").toString(), true);
+    else if (!refreshing)
+        setGrantedScope(QString(), false);
     saveRefreshToken();
+    qInfo() << "Spotify: playback-position permission" << playbackPositionPermission();
     qInfo("Spotify: access token received");
     emit linkedChanged();
     emit linkingSucceeded();
@@ -272,3 +304,4 @@ void Spotify::fail(const QString &message, bool refreshing)
     emit authenticationError(message);
     if (refreshing) emit refreshFinished(int(QNetworkReply::AuthenticationRequiredError), message);
 }
+

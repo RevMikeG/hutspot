@@ -57,6 +57,14 @@ api.play({uris:['spotify:episode:E12'],position_ms:25000,device_id:'dev'},()=>{}
 assert.equal(request.contentType,'application/json');
 assert.deepEqual(request.postData,{uris:['spotify:episode:E12'],position_ms:25000});
 assert.ok(api._scope.includes('user-read-playback-position'));
+assert.equal(spoken.resumeMetadataStatus(null,{id:'E12',type:'episode',resume_point:{resume_position_ms:0}},'episode'),'available');
+assert.equal(spoken.resumeMetadataStatus(null,{id:'E12',type:'episode',resume_point:{fully_played:true}},'episode'),'available');
+assert.equal(spoken.resumeMetadataStatus(null,{id:'E12',type:'episode'},'episode'),'absent');
+assert.equal(spoken.resumeMetadataStatus(null,{id:'E12',type:'episode',resume_point:null},'episode'),'absent');
+assert.equal(spoken.resumeMetadataStatus(null,{id:'E12',type:'episode',resume_point:{}},'episode'),'invalid');
+assert.equal(spoken.resumeMetadataStatus({status:403},null,'episode'),'http:403');
+assert.equal(spoken.resumeMetadataStatus({status:0},null,'episode'),'http:0');
+assert.equal(spoken.resumeMetadataStatus(null,null,'episode'),'invalid');
 console.log('PASS: spoken audio normalization, resume, restrictions, API routes, save/remove and playback payloads');
 
 const local = {id:'new-local',name:'Jolla (Soloist)',is_active:true};
@@ -72,3 +80,4 @@ assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:'spotify:e
 assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.uri},status:'buffering',is_active:true},episode.uri),false);
 assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.uri},status:'playing',is_active:false},episode.uri),false);
 console.log('PASS: stale Connect IDs, restricted devices and Soloist playback confirmation');
+

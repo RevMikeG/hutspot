@@ -15,10 +15,12 @@
 class Spotify : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(QString playbackPositionPermission READ playbackPositionPermission NOTIFY playbackPositionPermissionChanged)
 public:
     explicit Spotify(QObject *parent = 0);
 
 signals:
+    void playbackPositionPermissionChanged();
     void extraTokensReady(const QVariantMap &extraTokens);
     void linkingFailed();
     void linkingSucceeded();
@@ -37,6 +39,7 @@ public slots:
     int getExpires();
     bool isLinked();
     QString clientId() const;
+    QString playbackPositionPermission() const;
     bool setClientId(const QString &value);
 
 private:
@@ -49,12 +52,16 @@ private:
     void fail(const QString &message, bool refreshing = false);
     void saveRefreshToken();
     void clearSession();
+    void setGrantedScope(const QString &scope, bool known);
     QSettings settings_;
     QNetworkAccessManager network_;
     QTcpServer server_;
     QTimer loginTimeout_;
     QPointer<QNetworkReply> pending_;
     QString clientId_, accessToken_, refreshToken_, state_, verifier_;
+    QString grantedScope_;
+    bool grantedScopeKnown_ = false;
     int expires_ = 0;
 };
 #endif
+

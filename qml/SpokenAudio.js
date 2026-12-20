@@ -48,6 +48,17 @@ function normalize(raw, fallbackKind) {
     }
 }
 
+// Distinguish a permission problem from a successful response that simply
+// omitted the resume point. This reports only safe diagnostics, not tokens.
+function resumeMetadataStatus(error, raw, kind) {
+    if (error) return "http:" + (Number(error.status) || 0)
+    var entry = normalize(raw, kind)
+    if (!entry) return "invalid"
+    if (entry.resumeKnown) return "available"
+    var item = raw.id ? raw : raw.episode || raw.chapter || raw
+    return item.resume_point == null ? "absent" : "invalid"
+}
+
 function collection(kind) {
     return kind === "audiobook" || kind === "show"
 }
