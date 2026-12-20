@@ -1,5 +1,22 @@
 # What's new in Hutspot Solo
 
+## 1.5.0 — 20 December 2026
+
+The first full release of Hutspot Solo brings native Spotify listening to Sailfish OS, building on the original Hutspot project.
+
+- Music, podcasts and audiobooks through a separately installed Spotify Soloist receiver, or remote playback through Spotify Connect.
+- Unified library, playlist creation and editing, search by content type, saved items and recent listening.
+- Continue from Spotify's saved podcast and audiobook position, with local fallback and automatic chapter advancement.
+- Spoken-audio skip controls, persistent listening queue and sleep timers.
+- Full player, docked controls, hamburger navigation, active cover and native Sailfish media integration, including compatible Bluetooth headphones.
+- In-app receiver setup, expiry reminders, compatible updates and rollback.
+- Network handover and saved sign-in recovery, first-launch terms acceptance, offline privacy information and account disconnection.
+- Updated launcher icons and documentation; the Spotify Soloist playback engine label no longer includes “experimental”.
+
+This release retains the existing package name and application data paths for in-place upgrades. Soloist itself is distributed separately by Spotify. Each user needs their own eligible Spotify API access and appropriate receiver credentials. Local playback depends on device compatibility.
+
+See [installation](docs/installation.md), [authentication](docs/authentication.md) and [Soloist setup](docs/soloist.md) for requirements and instructions.
+
 ## 1.4.1
 
 - Review and accept the terms of use before Spotify or the local receiver

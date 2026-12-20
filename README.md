@@ -6,6 +6,10 @@ Hutspot Solo is an independent, native Sailfish OS client for Spotify.
 Listen to music, podcasts and audiobooks on your phone with Spotify Soloist,
 or control playback on a Spotify Connect device.
 
+## Release
+
+Hutspot Solo 1.5.0 is the first full release of the standalone application. Install the RPM matching your device from the Releases tab when available. See the [installation guide](docs/installation.md) for architecture-specific requirements and the [release notes](CHANGELOG.md) for the full feature summary.
+
 ## Features
 
 - Search for tracks, albums, artists, playlists, podcasts and audiobooks.

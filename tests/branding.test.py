@@ -13,9 +13,9 @@ assert re.search(r'^Exec=hutspot$', desktop, re.M)
 assert re.search(r'^Icon=hutspot$', desktop, re.M)
 spec = read('rpm/hutspot.spec')
 assert re.search(r'^Name:\s*hutspot$', spec, re.M)
-assert re.search(r'^Version:\s*1\.4\.1$', spec, re.M)
-assert re.search(r'^Release:\s*3$', spec, re.M)
-assert 'Hutspot Solo 1.4.1-3' in read('qml/pages/About.qml')
+assert re.search(r'^Version:\s*1\.5\.0$', spec, re.M)
+assert re.search(r'^Release:\s*1$', spec, re.M)
+assert 'Hutspot Solo 1.5.0-1' in read('qml/pages/About.qml')
 assert 'rgrnetalk\nMike Green' in read('qml/pages/About.qml')
 assert 'qsTr("Hutspot Solo")' in read('qml/cover/CoverPage.qml')
 assert 'TARGET = hutspot' in read('hutspot.pro')
@@ -42,4 +42,9 @@ for file in ('qml/pages/NavigationMenu.qml','qml/components/NavigationMenuDialog
     assert 'ShowHelp' not in read(file), file
     assert 'About' in read(file), file
 assert 'About Hutspot Solo' in read('qml/pages/Settings.qml')
+assert 'qsTr("Spotify Soloist")' in read('qml/pages/Settings.qml')
+assert 'Spotify Soloist (experimental)' not in read('qml/pages/Settings.qml')
+for file in Path('translations').glob('*.ts'):
+    assert '<source>Spotify Soloist</source>' in file.read_text(), file
+    assert 'Spotify Soloist (experimental)' not in file.read_text(), file
 print('PASS: Help removed from every navigation style and About reachable from Settings')

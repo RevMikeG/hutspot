@@ -23,7 +23,18 @@ can vary by Sailfish OS version and architecture.
 ## Install an RPM
 
 When an RPM for your device is available, download it from the repository's
-Releases tab. Choose the package matching your phone's architecture.
+Releases tab. Choose the package matching your phone's architecture:
+
+- `aarch64`: 64-bit ARM Sailfish OS devices.
+- `armv7hl`: 32-bit ARM Sailfish OS devices.
+- `i486`: 32-bit x86 Sailfish OS targets; useful for remote Spotify Connect
+  control. No official Soloist receiver is available for 32-bit x86, so
+  Soloist local playback is not available on this architecture.
+
+Local Soloist playback on ARM also depends on compatible system libraries and
+audio support. See [Spotify’s available receiver builds](https://developer.spotify.com/personal/documentation/soloist/reference/downloads-and-updates).
+
+These RPMs are for direct installation, not a Jolla Store listing.
 From the phone's terminal, you can check the architecture with:
 
 ```sh
@@ -34,7 +45,7 @@ Open the downloaded RPM from the file manager to install it, or use the
 terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.4.1-3.aarch64.rpm
+devel-su pkcon install-local hutspot-1.5.0-1.aarch64.rpm
 ```
 
 Use the actual filename of your downloaded package. If installation is blocked
