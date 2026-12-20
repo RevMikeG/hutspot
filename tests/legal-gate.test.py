@@ -30,6 +30,10 @@ assert 'Terms.qml' in settings and 'privacyOnly: true' in settings
 terms = Path('docs/terms.md').read_text()
 for phrase in ('merchantability', 'non-infringement', 'third-party beneficiary', 'reverse engineer', 'derivative works', 'MIT software licence'):
     assert phrase in terms
+assert "The Hutspot Solo project is responsible for its application" not in terms
+assert "You are responsible for the use of your own Spotify account" in terms
+assert "do not assume responsibility for how anyone uses Spotify" in terms
+assert "cannot lawfully be excluded" in terms
 assert 'docs/terms.md docs/privacy.md' in Path('rpm/hutspot.spec').read_text()
 assert 'qml/TermsGate.qml' in Path('hutspot.pro').read_text()
 print('PASS: explicit consent, isolated startup, offline notice, packaged terms, user-facing access')

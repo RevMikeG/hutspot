@@ -4,68 +4,32 @@ nav_order: 8
 layout: default
 ---
 
-# Hutspot Solo — terms of use
+# Using Spotify with Hutspot Solo
 
 Effective 20 December 2026
 
-## About this application
+## Your Spotify account
 
-Hutspot Solo is an independent, open-source application for Sailfish OS. It
-is not made, sponsored, endorsed or supported by Spotify. These terms apply
-to your use of Hutspot Solo with Spotify's services. They do not replace
-Spotify's own terms or restrict the rights granted to you under Hutspot
-Solo's MIT software licence for its independent source code.
+By continuing, you acknowledge that your use of Spotify is subject to [Spotify's Terms and Conditions of Use](https://www.spotify.com/legal/end-user-agreement/) and any applicable Spotify subscription, developer and receiver terms. Your Spotify account, subscription and access permissions are matters between you and Spotify.
 
-## Permitted use
+You are responsible for the use of your own Spotify account, API credentials and receiver keys. Use only credentials and access for which you are authorised. Keep your credentials private and comply with Spotify's applicable account, subscription, regional and technical restrictions.
 
-Use the application for lawful, private, personal, non-commercial listening
-and control of compatible receivers. You must have an eligible Spotify
-account and authorised access to the Spotify features you use. Follow
-Spotify's applicable terms, permissions and access limits. Do not bypass
-subscription, regional, technical or other access restrictions.
+## Use of Spotify services
 
-Use only legitimately obtained credentials for your own eligible access.
-Do not share personal API keys or redistribute Spotify Soloist binaries or
-archives. Spotify Soloist is separately provided by Spotify and its
-availability and expiry are controlled by Spotify.
+Use Spotify for lawful, private, personal, non-commercial listening. Do not share personal API keys, bypass access restrictions, or capture, rip or redistribute streamed Spotify content. Do not redistribute Spotify Soloist executables or archives; obtain them directly from Spotify.
 
-Do not modify or make derivative works from the Spotify Platform, Spotify
-Service or Spotify Content. Do not decompile, reverse engineer, disassemble
-or convert those services, software or content into source code or other
-human-readable form, except where applicable law permits it. These
-restrictions do not apply to modifying Hutspot Solo's own independent
-open-source code in accordance with its licence. Do not capture, rip or
-redistribute streamed Spotify content.
+Do not modify or create derivative works from the Spotify Platform, Spotify Service or Spotify Content, or decompile, reverse engineer or disassemble them, except where applicable law permits. This does not restrict your rights under Hutspot Solo's own MIT software licence.
 
-## Warranties and responsibility
+## Spotify availability
 
-Hutspot Solo is supplied as-is, without a promise of continuous availability
-or compatibility. The Hutspot Solo project is responsible for its application;
-Spotify is not responsible for Hutspot Solo or its support. No assurance or
-representation is made on Spotify's behalf.
+Spotify controls its services, catalogue, subscriptions, account entitlements, API access and receiver expiry. No guarantee is made about the availability or continued operation of any Spotify feature, and no promise or representation is made on Spotify's behalf.
 
-To the fullest extent permitted by applicable law, all implied warranties
-concerning the Spotify Platform, Spotify Service and Spotify Content,
-including merchantability, fitness for a particular purpose and
-non-infringement, are disclaimed. Spotify and other third parties have no
-liability for Hutspot Solo or claims arising from its use to the extent
-permitted by applicable law. Nothing in these terms excludes rights or
-liability that cannot lawfully be excluded.
+To the fullest extent permitted by law, implied warranties concerning the Spotify Platform, Spotify Service and Spotify Content, including merchantability, fitness for a particular purpose and non-infringement, are disclaimed. Spotify is not responsible for this independent application. Spotify is a third-party beneficiary of these Spotify-specific use conditions and may enforce them directly where permitted by law.
 
-Spotify is a third-party beneficiary of these terms and may enforce them
-directly.
+## Independent open-source software
 
-## Privacy and ending use
+Hutspot Solo is an independent application, not affiliated with or endorsed by Spotify. Its software is provided as-is under the MIT software licence, including its warranty and liability disclaimer. The authors, contributors and maintainers do not assume responsibility for how anyone uses Spotify through the application, including misuse, breaches of Spotify's terms, restrictions on accounts or loss of access, to the fullest extent permitted by law. Nothing in this notice excludes any rights or liability that cannot lawfully be excluded.
 
-The [privacy information](privacy.md) explains how Hutspot Solo handles your
-account, data and local receiver. You can disconnect your account from
-Settings and remove its locally stored data, or revoke access from your
-Spotify account. If you decline these terms, the app will close without
-starting its playback services or accessing your Spotify account. Existing
-local settings are retained until you choose to remove them.
+## Before continuing
 
-## Changes and acceptance
-
-Read these terms and the privacy notice before continuing. You must accept
-the current terms to use Hutspot Solo. If the terms or privacy notice changes,
-you will be asked to review the updated documents on a later launch.
+Read the [privacy information](privacy.md) for details of local account data and disconnection. By accepting this notice you acknowledge the Spotify-specific conditions above. If you decline, the app closes without starting its playback services or accessing your Spotify account. Existing local settings remain unchanged. If the terms or privacy notice changes, the updated documents will be shown again before use.

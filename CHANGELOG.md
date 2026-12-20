@@ -1,5 +1,10 @@
 # What's new in Hutspot Solo
 
+## 1.5.1 — 20 December 2026
+
+- Clarified the Spotify-specific terms of use, including users' account and access responsibilities. The independent application remains under the MIT licence.
+- No changes to playback, sign-in, stored settings or privacy information. The revised notice is displayed on first launch after updating.
+
 ## 1.5.0 — 20 December 2026
 
 The first full release of Hutspot Solo brings native Spotify listening to Sailfish OS, building on the original Hutspot project.

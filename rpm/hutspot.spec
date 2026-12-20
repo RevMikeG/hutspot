@@ -13,7 +13,7 @@ Name:       hutspot
 %{!?qtc_make:%define qtc_make make}
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
-Version:    1.5.0
+Version:    1.5.1
 Release:    1
 Group:      Applications/Multimedia
 License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
@@ -91,6 +91,10 @@ desktop-file-install --delete-original       \
 # << files
 
 %changelog
+* Sun Dec 20 2026 Hutspot Solo contributors - 1.5.1-1
+- Clarify that Spotify account and service use is subject to Spotify's terms.
+- Retain the existing MIT software licence and local privacy notice.
+
 * Sun Dec 20 2026 Hutspot Solo contributors - 1.5.0-1
 - First full Hutspot Solo release, with music, podcasts and audiobooks.
 - Use the Spotify Soloist playback engine name without an experimental label.
