@@ -135,6 +135,7 @@ void Spotify::clearSession()
     refreshToken_.clear();
     setGrantedScope(QString(), false);
     expires_ = 0;
+    refreshNotBefore_ = 0;
     saveRefreshToken();
     emit linkedChanged();
 }
@@ -251,6 +252,7 @@ void Spotify::readCallback(QTcpSocket *socket)
 void Spotify::refreshToken()
 {
     if (signedOut_ || pending_ || server_.isListening()) return;
+    if (QDateTime::currentMSecsSinceEpoch() / 1000 < refreshNotBefore_) return;
     if (refreshToken_.isEmpty()) {
         fail(tr("No saved Spotify login. Select Login in Settings."), true);
         return;
@@ -276,22 +278,55 @@ void Spotify::finishToken(QNetworkReply *reply, bool refreshing)
     pending_.clear();
     const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     const QJsonObject json = QJsonDocument::fromJson(reply->readAll()).object();
-    const bool success = reply->error() == QNetworkReply::NoError && status == 200
-        && !json.value("access_token").toString().isEmpty() && json.value("expires_in").toInt() > 0;
+    const bool transportOk = reply->error() == QNetworkReply::NoError;
+    const QByteArray retryAfter = reply->rawHeader("Retry-After");
     reply->deleteLater();
+    applyTokenResponse(status, transportOk, json, retryAfter, refreshing);
+}
+
+void Spotify::applyTokenResponse(int status, bool transportOk, const QJsonObject &json,
+                                 const QByteArray &retryAfter, bool refreshing)
+{
+    const bool success = transportOk && status == 200
+        && !json.value("access_token").toString().isEmpty() && json.value("expires_in").toInt() > 0;
     if (!success) {
         const QString error = json.value("error").toString();
-        if (refreshing && error == "invalid_grant") {
+        const qint64 now = QDateTime::currentMSecsSinceEpoch() / 1000;
+        if (refreshing && error != "invalid_grant" && error != "invalid_client" &&
+                !refreshToken_.isEmpty()) {
+            // A network failure or rate limit is not a revoked grant. Keep
+            // saved credentials and still-valid access, then retry later.
+            bool numeric = false;
+            qint64 seconds = retryAfter.trimmed().toLongLong(&numeric);
+            if (!numeric) {
+                const QDateTime retryDate = QDateTime::fromString(QString::fromLatin1(retryAfter), Qt::RFC2822Date);
+                seconds = retryDate.isValid() ? retryDate.toMSecsSinceEpoch() / 1000 - now : 0;
+            }
+            // Guard integer overflow; an unusually long delay should still
+            // prevent rapid retries during the current app session.
+            seconds = qBound(qint64(60), seconds, qint64(365)*86400);
+            refreshNotBefore_ = now + seconds;
+            if (expires_ <= now) { accessToken_.clear(); expires_ = 0; }
+            const QString message = status == 429 ? tr("Spotify is temporarily limiting sign-in requests. Retrying later.") :
+                status == 0 ? tr("Could not reach Spotify. Retrying when connected.") :
+                tr("Spotify token request failed (HTTP %1). Retrying later.").arg(status);
+            emit refreshFinished(int(QNetworkReply::TemporaryNetworkFailureError), message);
+            return;
+        }
+        if (refreshing && (error == "invalid_grant" || error == "invalid_client")) {
             refreshToken_.clear();
             setGrantedScope(QString(), false);
             saveRefreshToken();
         }
-        const QString hint = error == "invalid_client" ? tr(" Check the Spotify client ID.")
+        const QString hint = error == "invalid_client" ? tr(" Check the Spotify client ID and sign in again.")
             : error == "invalid_grant" ? tr(" Select Login again.")
             : QString();
-        fail(tr("Spotify token request failed (HTTP %1).").arg(status) + hint, refreshing);
+        const QString message = status == 0 ? tr("Could not reach Spotify. Check your network and sign in again.") :
+            tr("Spotify token request failed (HTTP %1).").arg(status) + hint;
+        fail(message, refreshing);
         return;
     }
+    refreshNotBefore_ = 0;
     accessToken_ = json.value("access_token").toString();
     expires_ = int(QDateTime::currentMSecsSinceEpoch() / 1000) + json.value("expires_in").toInt();
     const QString newRefresh = json.value("refresh_token").toString();

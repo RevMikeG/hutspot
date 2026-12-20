@@ -42,6 +42,24 @@ Item {
     readonly property bool maintenanceAllowed: helperAvailable && !maintenanceBusy && !busy && !serviceRunning &&
         (activeState === "inactive" || activeState === "failed" || !serviceAvailable)
     property string notifiedBuild: ""
+    property int notifiedExpiryBand: -1
+    readonly property int expiryBand: daysRemaining === -999 || daysRemaining > 30 ? -1 :
+        daysRemaining <= 0 ? 2 : daysRemaining <= 7 ? 1 : 0
+    function notifyExpiry() {
+        if (!app.useSoloist || maintenanceBusy || expiryBand < 0 || !Qt.application.active) return
+        if (notifiedBuild !== buildVersion || notifiedExpiryBand < expiryBand) {
+            notifiedBuild = buildVersion
+            notifiedExpiryBand = expiryBand
+            app.showErrorMessage(null, daysRemaining <= 0 ? qsTr("Soloist build expired. Update in Settings.") :
+                qsTr("Soloist expires in %1 days. Update in Settings.").arg(daysRemaining))
+        }
+    }
+    Connections {
+        target: Qt.application
+        onActiveChanged: {
+            if (Qt.application.active && app.useSoloist) root.checkBuild()
+        }
+    }
 
     function checkBuild() {
         soloistMaintenance.check()
@@ -54,14 +72,7 @@ Item {
 
     Connections {
         target: soloistMaintenance
-        onChanged: {
-            if (app.useSoloist && !root.maintenanceBusy && root.daysRemaining !== -999 &&
-                    root.daysRemaining <= 30 && root.notifiedBuild !== root.buildVersion) {
-                root.notifiedBuild = root.buildVersion
-                app.showErrorMessage(null, root.daysRemaining <= 0 ? qsTr("Soloist build expired. Update in Settings.") :
-                    qsTr("Soloist expires in %1 days. Update in Settings.").arg(root.daysRemaining))
-            }
-        }
+        onChanged: root.notifyExpiry()
         onOperationFinished: {
             root.refresh()
             recheck.restart()
@@ -99,6 +110,10 @@ Item {
     function start() {
         if (!serviceAvailable || busy || serviceRunning)
             return
+        if (daysRemaining !== -999 && daysRemaining <= 0) {
+            lastError = qsTr("Soloist build expired. Update in Settings.")
+            return
+        }
         request("StartUnit")
     }
 

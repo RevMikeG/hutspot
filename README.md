@@ -30,7 +30,10 @@ or control playback on a Spotify Connect device.
   Soloist build and your own Soloist API key for playback on the phone.
 
 Spotify controls API access, catalogue availability and account entitlements.
-A Personal-tier Web API registration is not an unrestricted shared service.
+This is a personal-use application, not a shared Spotify integration or a
+Spotify-authorised public streaming service. Each user needs their own
+eligible access and must follow Spotify's current [access tiers](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers)
+and [Soloist requirements](https://developer.spotify.com/personal/documentation/soloist).
 Hutspot Solo does not provide offline downloads or playback speed adjustment.
 
 ## Getting started

@@ -120,18 +120,29 @@ void SoloistMaintenance::complete(int code, bool normalExit)
     refreshFiles();
 
     if (status) {
-        if (ok) {
-            // Some versions print their public version information on stderr.
-            m_version = out.isEmpty() ? err : out;
-            if (m_version.isEmpty())
-                m_version = tr("Version output was empty");
+        if (ok || (normalExit && !m_timedOut && code == 10)) {
+            // Public version info can be printed on either stream; exit 10
+            // is Spotify's documented expired-build status.
+            const QString versionText = out + QLatin1Char('\n') + err;
             const QRegularExpression pattern(QStringLiteral("\\bbuild\\s+(\\d{9,12})\\b"));
-            const auto match = pattern.match(m_version);
+            const auto match = pattern.match(versionText);
+            m_version = out.isEmpty() ? err : out;
             if (match.hasMatch()) {
-                const qint64 expiry = match.captured(1).toLongLong() + 90 * 86400;
+                const qint64 build = match.captured(1).toLongLong();
                 const qint64 now = QDateTime::currentMSecsSinceEpoch() / 1000;
-                m_daysRemaining = int(std::ceil(double(expiry - now) / 86400.0));
+                if (build <= now) {
+                    const qint64 expiry = build + 90 * 86400;
+                    m_daysRemaining = qMax(0, int(std::ceil(double(expiry - now) / 86400.0)));
+                }
+                // Show the line containing the build timestamp, not additional output.
+                for (const QString &line : versionText.split(QLatin1Char('\n'))) {
+                    if (pattern.match(line).hasMatch()) { m_version = line.trimmed(); break; }
+                }
             }
+            if (code == 10) {
+                m_daysRemaining = 0;
+                if (!match.hasMatch()) m_version = tr("Installed Soloist build has expired");
+            } else if (m_version.isEmpty()) m_version = tr("Version output was empty");
         } else {
             m_version = m_timedOut ? tr("Version check timed out") : tr("Could not read installed version");
         }

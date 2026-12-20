@@ -2,6 +2,7 @@
 #include <QSignalSpy>
 #include <QUrlQuery>
 #include <QTemporaryDir>
+#include <QDateTime>
 #include <QStandardPaths>
 #include "spotify.h"
 
@@ -95,6 +96,41 @@ private slots:
         }
         settings.sync();
         QVERIFY(!settings.contains("spotify-pkce/refreshToken"));
+    }
+    void transientRefreshRecovery() {
+        QSettings settings;
+        settings.remove("spotify-pkce/signedOut");
+        settings.setValue("spotify-pkce/refreshToken", "test-only-refresh");
+        settings.sync();
+        Spotify spotify;
+        QSignalSpy refresh(&spotify, SIGNAL(refreshFinished(int,QString)));
+        QSignalSpy failures(&spotify, SIGNAL(authenticationError(QString)));
+        const qint64 now = QDateTime::currentMSecsSinceEpoch() / 1000;
+        spotify.accessToken_ = "fake-access";
+        spotify.expires_ = now + 120;
+        spotify.applyTokenResponse(0, false, QJsonObject(), QByteArray(), true);
+        QCOMPARE(refresh.count(), 1);
+        QCOMPARE(failures.count(), 0);
+        QVERIFY(spotify.isLinked());
+        QCOMPARE(spotify.getToken(), QString("fake-access"));
+        QVERIFY(spotify.refreshNotBefore_ >= now + 60);
+        spotify.applyTokenResponse(429, false, QJsonObject(), "120", true);
+        QVERIFY(spotify.refreshNotBefore_ >= now + 120);
+        spotify.refreshToken(); // waiting, does not create a network request
+        QVERIFY(!spotify.pending_);
+        spotify.expires_ = now - 1;
+        spotify.applyTokenResponse(503, false, QJsonObject(), QByteArray(), true);
+        QVERIFY(spotify.getToken().isEmpty());
+        QVERIFY(spotify.isLinked());
+        spotify.applyTokenResponse(200, true, QJsonObject{{"access_token", "new-fake-access"}, {"expires_in", 3600}}, QByteArray(), true);
+        QCOMPARE(spotify.getToken(), QString("new-fake-access"));
+        QCOMPARE(spotify.refreshNotBefore_, qint64(0));
+        spotify.applyTokenResponse(400, false, QJsonObject{{"error", "invalid_grant"}}, QByteArray(), true);
+        QVERIFY(!spotify.isLinked());
+        QCOMPARE(failures.count(), 1);
+        QSettings persisted;
+        persisted.sync();
+        QVERIFY(!persisted.contains("spotify-pkce/refreshToken"));
     }
     void invalidClientId() {
         Spotify spotify;

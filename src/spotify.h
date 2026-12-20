@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
+#include <QJsonObject>
 #include <QPointer>
 #include <QSettings>
 #include <QTcpServer>
@@ -52,6 +53,9 @@ private:
     void respond(QTcpSocket *socket, int status, const QByteArray &message);
     void postToken(const QByteArray &body, bool refreshing);
     void finishToken(QNetworkReply *reply, bool refreshing);
+    void applyTokenResponse(int status, bool transportOk, const QJsonObject &json,
+                            const QByteArray &retryAfter, bool refreshing);
+    friend class AuthenticationTest;
     void stopCallback();
     void fail(const QString &message, bool refreshing = false);
     void saveRefreshToken();
@@ -67,6 +71,7 @@ private:
     bool grantedScopeKnown_ = false;
     bool signedOut_ = false;
     int expires_ = 0;
+    qint64 refreshNotBefore_ = 0;
 };
 #endif
 

@@ -78,7 +78,9 @@ Enable this feature only if you accept that limitation.
 Spotify Soloist builds expire 90 days after build time.
 
 Hutspot Solo checks the installed build timestamp
-and warns when 30 days or fewer remain.
+and warns at 30 days, seven days, and expiry while the app is open.
+A build marked expired is not started intentionally. If an update fails or
+no newer build is available, the current installation is retained.
 
 To update:
 

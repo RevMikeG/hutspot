@@ -20,12 +20,24 @@ Check that the account is eligible for the registered Spotify application and th
 
 See [Spotify authentication](authentication.md).
 
+## Connection drops or sign-in expires
+
+Switching between Wi-Fi and mobile data does not stop the receiver. If
+Hutspot Solo loses its connection, wait for connectivity to return. The app
+retries saved sign-in automatically; it never replays a failed playback or
+library command on its own. If Spotify has revoked the grant or rejected the
+client ID, open Settings and sign in again.
+
+A timed-out request may have reached Spotify. Check the current playback or
+library state before repeating a change.
+
 ## A Spotify API request is rejected
 
 If Spotify reports that access is forbidden or that a quota has been
-exceeded, check your Web API registration and granted permissions. Waiting
-and trying again can help with temporary rate limits, but does not bypass
-account or API restrictions.
+exceeded, check your Web API registration and granted permissions. Hutspot Solo respects Spotify's retry delay and temporarily blocks Web API
+requests when it receives a rate-limit or quota response. Wait and retry
+later. This does not bypass account or API restrictions. The independent
+local receiver remains available where its local control interface works.
 
 ## Soloist does not start
 

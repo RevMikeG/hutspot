@@ -2084,6 +2084,10 @@
         <source>Maintenance helper not found in this package. Reinstall the latest Hutspot Solo RPM. Your existing receiver and credentials are unchanged.</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Installed Soloist build has expired</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>SoloistVolume</name>
@@ -2390,10 +2394,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source> Check the Spotify client ID.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source> Select Login again.</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2403,6 +2403,66 @@
     </message>
     <message>
         <source>Spotify did not return authorisation to Hutspot Solo. Start Login again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify is temporarily limiting requests. Try again later.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>No network connection. Try again when connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify sign-in is unavailable or refreshing. Try again shortly.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify request timed out. Try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify session changed. Reload and try again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify sign-in expired. Reconnecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not reach Spotify. Check your connection.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify returned an unreadable response.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify request failed</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not send the Spotify request.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify is temporarily limiting sign-in requests. Retrying later.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not reach Spotify. Retrying when connected.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify token request failed (HTTP %1). Retrying later.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source> Check the Spotify client ID and sign in again.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Could not reach Spotify. Check your network and sign in again.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2471,10 +2531,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Failed to Refresh Authorization Token</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Edit Playlist Details</source>
         <translation type="unfinished"></translation>
     </message>
@@ -2487,15 +2543,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Lost Network Connection. Quit?</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Failed to transfer to</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>There seems to be no network connection. Quit?</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -2583,7 +2631,23 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Network disconnected. Soloist will remain running.</source>
+        <source>Spotify request</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Reconnecting…</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Spotify connection interrupted</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Offline</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Network disconnected. Playback receiver will remain running.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

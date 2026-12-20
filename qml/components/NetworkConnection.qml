@@ -12,20 +12,29 @@ Item {
     property var connmanConnections: {"wifi": Util.NetworkState.Unknown, "cellular": Util.NetworkState.Unknown}
 
     function updateConnection(technology, connected) {
-        console.log("updateConnection " + technology + " = " + connected)
+        if (connected !== true && connected !== false) return
         connmanConnections[technology] = connected ? Util.NetworkState.Connected : Util.NetworkState.Disconnected
         var hasConnection = false
         var hasUnknown = false
-        for(var tech in connmanConnections) {
-            if(connmanConnections[tech] === Util.NetworkState.Connected)
-                hasConnection = true
-            if(connmanConnections[tech] === Util.NetworkState.Unknown)
-                hasUnknown = true
+        for (var tech in connmanConnections) {
+            if (connmanConnections[tech] === Util.NetworkState.Connected) hasConnection = true
+            if (connmanConnections[tech] === Util.NetworkState.Unknown) hasUnknown = true
         }
-        if(hasConnection)
+        if (hasConnection) {
+            disconnectDelay.stop()
             networkConnected = Util.NetworkState.Connected
-        else if(!hasUnknown)
-            networkConnected = Util.NetworkState.Disconnected
+        } else if (!hasUnknown) {
+            if (networkConnected !== Util.NetworkState.Disconnected) disconnectDelay.restart()
+        } else {
+            disconnectDelay.stop()
+            networkConnected = Util.NetworkState.Unknown
+        }
+    }
+
+    Timer {
+        id: disconnectDelay
+        interval: 1500
+        onTriggered: networkConnected = Util.NetworkState.Disconnected
     }
 
     DBusInterface {
@@ -37,17 +46,14 @@ Item {
         path: '/net/connman/technology/wifi'
         signalsEnabled: true
         function propertyChanged (name, value) {
-            console.log("WiFi changed name=%1, value=%2".arg(name).arg(value))
             if(name === "Connected")
                 updateConnection("wifi", value)
         }
-        onPropertiesChanged: console.log('/net/connman/technology/wifi onPropertiesChanged')
         Component.onCompleted: {
             // result. Connected|Name|Powered|Tethering|TetheringIdentifier|Type
             //         true      "WiFi" true  false     "One"               "wifi"
             connmanWifi.typedCall('GetProperties', [],
                 function (result) {
-                    console.log('/net/connman/technology/wifi Getproperties: ' + JSON.stringify(result))
                     updateConnection("wifi", result.Connected)
                 },
                 function () {console.log('/net/connman/technology/wifi GetProperties: ERROR')}
@@ -67,7 +73,6 @@ Item {
         path: '/net/connman/technology/cellular'
         signalsEnabled: true
         function propertyChanged (name,value) {
-            console.log("Cellular changed name=%1, value=%2".arg(name).arg(value))
             if(name === "Connected")
                 updateConnection("cellular", value)
         }
@@ -76,7 +81,6 @@ Item {
             // ToDo. Someone with data should check this
             connmanCellular.typedCall('GetProperties', [],
                 function (result) {
-                    console.log('/net/connman/technology/cellular GetProperties: ' + JSON.stringify(result))
                     updateConnection("cellular", result.Connected)
                 },
                 function () {console.log('/net/connman/technology/cellular GetProperties: ERROR')}

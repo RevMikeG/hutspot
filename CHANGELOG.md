@@ -1,5 +1,16 @@
 # What's new in Hutspot Solo
 
+## 1.4.1
+
+- Recover saved sign-in automatically after temporary connection failures,
+  without asking for a new login unless Spotify rejects the saved grant.
+- Respect Spotify's retry delay and time out unresponsive requests without
+  automatically replaying playback or library changes.
+- Leave playback receivers running when switching between Wi-Fi and mobile data.
+- Clearer offline and authentication status; expiry reminders at 30 and seven
+  days and when the installed Soloist build expires.
+- Improved protection of the current receiver and backup during failed downloads.
+
 ## 1.4.0
 
 - Clearer first-time sign-in instructions and access requirements.

@@ -116,8 +116,10 @@ ApplicationWindow {
     property alias nativeMediaControls: nativeMediaControls
     property alias nativeRemoteControls: nativeRemoteControls
     property alias pauseOnDisconnect: pauseOnDisconnect
-    readonly property bool webPlaybackAllowed: hasValidToken && (!handle_network_connection.value ||
-        networkConnection.networkConnected !== Util.NetworkState.Disconnected)
+    readonly property bool spotifyNetworkAvailable: !handle_network_connection.value ||
+        networkConnection.networkConnected !== Util.NetworkState.Disconnected
+    readonly property bool webPlaybackAllowed: hasValidToken && spotifyNetworkAvailable
+    onSpotifyNetworkAvailableChanged: Spotify._networkAvailable = spotifyNetworkAvailable
     property alias controlpanel_show_delay: controlpanel_show_delay
     property alias logging_flags: logging_flags
     property alias locale_config: locale_config
@@ -456,6 +458,7 @@ ApplicationWindow {
     }
 
     function showErrorMessage(error, text) {
+        text = text || qsTr("Spotify request")
         var msg
         if(error) {
             if(error.hasOwnProperty('status') && error.hasOwnProperty('message'))
@@ -524,7 +527,7 @@ ApplicationWindow {
 
     function startSpotify() {
         if (accountDisconnected || !spotify.isLinked()) return
-        spotify.refreshToken()
+        if (spotifyNetworkAvailable) spotify.refreshToken()
 
         history = history_store.value
 
@@ -590,16 +593,33 @@ ApplicationWindow {
     }
 
     property int tokenExpireTime: 0 // seconds from epoch
-    Timer  {
-        // refresh token 10 minutes before expiring
+    property bool refreshWarningShown: false
+    property bool webRequestsPending: false
+    Timer {
+        interval: 5000
+        repeat: true
+        running: webRequestsPending
+        onTriggered: Spotify.expireRequests(Date.now())
+    }
+    function handleRejectedToken() {
+        hasValidToken = false
+        tokenExpireTime = 0
+        connectionText = qsTr("Reconnecting…")
+        if (!accountDisconnected && spotifyNetworkAvailable && spotify.isLinked()) spotify.refreshToken()
+    }
+    Timer {
         id: refreshTokenTimer
         interval: 60*1000
-        running: tokenExpireTime > 0
+        running: !accountDisconnected
         repeat: true
         onTriggered: {
+            if (accountDisconnected || !spotify.isLinked()) return
             var diff = tokenExpireTime - (Date.now() / 1000)
-            if(diff < (10*60))
-                spotify.refreshToken()
+            if (diff <= 0) {
+                hasValidToken = false
+                Spotify._accessToken = null
+            }
+            if (spotifyNetworkAvailable && (!hasValidToken || diff < 10*60)) spotify.refreshToken()
         }
     }
 
@@ -628,7 +648,8 @@ ApplicationWindow {
 
         onLinkingSucceeded: {
             console.log("Connections.onLinkingSucceeded")
-            Spotify._accessToken = spotify.getToken()
+            Spotify.setAccessToken(spotify.getToken())
+            refreshWarningShown = false
             Spotify._username = spotify.getUserName()
             tokenExpireTime = spotify.getExpires()
             var date = new Date(tokenExpireTime*1000)
@@ -650,17 +671,17 @@ ApplicationWindow {
         }
 
         onRefreshFinished: {
-            console.log("Connections.onRefreshFinished error code: " + errorCode +", msg: " + errorString)
-            if(errorCode !== 0) {
-                showErrorMessage(errorString, qsTr("Failed to Refresh Authorization Token"))
-            } else {
-                console.log("expires: " + tokenExpireTime)
-                tokenExpireTime = spotify.getExpires()
-                var expDate = new Date(tokenExpireTime*1000)
-                console.log("expires on: " + expDate.toDateString() + " " + expDate.toTimeString())
-                var now = new Date()
-                hasValidToken = expDate > now
-            }
+            if (errorCode !== 0) {
+                if (!spotify.isLinked()) return // permanent failure already reported by authenticationError
+                hasValidToken = !Spotify.isTokenRejected() && !!Spotify._accessToken &&
+                    spotify.getExpires() > Date.now() / 1000
+                tokenExpireTime = hasValidToken ? spotify.getExpires() : 0
+                if (!hasValidToken) connectionText = qsTr("Reconnecting…")
+                if (!refreshWarningShown && Qt.application.active) {
+                    refreshWarningShown = true
+                    showErrorMessage(errorString, qsTr("Spotify connection interrupted"))
+                }
+            } else refreshWarningShown = false
         }
 
         onOpenBrowser: {
@@ -1837,7 +1858,11 @@ ApplicationWindow {
     }
 
     Component.onCompleted: {
+        Spotify._networkAvailable = spotifyNetworkAvailable
+        Spotify._authRequired = handleRejectedToken
+        Spotify._pendingChanged = function(pending) { app.webRequestsPending = pending }
         loadFirstPage()
+        startSpotify()
     }
 
     property var scheduledActions: []
@@ -1878,45 +1903,24 @@ ApplicationWindow {
             console.log("onConnmanConnectedChanged: " + networkConnected +" - " + initialNetworkStateKnown)
             if(!handle_network_connection.value)
                 return
+            Spotify._networkAvailable = networkConnected !== Util.NetworkState.Disconnected
             switch(networkConnected) {
             case Util.NetworkState.Unknown:
                 break
             case Util.NetworkState.Connected:
-                // do we have to restart the whole login procedure?
-                // restart Librespot? reregister it as well?
-                /*if(initialNetworkStateKnown) {
-                    if(start_stop_librespot.value)
-                        librespot.stop()
-                }*/
                 initialNetworkStateKnown = true
-                if (useSoloist && app.hasValidToken) {
+                if (app.hasValidToken) {
+                    connectionText = qsTr("Connected")
                     controller.refreshPlaybackState()
                     controller.reloadDevices()
                 } else startSpotify()
                 break
             case Util.NetworkState.Disconnected:
-                // Do not quit or stop the systemd receiver during a Wi-Fi/mobile
-                // handover. Local controls and existing buffered playback
-                // remain available; Web API polling waits for connectivity.
-                if (useSoloist) {
-                    if (initialNetworkStateKnown && Qt.application.active)
-                        showErrorMessage(null,qsTr("Network disconnected. Soloist will remain running."))
-                    break
-                }
-                // stop controller from querying Spotify servers
-                // stop Librespot? does systemd take care of that?
-                // or just quit?
-                if(initialNetworkStateKnown) {
-                    showConfirmDialog(qsTr("Lost Network Connection. Quit?"),
-                                      function() { Qt.quit() })
-                    if (!useSoloist)
-                        stopManagedPlayback()
-                } else {
-                    scheduleDelayedAction(function() {
-                        showConfirmDialog(qsTr("There seems to be no network connection. Quit?"),
-                                      function() { Qt.quit() })
-                    })
-                }
+                // Never stop the receiver or quit during a Wi-Fi/mobile handover.
+                // Web API traffic pauses; local control remains independent.
+                if (!accountDisconnected && spotify.isLinked()) connectionText = qsTr("Offline")
+                if (initialNetworkStateKnown && Qt.application.active)
+                    showErrorMessage(null, qsTr("Network disconnected. Playback receiver will remain running."))
                 break
             }
         }

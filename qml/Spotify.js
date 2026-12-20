@@ -8,6 +8,54 @@
 var _baseUri = 'https://api.spotify.com/v1';
 var _accessToken = null;
 var _username = null;
+var _networkAvailable = true;
+var _retryAfterUntil = 0;
+var _rejectedToken = null;
+var _authRequired = null;
+var _pendingChanged = null;
+var _pendingRequests = [];
+
+function trackRequest(entry) {
+    _pendingRequests.push(entry);
+    if (_pendingChanged) _pendingChanged(true);
+}
+
+function untrackRequest(entry) {
+    var index = _pendingRequests.indexOf(entry);
+    if (index !== -1) _pendingRequests.splice(index, 1);
+    if (_pendingChanged) _pendingChanged(_pendingRequests.length > 0);
+}
+
+function expireRequests(now) {
+    _pendingRequests.slice().forEach(function(entry) {
+        if (entry.deadline <= now) entry.expire();
+    });
+}
+
+function setAccessToken(token) {
+    _accessToken = token;
+    _rejectedToken = null;
+}
+
+function isTokenRejected() {
+    return !!_accessToken && _rejectedToken === _accessToken;
+}
+
+function retrySeconds(header, now) {
+    var value = String(header || '').trim();
+    if (/^\d+$/.test(value) && isFinite(Number(value)))
+        return Math.max(1, Number(value));
+    if (value) {
+        var date = Date.parse(value);
+        if (isFinite(date) && date > now) return Math.ceil((date - now) / 1000);
+    }
+    return 60;
+}
+
+function rateLimitError(now) {
+    return {status: 429, retryAfter: Math.max(1, Math.ceil((_retryAfterUntil - now) / 1000)),
+        message: qsTr("Spotify is temporarily limiting requests. Try again later.")};
+}
 
 var scopes_array = [
   "user-library-modify",
@@ -66,45 +114,93 @@ function _buildUrl(url, parameters) {
 }
 
 function _performRequest(requestData, callback) {
-  var req = new XMLHttpRequest();
+    var cb = typeof callback === 'function' ? callback : function() {};
+    var token = _accessToken;
+    var now = Date.now();
+    if (!_networkAvailable) {
+        cb({status: 0, message: qsTr("No network connection. Try again when connected.")});
+        return;
+    }
+    if (_retryAfterUntil > now) { cb(rateLimitError(now)); return; }
+    if (!token || isTokenRejected()) {
+        cb({status: 401, message: qsTr("Spotify sign-in is unavailable or refreshing. Try again shortly.")});
+        return;
+    }
+    var req = new XMLHttpRequest();
     var type = requestData.type || 'GET';
-    req.open(type, _buildUrl(requestData.url, requestData.params));
-    if (_accessToken) {
-      req.setRequestHeader('Authorization', 'Bearer ' + _accessToken);
+    var finished = false;
+    var entry = {deadline: now + 30000, expire: function() {
+        if (finished) return;
+        try { fail({status: 0, message: qsTr("Spotify request timed out. Try again.")}); }
+        finally { req.abort(); }
+    }};
+    function finish(error, data) {
+        if (finished) return;
+        finished = true;
+        untrackRequest(entry);
+        cb(error, data);
     }
-    if (requestData.contentType || requestData.postData) {
-      req.setRequestHeader('Content-Type', requestData.contentType || 'application/json')
-    }
-
-    req.onreadystatechange = function() {
-      if (req.readyState === 4) {
-        var data = null;
-        try {
-          data = req.responseText ? JSON.parse(req.responseText) : '';
-        } catch (e) {
-          console.error("Spotify returned an unreadable response");
-        }
-
-        if (req.status >= 200 && req.status < 300) {
-          callback(null, data);
-        } else {
-          var issue = {status: req.status, message: "Spotify request failed"};
-          if (data && data.error && typeof data.error === "object")
-              issue = {status: req.status, message: data.error.message || issue.message};
-          callback(issue);
-          console.error("Spotify request status: " + issue.status);
-        }
-      }
-    }
-
-    if (type === 'GET') {
-      req.send(null);
-    } else {
-      var postData = null
-      if (requestData.postData) {
-        postData = requestData.contentType === 'image/jpeg' ? requestData.postData : JSON.stringify(requestData.postData)
-      }
-      req.send(postData);
+    function fail(issue) { finish(issue); }
+    try {
+        req.open(type, _buildUrl(requestData.url, requestData.params));
+        req.setRequestHeader('Authorization', 'Bearer ' + token);
+        if (requestData.contentType || requestData.postData)
+            req.setRequestHeader('Content-Type', requestData.contentType || 'application/json');
+        req.onreadystatechange = function() {
+            if (req.readyState !== 4 || finished) return;
+            // Never apply a reply to a different or disconnected account.
+            // A token change may also be a refresh, so conservatively request a reload.
+            if (token !== _accessToken) {
+                fail({status: 401, message: qsTr("Spotify session changed. Reload and try again.")});
+                return;
+            }
+            if (req.status === 429) {
+                var header = '';
+                try { header = req.getResponseHeader('Retry-After'); } catch (e) {}
+                var time = Date.now();
+                _retryAfterUntil = Math.max(_retryAfterUntil, time + retrySeconds(header, time) * 1000);
+                fail(rateLimitError(time));
+                return;
+            }
+            if (req.status === 401) {
+                // Refresh only once for a rejected token. Never replay writes or
+                // transport actions, since their outcome may be ambiguous.
+                if (_rejectedToken !== token) {
+                    _rejectedToken = token;
+                    if (_authRequired) _authRequired();
+                }
+                fail({status: 401, message: qsTr("Spotify sign-in expired. Reconnecting…")});
+                return;
+            }
+            if (req.status === 0) {
+                fail({status: 0, message: qsTr("Could not reach Spotify. Check your connection.")});
+                return;
+            }
+            var data = null;
+            try { data = req.responseText ? JSON.parse(req.responseText) : ''; }
+            catch (e) {
+                fail({status: req.status, message: qsTr("Spotify returned an unreadable response.")});
+                return;
+            }
+            if (req.status >= 200 && req.status < 300) {
+                finish(null, data);
+            } else {
+                var issue = {status: req.status, message: qsTr("Spotify request failed")};
+                if (data && data.error && typeof data.error === 'object')
+                    issue.message = data.error.message || issue.message;
+                fail(issue);
+                console.error("Spotify request status: " + issue.status);
+            }
+        };
+        var postData = null;
+        if (type !== 'GET' && requestData.postData)
+            postData = requestData.contentType === 'image/jpeg' ? requestData.postData : JSON.stringify(requestData.postData);
+        trackRequest(entry);
+        req.send(postData);
+    } catch (e) {
+        // Do not print URLs, headers, bodies or raw exception details.
+        if (!finished) fail({status: 0, message: qsTr("Could not send the Spotify request.")});
+        else throw e;
     }
 }
 

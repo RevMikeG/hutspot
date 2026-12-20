@@ -12,6 +12,7 @@ case "$*" in *ActiveState*) cat "$MOCK_ROOT/state";; *) exit 0;; esac
 EOF
 cat > "$root/mock/curl" <<'EOF'
 #!/bin/sh
+[ ! -f "$MOCK_ROOT/download-fails" ] || exit 22
 while [ "$#" -gt 0 ]; do
  case "$1" in -o) cp "$MOCK_ROOT/soloist.tar.gz" "$2"; exit;; esac
  shift
@@ -47,7 +48,21 @@ sh "$script" update | grep -q 'No newer'
 make_archive "$((now - 91*86400))"
 if sh "$script" update; then echo 'Expired update accepted'; exit 1; fi
 "$HOME/.local/bin/soloist" --version | grep -q "$((now - 86400))"
+# A failed or invalid download must leave the current binary and fallback intact.
+current_hash=$(sha256sum "$HOME/.local/bin/soloist")
+backup_hash=$(sha256sum "$HOME/.local/bin/soloist.previous")
+touch "$root/download-fails"
+if sh "$script" update; then echo 'Failed download accepted'; exit 1; fi
+rm "$root/download-fails"
+printf 'invalid archive' > "$root/soloist.tar.gz"
+if sh "$script" update; then echo 'Invalid archive accepted'; exit 1; fi
+[ "$current_hash" = "$(sha256sum "$HOME/.local/bin/soloist")" ]
+[ "$backup_hash" = "$(sha256sum "$HOME/.local/bin/soloist.previous")" ]
 sh "$script" rollback
+"$HOME/.local/bin/soloist" --version | grep -q "$((now - 20*86400))"
+# An expired backup cannot be restored over a working receiver.
+make_binary "$HOME/.local/bin/soloist.previous" "$((now - 91*86400))"
+if sh "$script" rollback; then echo 'Expired backup accepted'; exit 1; fi
 "$HOME/.local/bin/soloist" --version | grep -q "$((now - 20*86400))"
 printf 'new_fake_test_key\n' | sh "$script" key
 grep -q '^SOLOIST_API_KEY=new_fake_test_key$' "$HOME/.config/hutspot-soloist/soloist.env"

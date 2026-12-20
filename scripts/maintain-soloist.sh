@@ -19,7 +19,7 @@ fresh() {
     [ "$b" -le "$n" ] && [ "$((b + 7776000))" -gt "$n" ]
 }
 validated() {
-    v=$("$1" --version 2>/dev/null) || fail "Soloist is not compatible with this system."
+    v=$("$1" --version 2>&1) || fail "Soloist build cannot run or has expired. Existing installation was not changed."
     fresh "$v" || fail "Cannot verify a non-expired Soloist build. Existing installation was not changed."
     printf '%s\n' "$v"
 }
@@ -110,7 +110,7 @@ fi
 chmod 755 "$work/candidate"
 candidate=$(validated "$work/candidate")
 if [ -x "$bin" ]; then
-    old=$("$bin" --version 2>/dev/null || :)
+    old=$("$bin" --version 2>&1 || :)
     oldepoch=$(epoch "$old")
     newepoch=$(epoch "$candidate")
     if [ -n "$oldepoch" ] && [ "$newepoch" -le "$oldepoch" ] && [ "$action" = update ]; then

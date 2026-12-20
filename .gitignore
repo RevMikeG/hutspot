@@ -49,3 +49,17 @@ Thumbs.db
 
 # Generated authentication regression executable
 /tests/authenticationtest
+
+# Local credentials, private diagnostics and temporary design uploads
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+soloist.env
+*.log
+/upload/
+/.codex/
