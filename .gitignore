@@ -1,0 +1,48 @@
+# Compiled objects and libraries
+*.o
+*.obj
+*.a
+*.so
+*.so.*
+
+# Qt and qmake generated files
+Makefile
+Makefile.*
+.qmake.stash
+.qmake.cache
+moc_*.cpp
+moc_*.h
+moc_predefs.h
+qrc_*.cpp
+ui_*.h
+*.moc
+
+# Compiled translations
+*.qm
+
+# Application executable
+/hutspot
+
+# Build and packaging output
+/RPMS/
+/SRPMS/
+/BUILD/
+/BUILDROOT/
+/build/
+/documentation.list
+*.rpm
+
+# Qt Creator and Sailfish SDK
+*.pro.user*
+*.autosave
+.sfdk/
+
+# Python
+__pycache__/
+*.pyc
+
+# Editor and operating system files
+*~
+*.swp
+.DS_Store
+Thumbs.db
