@@ -3,36 +3,29 @@ import Sailfish.Silica 1.0
 
 IconButton {
     id: menuIcon
+    property bool allowPlayerMenu: false
+    z: 10
 
     anchors.verticalCenter: parent._titleItem.verticalCenter
     anchors.right: parent._titleItem.left
     icon.height: Theme.iconSizeSmall
     icon.fillMode: Image.PreserveAspectFit
-    icon.source: app.navigation_menu_type.value === 0
-                 ? "image://theme/icon-m-menu"
-                 : "image://hutspot-icons/icon-m-toolbar"
+    icon.source: app.navigation_menu_type.value === 1
+                 ? "image://hutspot-icons/icon-m-toolbar"
+                 : "image://theme/icon-m-menu"
 
     // show button only when not having a panel or menu is not an attached page
-    enabled: app.navigation_menu_type.value <= 1
+    enabled: app.navigation_menu_type.value <= 1 ||
+             (allowPlayerMenu && app.navigation_menu_type.value === 3)
 
     visible: enabled
 
     onClicked: {
-        if(app.navigation_menu_type.value === 0 ) {
-            // menu using dialog
-            var dialog = pageStack.push(Qt.resolvedUrl("NavigationMenuDialog.qml")) //, {}, PageStackAction.Immediate)
-            dialog.done.connect(function() {
-                if(dialog.selectedMenuItem > -1)
-                    app.doSelectedMenuItem(dialog.selectedMenuItem)
-            })
+        if(app.navigation_menu_type.value === 1) {
+            app.dockedPanel.open = true
         } else {
-            // menu using docked panel
-            if(!app.dockedPanel.open)
-                app.dockedPanel.open = true
-            if(!app.dockedPanel.modal)
-                app.dockedPanel.modal = true
-            if(!app.dockedPanel.visible)
-                app.dockedPanel.visible = true
+            app.openMainMenu()
         }
     }
 }
+

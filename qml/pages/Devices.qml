@@ -12,7 +12,7 @@ import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 
-Page {
+PlayerDockPage {
     id: devicesPage
 
     allowedOrientations: Orientation.All
@@ -27,7 +27,7 @@ Page {
             bottom: controlPanel.top
         }
 
-        clip: app.dockedPanel.expanded
+        clip: dockExpanded
 
         //model: app.controller.devices
         model: itemsModel
@@ -297,7 +297,7 @@ Page {
     PanelBackground {
         id: controlPanel
         x: 0
-        y: parent.height - height - app.dockedPanel.visibleSize
+        y: parent.height - height - dockSpace
         width: parent.width
         height: volumeSlider.height
 
@@ -344,9 +344,6 @@ Page {
             refreshDevices()
     }
 
-    // The shared DockedPanel needs mouse events
-    // and some ListView events
-    propagateComposedEvents: true
     onStatusChanged: {
         if(status === PageStatus.Activating)
             app.dockedPanel.registerListView(listView)
@@ -355,4 +352,5 @@ Page {
     }
 
 }
+
 

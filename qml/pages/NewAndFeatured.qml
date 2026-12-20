@@ -12,7 +12,7 @@ import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 
-Page {
+PlayerDockPage {
     id: newRelease
     objectName: "NewReleasePage"
 
@@ -40,8 +40,8 @@ Page {
 
         width: parent.width
         anchors.top: parent.top
-        height: parent.height - app.dockedPanel.visibleSize
-        clip: app.dockedPanel.expanded
+        height: parent.height - dockSpace
+        clip: dockExpanded
 
         header: Column {
             id: lvColumn
@@ -240,9 +240,6 @@ Page {
             refresh()
     }
 
-    // The shared DockedPanel needs mouse events
-    // and some ListView events
-    propagateComposedEvents: true
     onStatusChanged: {
         if(status === PageStatus.Activating)
             app.dockedPanel.registerListView(listView)
@@ -251,3 +248,4 @@ Page {
     }
 
 }
+

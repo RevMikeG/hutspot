@@ -6,7 +6,7 @@ import "../SpokenAudio.js" as Spoken
 import "../ListeningState.js" as Listen
 import "../Util.js" as Util
 
-Page {
+PlayerDockPage {
     id: page
     objectName: "SpokenAudioPage"
     allowedOrientations: Orientation.All
@@ -234,8 +234,8 @@ Page {
     SilicaListView {
         id: view
         width: parent.width
-        height: parent.height - app.dockedPanel.visibleSize
-        clip: app.dockedPanel.expanded
+        height: parent.height - dockSpace
+        clip: dockExpanded
         model: results
 
         PullDownMenu {
@@ -522,7 +522,6 @@ Page {
         }
         VerticalScrollDecorator {}
     }
-    propagateComposedEvents: true
     onStatusChanged: {
         if (status === PageStatus.Activating) {
             app.dockedPanel.registerListView(view)

@@ -7,10 +7,11 @@
 
 import QtQuick 2.2
 import Sailfish.Silica 1.0
+import "../components"
 
 import "../Util.js" as Util
 
-Page {
+PlayerDockPage {
 
     property bool popOnExit: true
     property int selectedMenuItem: -1
@@ -102,8 +103,8 @@ Page {
 
          width: parent.width
          anchors.top: parent.top
-         height: parent.height - app.dockedPanel.visibleSize
-         clip: app.dockedPanel.expanded
+         height: parent.height - dockSpace
+         clip: dockExpanded
 
          header: PageHeader {
              title: qsTr("Menu")
@@ -151,9 +152,6 @@ Page {
         app.doSelectedMenuItem(selectedMenuItem)
     }
 
-    // The shared DockedPanel needs mouse events
-    // and some ListView events
-    propagateComposedEvents: true
     onStatusChanged: {
 
         // if no action restore attached page

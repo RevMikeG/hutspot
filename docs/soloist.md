@@ -257,3 +257,12 @@ or chapter's detail page distinguishes failed requests, unavailable permission,
 and a successful response without a resume point. The app logs only the
 content type, metadata status and permission status for this diagnostic, not
 the token or raw response. A missing resume point does not erase local progress.
+
+### Docked player controls (0.9.0-3)
+
+The player-controls-and-hamburger navigation style uses a page-local bar on
+browsing pages. Its buttons occupy separate full-height touch targets and route
+through the same playback controller as the full Playing page. The bar stays
+in place instead of hiding and reopening during scrolling. The show-delay
+setting remains available for the legacy all-icons docked panel. The full
+Playing page has its own controls and a hamburger shortcut to the same menu.

@@ -214,7 +214,10 @@ ApplicationWindow {
     property int _attachedPage: 0 // 0 for playingPage, 1 for navigationMenuPage
 
     function openMainMenu() {
+        if (!pageStack.currentPage || pageStack.busy ||
+                pageStack.currentPage.objectName === "NavigationMenuDialog") return
         var dialog = pageStack.push(Qt.resolvedUrl("components/NavigationMenuDialog.qml"))
+        if (!dialog) return
         dialog.done.connect(function() {
             if (dialog.selectedMenuItem > -1)
                 app.doSelectedMenuItem(dialog.selectedMenuItem)
@@ -1576,7 +1579,13 @@ ApplicationWindow {
     property alias dockedPanel: dockedPanel
     DockedPanel {
         id: dockedPanel
-        open: true
+        // Only the two legacy navigation-panel modes use the global overlay.
+        // Mode 3 uses PlayerDockPage so there is no second touch surface.
+        readonly property bool legacyPanel: navigation_menu_type.value === 1 || navigation_menu_type.value === 2
+        open: false
+        visible: legacyPanel
+        enabled: legacyPanel
+        modal: navigation_menu_type.value === 1
 
         width: parent.width
         height: cp.height
@@ -1585,29 +1594,58 @@ ApplicationWindow {
         // allow to force the panel to stay hidden, for example for the menu page
         property bool _hidden: false
         property bool _savedOpen: false
-        function setHidden() { _hidden = true; _savedOpen = open; open = false }
-        function resetHidden() { _hidden = false; open = _savedOpen }
+        function setHidden() {
+            if (_hidden) return
+            _hidden = true
+            _savedOpen = open
+            noScrollDetect.stop()
+            open = false
+        }
+        function resetHidden() {
+            if (!_hidden) return
+            _hidden = false
+            open = legacyPanel && (_savedOpen || navigation_menu_type.value === 2)
+        }
+
+        function updateMode() {
+            noScrollDetect.stop()
+            _fixAtEnd = false
+            open = navigation_menu_type.value === 2 && !_hidden
+        }
+
+        Connections {
+            target: navigation_menu_type
+            onValueChanged: dockedPanel.updateMode()
+        }
+        Component.onCompleted: updateMode()
 
         // we want to 'share' the dockedPanel so every page must
         // register/unregister it's listview when it becomes active
         property SilicaListView listView: null
 
         function registerListView(lv) {
+            if (listView === lv) return
+            if (listView) unregisterListView(listView)
+            listView = lv
+            _atEnd = lv.atYEnd
             lv.onContentYChanged.connect(notifyVScrolling)
             lv.onIsAtBoundaryChanged.connect(notifyIsAtYEndChanged)
-            listView = lv
         }
 
         function unregisterListView(lv) {
-            if(listView === lv)
-                listView = null
+            if (listView !== lv) return
             lv.onContentYChanged.disconnect(notifyVScrolling)
             lv.onIsAtBoundaryChanged.disconnect(notifyIsAtYEndChanged)
+            listView = null
+            _atEnd = false
+            _fixAtEnd = false
+            noScrollDetect.stop()
+            if (navigation_menu_type.value === 2 && !_hidden) open = true
         }
 
         Item {
             id: cp
-            property real itemHeight: 0
+            readonly property real itemHeight: loader.item ? loader.item.implicitHeight : 0
             width: parent.width
             height: itemHeight
             y: 0
@@ -1620,14 +1658,8 @@ ApplicationWindow {
                     switch(app.navigation_menu_type.value) {
                     case 1:
                     case 2: return "components/NavigationPanel.qml"
-                    case 3: return "components/ControlPanel.qml"
                     default: return ""
                     }
-                }
-                onLoaded: {
-                    cp.itemHeight = item.implicitHeight
-                    if(app.navigation_menu_type.value === 1)
-                        dockedPanel.open = false
                 }
             }
         }
@@ -1638,8 +1670,8 @@ ApplicationWindow {
         property bool _atEnd: false
 
         function doAutoStuff() {
-            return navigation_menu_type.value >= 2
-                   && controlpanel_show_delay.value > 0
+            return navigation_menu_type.value === 2
+                   && controlpanel_show_delay.value > 0 && listView !== null
         }
 
         function notifyIsAtYEndChanged() {
@@ -1685,7 +1717,7 @@ ApplicationWindow {
             repeat: false
             onTriggered: {
                 // when nothing should be done
-                if(dockedPanel._hidden)
+                if(dockedPanel._hidden || !dockedPanel.doAutoStuff())
                     return
                 dockedPanel._fixAtEnd = dockedPanel._atEnd
                 dockedPanel.open = true

@@ -217,7 +217,8 @@ Page {
                 width: parent.width
                 minimumValue: 0
                 maximumValue: 2000
-                label: qsTr("ControlPanel Show Delay")
+                visible: app.navigation_menu_type.value === 2
+                label: qsTr("Icon panel show delay")
                 valueText: parseFloat(value/1000).toFixed(1) + "s"
                 onReleased: app.controlpanel_show_delay.value = value
             }

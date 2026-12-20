@@ -5,7 +5,7 @@ import "../components"
 import "../SpokenAudio.js" as Spoken
 import "../Util.js" as Util
 
-Page {
+PlayerDockPage {
     id: page
     allowedOrientations: Orientation.All
     property bool playing: false
@@ -50,7 +50,8 @@ Page {
     SilicaListView {
         id: view
         width: parent.width
-        height: parent.height - app.dockedPanel.visibleSize
+        height: parent.height - dockSpace
+        clip: dockExpanded
         model: history
         PullDownMenu {
             MenuItem { text: qsTr("Main menu"); onClicked: app.openMainMenu() }

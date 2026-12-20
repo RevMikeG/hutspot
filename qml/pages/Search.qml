@@ -13,7 +13,7 @@ import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 import "../SearchCategory.js" as SearchCategory
 
-Page {
+PlayerDockPage {
     id: searchPage
     objectName: "SearchPage"
 
@@ -44,8 +44,8 @@ Page {
 
         width: parent.width
         anchors.top: parent.top
-        height: parent.height - app.dockedPanel.visibleSize
-        clip: app.dockedPanel.expanded
+        height: parent.height - dockSpace
+        clip: dockExpanded
 
         PullDownMenu {
             MenuItem {
@@ -377,9 +377,6 @@ Page {
         }
     }
 
-    // The shared DockedPanel needs mouse events
-    // and some ListView events
-    propagateComposedEvents: true
     onStatusChanged: {
         if(status === PageStatus.Activating)
             app.dockedPanel.registerListView(listView)
@@ -388,3 +385,4 @@ Page {
     }
 
 }
+

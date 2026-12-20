@@ -113,7 +113,7 @@ Page {
                     title: pageHeaderText
                     description: pageHeaderDescription
                     anchors.horizontalCenter: parent.horizontalCenter
-                    MenuButton {}
+                    MenuButton { allowPlayerMenu: true }
                 }
 
                 Item {

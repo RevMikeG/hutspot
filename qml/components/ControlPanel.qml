@@ -1,98 +1,76 @@
-import QtQuick 2.0
+import QtQuick 2.2
 import Sailfish.Silica 1.0
 
-Item {
-
-    property string defaultImageSource : "image://theme/icon-l-music"
-
-    width: parent ? parent.width : 0
-    height: parent ? parent.height : implicitHeight
+// A real page-local control bar, rather than an application-wide gesture panel.
+PanelBackground {
+    id: panel
     implicitHeight: Theme.itemSizeLarge
+    property string defaultImageSource: "image://theme/icon-l-music"
+    readonly property var playback: app.controller.playbackState
+    readonly property real duration: playback.item ? Number(playback.item.duration_ms) || 0 : 0
+    readonly property real fraction: duration > 0 ?
+        Math.max(0, Math.min(1, (Number(playback.progress_ms) || 0) / duration)) : 0
+    readonly property bool canControl: app.controller.localTransport || app.hasValidToken
 
-    Column {
-        width: parent.width
-        height: parent.height
-
-        Rectangle {
-            color: Theme.secondaryColor
-            width: app.controller.playbackState ? (parent.width * (app.controller.playbackState.progress_ms / app.controller.playbackState.item.duration_ms)) : 0
-            height: Theme.paddingSmall
-        }
-
-        Row {
-            id: row
-            width: parent.width
-            height: parent.height - Theme.paddingSmall
-            property real itemWidth : width / 5
-
-            // album art
-            Item {
-                width: row.itemWidth
-                height: parent.height
-                anchors.verticalCenter: parent.verticalCenter
-                Image {
-                    id: imageItem
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    source: app.controller.getCoverArt(defaultImageSource, true)
-                    width: height
-                    height: parent.height * 0.9
-                    fillMode: Image.PreserveAspectFit
-                }
-            }
-
-            Item {
-                width: row.itemWidth * 3
-                height: parent.height
-                anchors.verticalCenter: parent.verticalCenter
-
-                Row {
-                    id: playerButtons
-                    anchors.verticalCenter: parent.verticalCenter
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    // player controls
-                    IconButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        //width: buttonRow.itemWidth
-                        // enabled: app.mprisPlayer.canGoPrevious
-                        icon.source: "image://theme/icon-m-previous"
-                        onClicked: app.controller.previous()
-                    }
-                    IconButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        //width: buttonRow.itemWidth
-                        icon.source: app.controller.playbackState.is_playing
-                                     ? "image://theme/icon-l-pause"
-                                     : "image://theme/icon-l-play"
-                        onClicked: app.controller.playPause()
-                    }
-                    IconButton {
-                        anchors.verticalCenter: parent.verticalCenter
-                        //width: buttonRow.itemWidth
-                        // enabled: app.mprisPlayer.canGoNext
-                        icon.source: "image://theme/icon-m-next"
-                        onClicked: app.controller.next()
-                    }
-                }
-            }
-
-            // menu
-            IconButton {
-                width: row.itemWidth
-                anchors.verticalCenter: parent.verticalCenter
-                //anchors.right: parent.right
-                icon.source: "image://theme/icon-m-menu"
-                onClicked: {
-                    var dialog = pageStack.push(Qt.resolvedUrl("NavigationMenuDialog.qml")) //, {}, PageStackAction.Immediate)
-                    dialog.done.connect(function() {
-                        if(dialog.selectedMenuItem > -1)
-                            app.doSelectedMenuItem(dialog.selectedMenuItem)
-                    })
-                }
-            }
-
-        }
+    Rectangle {
+        id: progress
+        anchors.top: parent.top
+        anchors.left: parent.left
+        width: parent.width * panel.fraction
+        height: Theme.paddingSmall
+        color: Theme.secondaryColor
     }
 
-}
+    Row {
+        id: row
+        anchors.top: progress.bottom
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        readonly property real itemWidth: width / 5
 
+        Item {
+            width: row.itemWidth
+            height: row.height
+            Image {
+                anchors.centerIn: parent
+                width: Math.min(parent.width, parent.height) * 0.9
+                height: width
+                fillMode: Image.PreserveAspectFit
+                source: app.controller.getCoverArt(panel.defaultImageSource, true)
+            }
+        }
+
+        IconButton {
+            width: row.itemWidth
+            height: row.height
+            enabled: panel.canControl
+            icon.source: "image://theme/icon-m-previous"
+            onClicked: app.controller.previous()
+        }
+
+        IconButton {
+            width: row.itemWidth
+            height: row.height
+            enabled: panel.canControl
+            icon.source: panel.playback.is_playing ?
+                         "image://theme/icon-l-pause" : "image://theme/icon-l-play"
+            onClicked: app.controller.playPause()
+        }
+
+        IconButton {
+            width: row.itemWidth
+            height: row.height
+            enabled: panel.canControl
+            icon.source: "image://theme/icon-m-next"
+            onClicked: app.controller.next()
+        }
+
+        IconButton {
+            width: row.itemWidth
+            height: row.height
+            icon.source: "image://theme/icon-m-menu"
+            onClicked: app.openMainMenu()
+        }
+    }
+}

@@ -11,6 +11,9 @@ import Sailfish.Silica 1.0
 import "../Util.js" as Util
 
 Dialog {
+    id: menuDialog
+    objectName: "NavigationMenuDialog"
+    property bool closingMenu: false
 
     property int selectedMenuItem: -1
     property int _currentIndex: -1
@@ -124,6 +127,7 @@ Dialog {
              onPressed: _currentIndex = index
              onReleased:  _currentIndex = 0
              onClicked: {
+                 if (closingMenu || pageStack.currentPage !== menuDialog) return
                  selectedMenuItem = model.hutspotMenuItem
                  closeIt()
              }
@@ -133,6 +137,8 @@ Dialog {
     }
 
     function closeIt() {
+        if (closingMenu) return
+        closingMenu = true
         // we want the dialog to be removed from the page stack before
         // the caller acts. pop() will make sure the 'done' signal is raised.
         pageStack.pop(undefined, PageStackAction.Immediate)
