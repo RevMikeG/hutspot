@@ -111,7 +111,8 @@ Page {
                 text:
 "Willem-Jan de Hoog
 Maciej Janiszewski
-rgrnetalk"
+rgrnetalk
+Mike Green"
             }
 
             Label {
