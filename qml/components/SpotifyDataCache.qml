@@ -1,149 +1,74 @@
-/**
- * Hutspot.
- * Copyright (C) 2019 Willem-Jan de Hoog
- *
- * License: MIT
- */
-
+/** Hutspot favorite lookup cache. Original copyright (C) 2019 Willem-Jan de Hoog; MIT. */
 import QtQuick 2.0
-import Sailfish.Silica 1.0
-
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
-import "../BSArray.js" as BSALib
-
+import "../LibraryState.js" as Library
 
 Item {
+    id: root
+    property string account: ""
+    property int generation: 0
+    property var playlists: ({})
+    property var artists: ({})
+    property var albums: ({})
 
-    property var _followedPlaylistsId: ({})   //  key is id, stores uri
-    //property var _followedPlaylistsName: ({}) // key is name, stores id
-    property var _followedArtistsId: ({})   //  key is id, stores uri
-    property var _savedAlbumsId: ({})   //  key is id, stores uri
-    property var _savedTracksId: ({})   //  key is id, stores uri, only for tracks not in a saved album
+    function isPlaylistFollowed(id) { return !!playlists["id:"+id] }
+    function isArtistFollowed(id) { return !!artists["id:"+id] }
+    function isAlbumSaved(id) { return !!albums["id:"+id] }
 
-    function isPlaylistFollowed(id) {
-        return _followedPlaylistsId.find(id) !== null
+    function reset() {
+        ++generation
+        account = app.hasValidToken ? app.id || "" : ""
+        playlists = {}; artists = {}; albums = {}
+        Library.resetAccount(account)
+        if (!account) return
+        // Bounded warm-up; detail pages and search also query actual membership.
+        load("playlists", {offset:0,cursor:"",more:true},generation,0)
+        load("artists", {offset:0,cursor:"",more:true},generation,0)
+        load("albums", {offset:0,cursor:"",more:true},generation,0)
     }
 
-    function isArtistFollowed(id) {
-        return _followedArtistsId.find(id) !== null
-    }
-
-    function isAlbumSaved(id) {
-        return _savedAlbumsId.find(id) !== null
-    }
-
-    // Followed Playlists
-    function loadFollowedPlaylists() {
-        _followedPlaylistsId = new BSALib.BSArray()
-        //_followedPlaylistsName = new BSALib.BSArray()
-        _loadFollowedPlaylistsSet(0)
-    }
-
-    function _loadFollowedPlaylistsSet(offset) {
-        Spotify.getUserPlaylists(app.id, {offset: offset, limit: 50}, function(error, data) {
-            var i
-            if(data && data.items) {
-                for(i=0;i<data.items.length;i++) {
-                    _followedPlaylistsId.insert(
-                        data.items[i].id, data.items[i].uri)
-                    //_followedPlaylistsName.insert(
-                    //    data.items[i].name, data.items[i].id)
-                }
-                var nextOffset = data.offset+data.items.length
-                if(nextOffset < data.total)
-                    _loadFollowedPlaylistsSet(nextOffset)
-                else {
-                    app.doBeforeStart.notifyHappend(app.doBeforeStart.followedPlaylistsMask)
-                    console.log("Loaded info of " + _followedPlaylistsId.items.length + " followed playlists")
-                }
+    function load(category, pointer, token, count) {
+        function received(error, data) {
+            if (token !== generation || account !== app.id || !app.hasValidToken) return
+            if (category === "artists") data = data && data.artists
+            var mask = category === "playlists" ? app.doBeforeStart.followedPlaylistsMask :
+                category === "artists" ? app.doBeforeStart.followedArtistsMask : app.doBeforeStart.savedAlbumsMask
+            if (error || !data || !Array.isArray(data.items)) { app.doBeforeStart.notifyHappend(mask); return }
+            var target = category === "playlists" ? playlists : category === "artists" ? artists : albums
+            for (var i=0; i<data.items.length; ++i) {
+                var raw = data.items[i], item = category === "albums" && raw ? raw.album : raw
+                if (item && item.id) target["id:"+item.id] = true
             }
-        })
-    }
-
-    // Followed Artists
-    function loadFollowedArtists() {
-        _followedArtistsId = new BSALib.BSArray()
-        _loadFollowedArtists(0)
-    }
-
-    function _loadFollowedArtists(offset) {
-        Spotify.getFollowedArtists({offset: offset, limit: 50}, function(error, data) {
-            var i
-            if(data && data.artists) {
-                for(i=0;i<data.artists.items.length;i++) {
-                    _followedArtistsId.insert(
-                        data.artists.items[i].id, data.artists.items[i].uri)
-                }
-                var nextOffset = data.offset+data.artists.items.length
-                if(nextOffset < data.artists.total)
-                    _loadFollowedPlaylistsSet(nextOffset)
-                else {
-                    app.doBeforeStart.notifyHappend(app.doBeforeStart.followedArtistsMask)
-                    console.log("Loaded info of " + _followedArtistsId.items.length + " followed artists")
-                }
-            }
-        })
-    }
-
-    // Saved Albums
-    function loadSavedAlbums() {
-        _savedAlbumsId = new BSALib.BSArray()
-        _loadSavedAlbums(0)
-    }
-
-    function _loadSavedAlbums(offset) {
-        Spotify.getMySavedAlbums({offset: offset, limit: 50}, function(error, data) {
-            var i
-            if(data && data.items) {
-                for(i=0;i<data.items.length;i++) {
-                    _savedAlbumsId.insert(
-                        data.items[i].album.id, data.items[i].album.uri)
-                }
-                var nextOffset = data.offset+data.items.length
-                if(nextOffset < data.total)
-                    _loadSavedAlbums(nextOffset)
-                else {
-                    app.doBeforeStart.notifyHappend(app.doBeforeStart.savedAlbumsMask)
-                    console.log("Loaded info of " + _savedAlbumsId.items.length + " saved albums")
-                }
-            }
-        })
+            var next = Library.nextPage(category,data,pointer)
+            if (next.more && count + data.items.length < 200)
+                load(category,next,token,count+data.items.length)
+            else app.doBeforeStart.notifyHappend(mask)
+        }
+        if (category === "artists") {
+            var options = {limit:50}
+            if (pointer.cursor) options.after=pointer.cursor
+            Spotify.getFollowedArtists(options,received)
+        } else if (category === "playlists")
+            Spotify.getUserPlaylists({limit:50,offset:pointer.offset},received)
+        else Spotify.getMySavedAlbums({limit:50,offset:pointer.offset},received)
     }
 
     Connections {
         target: app
-
-        onIdChanged: {
-            if(app.id !== "") {
-                loadFollowedPlaylists()
-                loadFollowedArtists()
-                loadSavedAlbums()
-            }
-        }
-
+        onIdChanged: root.reset()
+        onHasValidTokenChanged: if (!app.hasValidToken || root.account !== app.id) root.reset()
         onFavoriteEvent: {
-            switch(event.type) {
-            case Util.SpotifyItemType.Album:
-                if(event.isFavorite)
-                    _savedAlbumsId.insert(event.id, event.uri)
-                else
-                    _savedAlbumsId.remove(event.id)
-                break
-            case Util.SpotifyItemType.Artist:
-                if(event.isFavorite)
-                    _followedArtistsId.insert(event.id, event.uri)
-                else
-                    _followedArtistsId.remove(event.id)
-                break
-            case Util.SpotifyItemType.Playlist:
-                if(event.isFavorite)
-                    _followedPlaylistsId.insert(event.id, event.uri)
-                else
-                    _followedPlaylistsId.remove(event.id)
-                break
-            }
+            Library.invalidate()
+            // Prevent an in-flight warm-up result from undoing a confirmed edit.
+            ++root.generation
+            var target = event.type === Util.SpotifyItemType.Album ? root.albums :
+                event.type === Util.SpotifyItemType.Artist ? root.artists :
+                event.type === Util.SpotifyItemType.Playlist ? root.playlists : null
+            if (target && event.id) target["id:"+event.id] = !!event.isFavorite
         }
+        onPlaylistEvent: Library.invalidate("playlists")
+        onLibraryChanged: { Library.invalidate("show"); Library.invalidate("audiobook"); Library.invalidate("episodes"); Library.invalidate("savedEpisodes") }
     }
-
+    Component.onCompleted: reset()
 }

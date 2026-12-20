@@ -109,6 +109,7 @@ Dialog {
         id: cursorHelper
     }
 
+    Connections { target: app; onIdChanged: refresh() }
     Component.onCompleted: refresh()
 
     function refresh() {
@@ -125,13 +126,14 @@ Dialog {
     property bool _loading: false
 
     function append() {
-        if (_loading || !moreAvailable) return
+        if (_loading || !moreAvailable || !app.hasValidToken || !app.id) return
         _loading = true
         loadError = ""
         var g = generation
+        var account = app.id
         var offset = nextOffset
-        Spotify.getUserPlaylists({offset: offset, limit: cursorHelper.limit}, function(error, data) {
-            if (g !== generation) return
+        Spotify.getUserPlaylists({offset: offset, limit: Math.min(50,cursorHelper.limit)}, function(error, data) {
+            if (g !== generation || account !== app.id) return
             _loading = false
             if (error || !data || !data.items) {
                 loadError = qsTr("Could not load your playlists.")

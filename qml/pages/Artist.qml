@@ -48,7 +48,7 @@ PlayerDockPage {
             }
             MenuItem {
                 text: qsTr("Load Artist About Page in Browser")
-                visible: currentArtist && currentArtist.external_urls["spotify"]
+                visible: currentArtist && currentArtist.external_urls && currentArtist.external_urls["spotify"]
                 onClicked: Qt.openUrlExternally(currentArtist.external_urls["spotify"] + "/about")
             }
         }
@@ -80,7 +80,7 @@ PlayerDockPage {
 
             Image {
                 id: imageItem
-                source: (_fullArtist && _fullArtist.images)
+                source: (_fullArtist && _fullArtist.images && _fullArtist.images.length)
                         ? _fullArtist.images[0].url : defaultImageSource
                 width: parent.width * 0.75
                 height: width
@@ -192,14 +192,13 @@ PlayerDockPage {
     function loadData() {
         var i;
 
-        isFollowed = app.spotifyDataCache.isArtistFollowed(currentArtist.id)
 
         if(artistAlbums) {
             for(i=0;i<artistAlbums.items.length;i++) {
                 searchModel.append({type: 0,
                                     name: artistAlbums.items[i].name,
                                     item: artistAlbums.items[i],
-                                    following: app.spotifyDataCache.isArtistFollowed(artistAlbums.items[i].id)})
+                                    following: false, saved: app.spotifyDataCache.isAlbumSaved(artistAlbums.items[i].id)})
             }
         }
 
@@ -226,6 +225,12 @@ PlayerDockPage {
         artistAlbums = undefined
         relatedArtists = undefined
         append()
+        var id = currentArtist.id
+        isFollowed = app.spotifyDataCache.isArtistFollowed(id)
+        Spotify.isFollowingArtists([id],function(error,data) {
+            if (!error && data && data.length && currentArtist && currentArtist.id === id)
+                isFollowed = !!data[0]
+        })
         app.notifyHistoryUri(currentArtist.uri)
     }
 

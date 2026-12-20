@@ -143,13 +143,17 @@ PlayerDockPage {
     function changeSaved(wanted) {
         if (!canSave || saveBusy || !app.hasValidToken) return
         saveBusy = true
-        Spotify.setSpokenSaved(entry.uri, wanted, function(error) {
+        var account = app.id, uri = entry.uri
+        Spotify.setSpokenSaved(uri, wanted, function(error) {
             saveBusy = false
+            if (account !== app.id || !entry || entry.uri !== uri) return
             if (error) feedback = errorMessage(error)
             else {
                 savedKnown = true
                 saved = wanted
-                feedback = wanted ? qsTr("Saved to your Spotify library.") : qsTr("Removed from your Spotify library.")
+                app.libraryChanged()
+                feedback = entry.kind === "show" ? (wanted ? qsTr("Podcast followed.") : qsTr("Podcast unfollowed.")) :
+                    (wanted ? qsTr("Saved to your Spotify library.") : qsTr("Removed from your Spotify library."))
             }
         })
     }
@@ -224,6 +228,7 @@ PlayerDockPage {
 
     Connections {
         target: app
+        onLibraryChanged: if (ready && !detail && savedMode) resetList()
         onHasValidTokenChanged: {
             if (!ready) return
             resetList()
@@ -255,7 +260,7 @@ PlayerDockPage {
                 }
             }
             MenuItem {
-                text: qsTr("Remove from library")
+                text: detail && entry.kind === "show" ? qsTr("Unfollow podcast") : qsTr("Remove from library")
                 visible: canSave && (!savedKnown || saved)
                 enabled: !saveBusy
                 onClicked: changeSaved(false)
@@ -326,7 +331,8 @@ PlayerDockPage {
             Button {
                 visible: detail && canSave
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: savedKnown && saved ? qsTr("Saved to library") : qsTr("Save to library")
+                text: detail && entry.kind === "show" ? (savedKnown && saved ? qsTr("Following podcast") : qsTr("Follow podcast")) :
+                    (savedKnown && saved ? qsTr("Saved to library") : qsTr("Save to library"))
                 enabled: !saveBusy && (!savedKnown || !saved) && app.hasValidToken
                 onClicked: changeSaved(true)
             }

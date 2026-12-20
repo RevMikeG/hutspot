@@ -61,10 +61,15 @@ ContextMenu {
         }
     }
     MenuItem {
-        enabled: type === Util.SpotifyItemType.Track
+        enabled: type === Util.SpotifyItemType.Track && !!item.album
         visible: enabled
         text: qsTr("View Album")
         onClicked: app.pushPage(Util.HutspotPage.Album, {album: item.album})
+    }
+    MenuItem {
+        visible: type === Util.SpotifyItemType.Track && item.artists && item.artists.length > 0
+        text: qsTr("View Artist")
+        onClicked: app.loadArtist(item.artists)
     }
     MenuItem {
         enabled: (type === Util.SpotifyItemType.Track && Util.isTrackPlayable(item))

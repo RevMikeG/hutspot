@@ -164,14 +164,19 @@ PlayerDockPage {
         append()
 
         var artists = []
-        for(var i=0;i<album.artists.length;i++)
+        for(var i=0;album.artists && i<album.artists.length;i++)
             artists.push(album.artists[i].id)
         Spotify.getArtists(artists, {}, function(error, data) {
             if(data)
                 albumArtists = data.artists
         })
 
-        isAlbumSaved = app.spotifyDataCache.isAlbumSaved(album.id)
+        var id = album.id
+        isAlbumSaved = app.spotifyDataCache.isAlbumSaved(id)
+        Spotify.containsMySavedAlbums([id], function(error,data) {
+            if (!error && data && data.length && album && album.id === id)
+                isAlbumSaved = !!data[0]
+        })
 
         app.notifyHistoryUri(album.uri)
     }

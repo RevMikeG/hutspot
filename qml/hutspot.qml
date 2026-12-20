@@ -827,13 +827,13 @@ ApplicationWindow {
             if(ms.selectedItem && ms.selectedItem.item) {
                 Spotify.addTracksToPlaylist(ms.selectedItem.item.id,
                                             [track.uri], {}, function(error, data) {
-                    if(data) {
+                    if(!error && data) {
                         var ev = new Util.PlayListEvent(Util.PlaylistEventType.AddedTrack,
                                                         ms.selectedItem.item.id, data.snapshot_id)
-                        ev.trackId = track.id
+                        ev.trackId = track.id || track.itemId
                         ev.trackUri = track.uri
                         playlistEvent(ev)
-                        console.log("addToPlaylist: added \"")
+                        showErrorMessage(null, qsTr("Added to playlist"))
                     } else
                         showErrorMessage(error, qsTr("Could not add to playlist"))
                     console.log(track.name + "\" to \"" + ms.selectedItem.item.name + "\"")
@@ -932,6 +932,7 @@ ApplicationWindow {
     }
 
     signal favoriteEvent(var event)
+    signal libraryChanged()
 
     function isFollowingPlaylist(pid, callback) {
         Spotify.areFollowingPlaylist(pid, [id], function(error, data) {
@@ -968,16 +969,22 @@ ApplicationWindow {
     }
 
     function followArtist(artist, callback) {
+        var account = app.id
         Spotify.followArtists([artist.id], function(error, data) {
-            callback(error, data)
+            if (account !== app.id) return
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not follow artist")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Artist, artist.id, artist.uri, true)
             favoriteEvent(event)
         })
     }
 
     function _unfollowArtist(artist, callback) {
+        var account = app.id
         Spotify.unfollowArtists([artist.id], function(error, data) {
-            callback(error, data)
+            if (account !== app.id) return
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not unfollow artist")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Artist, artist.id, artist.uri, false)
             favoriteEvent(event)
         })
@@ -994,21 +1001,27 @@ ApplicationWindow {
     }
 
     function saveAlbum(album, callback) {
+        var account = app.id
         var id
         if(album.hasOwnProperty("id"))
             id = album.id
         else
             id = Util.parseSpotifyUri(album.uri).id
         Spotify.addToMySavedAlbums([id], function(error, data) {
-            callback(error, data)
+            if (account !== app.id) return
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not save album")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Album, album.id, album.uri, true)
             favoriteEvent(event)
         })
     }
 
     function _unSaveAlbum(album, callback) {
+        var account = app.id
         Spotify.removeFromMySavedAlbums([album.id], function(error, data) {
-            callback(error, data)
+            if (account !== app.id) return
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not remove saved album")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Album, album.id, album.uri, false)
             favoriteEvent(event)
         })
@@ -1025,16 +1038,22 @@ ApplicationWindow {
     }
 
     function saveTrack(track, callback) {
+        var account = app.id
         Spotify.addToMySavedTracks([track.id], function(error, data) {
-            callback(error, data)
+            if (account !== app.id) return
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not save track")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Track, track.id, track.uri, true)
             favoriteEvent(event)
         })
     }
 
     function _unSaveTrack(track, callback) {
+        var account = app.id
         Spotify.removeFromMySavedTracks([track.id], function(error, data) {
-            callback(error, data)
+            if (account !== app.id) return
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not remove saved track")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Track, track.id, track.uri, false)
             favoriteEvent(event)
         })

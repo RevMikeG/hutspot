@@ -260,13 +260,9 @@ function getMySavedAlbums(options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function addToMySavedAlbums(albumIds, options, callback) {
-  var requestData = {
-    url: _baseUri + '/me/albums',
-    type: 'PUT',
-    postData: albumIds
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    return setSpokenSaved(albumIds.map(function(id) { return 'spotify:album:' + id }).join(','), true,
+                          typeof options === 'function' ? options : callback)
+}
 
 /**
  * Remove one or more albums from the current user's "Your Music" library.
@@ -281,16 +277,9 @@ function addToMySavedAlbums(albumIds, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function removeFromMySavedAlbums(albumIds, options, callback) {
-  var requestData = {
-    url: _baseUri + '/me/albums',
-    type: 'DELETE',
-    //postData: albumIds gives: 400 missing payload
-    params: {
-         ids: albumIds.join(',')
-    }
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    return setSpokenSaved(albumIds.map(function(id) { return 'spotify:album:' + id }).join(','), false,
+                          typeof options === 'function' ? options : callback)
+}
 
 /**
  * Check if one or more albums is already saved in the current Spotify user's "Your Music" library.
@@ -305,12 +294,8 @@ function removeFromMySavedAlbums(albumIds, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function containsMySavedAlbums(albumIds, options, callback) {
-  var requestData = {
-    url: _baseUri + '/me/albums/contains',
-    params: { ids: albumIds.join(',') }
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    return containsLibraryIds('album', albumIds, typeof options === 'function' ? options : callback)
+}
 
 /**
  * Get the current user’s top artists based on calculated affinity.
@@ -398,17 +383,8 @@ function followUsers(userIds, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function followArtists(artistIds, callback) {
-  var requestData = {
-    url: _baseUri + '/me/following/',
-    type: 'PUT',
-    params: {
-      ids: artistIds.join(','),
-      type: 'artist'
-    },
-    postData: {}
-  };
-  return _checkParamsAndPerformRequest(requestData, callback);
-};
+    return setSpokenSaved(artistIds.map(function(id) { return 'spotify:artist:' + id }).join(','), true, callback)
+}
 
 /**
  * Add the current user as a follower of one playlist.
@@ -463,16 +439,8 @@ function unfollowUsers(userIds, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function unfollowArtists(artistIds, callback) {
-  var requestData = {
-    url: _baseUri + '/me/following/',
-    type: 'DELETE',
-    params: {
-      ids: artistIds.join(','),
-      type: 'artist'
-    }
-  };
-  return _checkParamsAndPerformRequest(requestData, callback);
-};
+    return setSpokenSaved(artistIds.map(function(id) { return 'spotify:artist:' + id }).join(','), false, callback)
+}
 
 /**
  * Remove the current user as a follower of one playlist.
@@ -526,16 +494,8 @@ function isFollowingUsers(userIds, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function isFollowingArtists(artistIds, callback) {
-  var requestData = {
-    url: _baseUri + '/me/following/contains',
-    type: 'GET',
-    params: {
-      ids: artistIds.join(','),
-      type: 'artist'
-    }
-  };
-  return _checkParamsAndPerformRequest(requestData, callback);
-};
+    return containsLibraryIds('artist', artistIds, callback)
+}
 
 /**
  * Check to see if one or more Spotify users are following a specified playlist.
@@ -1697,3 +1657,21 @@ function setSpokenSaved(uri, saved, callback) {
         url: _baseUri + '/me/library', params: {uris: uri}}, callback)
 }
 
+
+
+// Current generic library contains endpoint; batch large lists in order.
+function containsLibraryIds(kind, ids, callback) {
+    var values = []
+    function next(offset) {
+        if (offset >= ids.length) { callback(null, values); return }
+        var uris = ids.slice(offset, offset + 40).map(function(id) { return 'spotify:' + kind + ':' + id })
+        spokenLibraryContains(uris.join(','), function(error, data) {
+            if (error || !Array.isArray(data) || data.length !== uris.length) {
+                callback(error || {message: 'Invalid library response'}); return
+            }
+            values = values.concat(data)
+            next(offset + uris.length)
+        })
+    }
+    next(0)
+}

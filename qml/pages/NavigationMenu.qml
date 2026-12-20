@@ -45,7 +45,7 @@ PlayerDockPage {
                           icon: "image://theme/icon-m-music"
                          })
         menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowMyStuffPage,
-                          name: qsTr("My Stuff"),
+                          name: qsTr("Your Library"),
                           icon: "image://theme/icon-m-person" // -events
                          })
         menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowTopStuffPage,

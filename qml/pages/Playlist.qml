@@ -169,6 +169,11 @@ PlayerDockPage {
                     onClicked: app.pushPage(Util.HutspotPage.Album, {album: item.album})
                 }
                 MenuItem {
+                    text: qsTr("View artist")
+                    visible: !!item.artists && item.artists.length > 0
+                    onClicked: app.loadArtist(item.artists)
+                }
+                MenuItem {
                     text: qsTr("Play next")
                     visible: app.useSoloist
                     onClicked: app.listening.enqueue(item, true)
@@ -186,14 +191,26 @@ PlayerDockPage {
                 MenuItem {
                     text: qsTr("Move up")
                     visible: editable && playlistPosition > 0
-                    enabled: !_mutating && !_loading
+                    enabled: !_mutating && !_loading && !!playlist.snapshot_id
                     onClicked: moveRow(playlistPosition, playlistPosition - 1)
                 }
                 MenuItem {
                     text: qsTr("Move down")
                     visible: editable && playlistPosition + 1 < cursorHelper.total
-                    enabled: !_mutating && !_loading
+                    enabled: !_mutating && !_loading && !!playlist.snapshot_id
                     onClicked: moveRow(playlistPosition, playlistPosition + 2)
+                }
+                MenuItem {
+                    text: qsTr("Move to top")
+                    visible: editable && playlistPosition > 1
+                    enabled: !_mutating && !_loading && !!playlist.snapshot_id
+                    onClicked: moveRow(playlistPosition, 0)
+                }
+                MenuItem {
+                    text: qsTr("Move to end")
+                    visible: editable && playlistPosition + 2 < cursorHelper.total
+                    enabled: !_mutating && !_loading && !!playlist.snapshot_id
+                    onClicked: moveRow(playlistPosition, cursorHelper.total)
                 }
                 MenuItem {
                     text: qsTr("Remove from playlist")
@@ -368,7 +385,9 @@ PlayerDockPage {
     }
 
     function moveRow(from, before) {
-        if (!editable || _mutating || _loading || !playlist.snapshot_id) return
+        if (!editable || _mutating || _loading || !playlist.snapshot_id ||
+                from < 0 || from >= cursorHelper.total || before < 0 || before > cursorHelper.total ||
+                before === from || before === from + 1) return
         _mutating = true
         Spotify.reorderTracksInPlaylist(playlist.id, from, before, {range_length: 1, snapshot_id: playlist.snapshot_id},
             function(error, data) {

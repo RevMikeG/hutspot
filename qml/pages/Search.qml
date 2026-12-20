@@ -22,6 +22,12 @@ PlayerDockPage {
     property string searchString: ""
     property int searchCategory: 0
     property int musicGeneration: 0
+    property string submittedMusicQuery: ""
+    property int nextOffset: 0
+    property bool moreAvailable: false
+    property string searchError: ""
+    property bool ready: false
+    property int favoriteRevision: 0
 
     property int currentIndex: -1
 
@@ -71,6 +77,7 @@ PlayerDockPage {
                 title: {
                     if (searchCategory === 1) return qsTr("Search audiobooks")
                     if (searchCategory === 2) return qsTr("Search podcasts")
+                    if (searchCategory === 3) return qsTr("Search podcast episodes")
                     switch(_itemClass) {
                     case 0: return Util.createPageHeaderLabel(qsTr("Search "), qsTr("Albums"), Theme)
                     case 1: return Util.createPageHeaderLabel(qsTr("Search "), qsTr("Artists"), Theme)
@@ -80,16 +87,7 @@ PlayerDockPage {
                     }
                 }
                 MenuButton { z: 1} // set z so you can still click the button
-                MouseArea {
-                    anchors.fill: parent
-                    propagateComposedEvents: true
-                    onClicked: {
-                        if (searchCategory === 0) {
-                            nextItemClass()
-                            refresh()
-                        }
-                    }
-                }
+
             }
 
             ComboBox {
@@ -100,14 +98,37 @@ PlayerDockPage {
                     MenuItem { text: qsTr("Music") }
                     MenuItem { text: qsTr("Audiobooks") }
                     MenuItem { text: qsTr("Podcasts") }
+                    MenuItem { text: qsTr("Podcast episodes") }
                 }
                 onCurrentIndexChanged: {
-                    if (currentIndex < 0 || currentIndex > 2 || searchPage.searchCategory === currentIndex) return
+                    if (currentIndex < 0 || currentIndex > 3 || searchPage.searchCategory === currentIndex) return
                     searchPage.searchCategory = currentIndex
                     searchPage.musicGeneration++
                     searchPage._loading = false
                     searchPage.showBusy = false
                     searchModel.clear()
+                    submittedMusicQuery = ""
+                    moreAvailable = false
+                    searchError = ""
+                }
+            }
+
+            ComboBox {
+                width: parent.width
+                visible: searchCategory === 0
+                label: qsTr("Music type")
+                currentIndex: searchPage._itemClass
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Albums") }
+                    MenuItem { text: qsTr("Artists") }
+                    MenuItem { text: qsTr("Playlists") }
+                    MenuItem { text: qsTr("Tracks") }
+                }
+                onCurrentIndexChanged: {
+                    if (!ready || currentIndex < 0 || currentIndex > 3 || currentIndex === searchPage._itemClass) return
+                    searchPage._itemClass = currentIndex
+                    app.current_item_classes.search = currentIndex
+                    if (submittedMusicQuery) refresh(submittedMusicQuery)
                 }
             }
 
@@ -118,7 +139,7 @@ PlayerDockPage {
                 Binding {
                     target: searchPage
                     property: "searchString"
-                    value: searchField.text.toLowerCase().trim()
+                    value: searchField.text.trim()
                 }
                 EnterKey.enabled: text.length > 0
                 EnterKey.onClicked: searchPage.performSearch(searchField.text)
@@ -194,6 +215,12 @@ PlayerDockPage {
             SearchResultListItem {
                 id: searchResultListItem
                 dataModel: model
+                onToggleFavorite: {
+                    if (model.type === Spotify.ItemType.Track) app.toggleSavedTrack(model)
+                    else if (model.type === Spotify.ItemType.Album) app.toggleSavedAlbum(model.item,model.saved,function(value){})
+                    else if (model.type === Spotify.ItemType.Artist) app.toggleFollowArtist(model.item,model.following,function(value){})
+                    else if (model.type === Spotify.ItemType.Playlist) app.toggleFollowPlaylist(model.item,model.following,function(value){})
+                }
             }
 
             menu: SearchResultContextMenu {}
@@ -210,7 +237,7 @@ PlayerDockPage {
                     app.pushPage(Util.HutspotPage.Playlist, {playlist: item})
                     break;
                 case 3:
-                    app.pushPage(Util.HutspotPage.Album, {album: item.album})
+                    if (Util.isTrackPlayable(item)) app.controller.playTrack(item)
                     break;
                 }
             }
@@ -218,164 +245,113 @@ PlayerDockPage {
 
         VerticalScrollDecorator {}
 
-        ViewPlaceholder {
-            enabled: listView.count === 0
-            text: searchCategory === 0 ? qsTr("Nothing found") : qsTr("Enter a search and select Search")
-        }
-
-        onAtYEndChanged: {
-            if(listView.atYEnd && searchModel.count > 0) {
-                if(searchString === "")
-                    return
-                if(_itemClass === -1)
-                    nextItemClass()
-                append()
+        footer: Column {
+            width: parent.width
+            BusyIndicator {
+                anchors.horizontalCenter: parent.horizontalCenter
+                running: showBusy
+                visible: running
+                size: BusyIndicatorSize.Medium
+            }
+            Label {
+                x: Theme.horizontalPageMargin; width: parent.width - 2*x
+                visible: searchError !== ""
+                text: searchError; wrapMode: Text.WordWrap; color: Theme.highlightColor
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: searchCategory === 0 && moreAvailable && !showBusy
+                text: qsTr("Load more")
+                onClicked: append()
             }
         }
+        ViewPlaceholder {
+            enabled: listView.count === 0 && !showBusy && searchError === ""
+            text: submittedMusicQuery ? qsTr("Nothing found") : qsTr("Enter a search and select Search")
+        }
     }
 
-    property alias cursorHelper: cursorHelper
-
-    CursorHelper {
-        id: cursorHelper
-    }
-
-    // 0: Albums, 1: Artists, 2: Playlists, 3: Tracks
-    property int _itemClass: app.current_item_classes.search
-
-    function nextItemClass() {
-        var i = _itemClass
-        i++
-        if(i > 3)
-            i = 0
-        _itemClass = i
-        app.current_item_classes.search = i
-    }
+    property int _itemClass: Math.max(0,Math.min(3,app.current_item_classes.search))
 
     function performSearch(text) {
         var query = text.trim()
         if (!query) return
+        if (!app.hasValidToken) { searchError=qsTr("Sign in to Spotify from Settings."); return }
         Util.updateSearchHistory(query, app.search_history, app.search_history_max_size.value)
         var request = SearchCategory.spokenRequest(searchCategory, query)
         if (request) app.pushPage(Util.HutspotPage.SpokenAudio, request)
-        else refresh()
+        else refresh(query)
     }
 
-    function refresh() {
-        if (searchCategory !== 0 || searchString === "") return
-        musicGeneration++
+    function refresh(query) {
+        if (searchCategory !== 0 || !query || !app.hasValidToken) return
+        submittedMusicQuery = query
+        ++musicGeneration
         _loading = false
-        if(_itemClass === -1)
-            nextItemClass()
-        showBusy = true
+        showBusy = false
+        nextOffset = 0
+        moreAvailable = true
+        searchError = ""
         searchModel.clear()
         append()
     }
 
     property bool _loading: false
-
     function append() {
-        // if already at the end -> bail out
-        if(searchModel.count > 0 && searchModel.count >= cursorHelper.total)
-            return
-
-        // guard
-        if(_loading)
-            return
+        if (_loading || !moreAvailable || !submittedMusicQuery || searchCategory !== 0 || !app.hasValidToken) return
         _loading = true
-
-        var i;
-        var types = []
-        if(_itemClass === 0)
-            types.push('album')
-        else if(_itemClass === 1)
-            types.push('artist')
-        else if(_itemClass === 2)
-            types.push('playlist')
-        else if(_itemClass === 3)
-            types.push('track')
-
-        var options = {offset: searchModel.count, limit: cursorHelper.limit}
-        if(app.query_for_market.value)
-            options.market = "from_token"
-        var requestGeneration = musicGeneration
-        Spotify.search(Util.processSearchString(searchString), types, options, function(error, data) {
-            if (requestGeneration !== musicGeneration || searchCategory !== 0) return
-            if(data) {
-                var artistIds = []
-                try {
-                    // albums
-                    if(data.hasOwnProperty('albums')) {
-                        for(i=0;i<data.albums.items.length;i++) {
-                            searchModel.append({type: 0,
-                                                name: data.albums.items[i].name,
-                                                item: data.albums.items[i],
-                                                following: false,
-                                                saved: app.spotifyDataCache.isAlbumSaved(data.albums.items[i].id)})
-                        }
-                        cursorHelper.offset = data.albums.offset
-                        cursorHelper.total = data.albums.total
-                    }
-
-                    // artists
-                    if(data.hasOwnProperty('artists')) {
-                        for(i=0;i<data.artists.items.length;i++) {
-                            searchModel.append({type: 1,
-                                                name: data.artists.items[i].name,
-                                                item: data.artists.items[i],
-                                                following: app.spotifyDataCache.isArtistFollowed(data.artists.items[i].id),
-                                                saved: false})
-                            artistIds.push(data.artists.items[i].id)
-                        }
-                        cursorHelper.offset = data.artists.offset
-                        cursorHelper.total = data.artists.total
-                    }
-
-                    // playlists
-                    if(data.hasOwnProperty('playlists')) {
-                        for(i=0;i<data.playlists.items.length;i++) {
-                            searchModel.append({type: 2,
-                                                name: data.playlists.items[i].name,
-                                                item: data.playlists.items[i],
-                                                following: app.spotifyDataCache.isPlaylistFollowed(data.playlists.items[i].id),
-                                                saved: false})
-                        }
-                        cursorHelper.offset = data.playlists.offset
-                        cursorHelper.total = data.playlists.total
-                    }
-
-                    // tracks
-                    if(data.hasOwnProperty('tracks')) {
-                        cursorHelper.offset = data.tracks.offset
-                        cursorHelper.total = data.tracks.total
-                        app.loadTracksInModel(data, data.tracks.items.length, searchModel, function(data, i) {return data.tracks.items[i]})
-                    }
-                } catch (err) {
-                    console.log("Search.refresh error: " + err)
-                }
-            } else {
-                console.log("Search for: " + searchString + " returned no results.")
-            }
-            // unfortunately Spotify does not return an error when it has an invalid query
-            if(error)
-                app.showErrorMessage(error, qsTr("Search Failed"))
-            showBusy = false
+        showBusy = true
+        searchError = ""
+        var category = _itemClass, requestGeneration = musicGeneration, account = app.id
+        var type = ["album","artist","playlist","track"][category]
+        var options = {offset:nextOffset,limit:Math.min(10,1000-nextOffset)}
+        if(app.query_for_market.value) options.market = "from_token"
+        Spotify.search(Util.processSearchString(submittedMusicQuery),[type],options,function(error,data) {
+            if (requestGeneration !== musicGeneration || searchCategory !== 0 || account !== app.id) return
             _loading = false
+            showBusy = false
+            var result = data && data[type+"s"]
+            if (error || !result || !Array.isArray(result.items)) {
+                searchError = qsTr("Search failed. Try again.") + (error && error.status ? " ("+error.status+")" : "")
+                return
+            }
+            var ids = []
+            for (var i=0;i<result.items.length;++i) {
+                var item = result.items[i]
+                if (!item || !item.id) continue
+                if (Util.doesListModelContain(searchModel,category,item.id)>=0) continue
+                searchModel.append({type:category,name:item.name || qsTr("Untitled"),item:item,
+                    following:category === 1 ? app.spotifyDataCache.isArtistFollowed(item.id) :
+                        category === 2 ? app.spotifyDataCache.isPlaylistFollowed(item.id) : false,
+                    saved:category === 0 ? app.spotifyDataCache.isAlbumSaved(item.id) : false})
+                ids.push(item.id)
+            }
+            nextOffset = options.offset + result.items.length
+            moreAvailable = !!result.next && result.items.length > 0 && nextOffset < 1000
+            var revision = favoriteRevision
+            if (ids.length) Spotify.containsLibraryIds(type,ids,function(err,values) {
+                if (!err && values && revision === favoriteRevision && requestGeneration === musicGeneration && account === app.id)
+                    Util.setSavedInfo(category,ids,values,searchModel)
+            })
+            // Offer explicit Load more, including after a page of null results.
         })
     }
 
     Connections {
         target: app
-        onFavoriteEvent: {
-            switch(event.type) {
-            case Util.SpotifyItemType.Album:
-            case Util.SpotifyItemType.Artist:
-            case Util.SpotifyItemType.Playlist:
-                Util.setSavedInfo(event.type, [event.id], [event.isFavorite], searchModel)
-                break
-            }
+        onFavoriteEvent: { ++favoriteRevision; Util.setSavedInfo(event.type,[event.id],[event.isFavorite],searchModel) }
+        onIdChanged: {
+            ++musicGeneration
+            searchModel.clear()
+            _loading=false;showBusy=false;moreAvailable=false;submittedMusicQuery="";searchError=""
+        }
+        onHasValidTokenChanged: if (!app.hasValidToken) {
+            ++musicGeneration
+            searchModel.clear()
+            _loading=false;showBusy=false;moreAvailable=false;submittedMusicQuery="";searchError=""
         }
     }
+    Component.onCompleted: ready = true
 
     onStatusChanged: {
         if(status === PageStatus.Activating)

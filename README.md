@@ -7,6 +7,23 @@ the original MIT-licensed [Hutspot project](https://github.com/sailfish-spotify/
 It provides music, audiobook and podcast browsing and playback using Spotify
 Connect or a separately installed official Spotify Soloist receiver.
 
+## 1.2.0-1 — Your Library and discovery
+
+- Your Library includes playlists, liked songs, saved albums and audiobooks,
+  followed artists and shows, saved podcast episodes, Spotify's recently
+  played music, and recent podcast releases from followed shows.
+- Filter and sort loaded items in each section, with explicit pagination.
+  A bounded, five-minute in-memory cache speeds up returning to a section;
+  it is isolated to the signed-in account and invalidated by library changes.
+- New podcast episodes checks five followed shows per page and up to ten
+  Spotify-listed episodes per show, showing known publication dates within
+  30 days; use Load more shows for further subscriptions.
+- Music search offers explicit album, artist, playlist and track selectors,
+  and spoken search includes individual podcast episodes.
+- Playlist creation, edit, add/remove and move up/down remain available;
+  editable playlists also support move to top/end. Artist, album and show
+  library membership uses Spotify's current generic library API.
+
 ## 1.1.0-1 — listening improvements
 
 - Spoken-audio controls: 15 seconds back, 30 seconds forward, previous and
@@ -53,7 +70,7 @@ sfdk config target=SailfishOS-5.1.0.11-aarch64
 sfdk build
 ```
 
-Install `hutspot-1.1.0-1.aarch64.rpm`. For setup and maintenance of the
+Install `hutspot-1.2.0-1.aarch64.rpm`. For setup and maintenance of the
 receiver, follow [Soloist setup and updates](docs/soloist.md).
 
 The original developer credits remain in the About page and [MIT license](LICENSE).

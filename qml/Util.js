@@ -139,24 +139,15 @@ function deviceInfoRequestMDNS(mdns, callback) {
  * @model listmodel containing the items to update
  */
 function setSavedInfo(type, ids, data, model) {
-    var i,j,k;
-
-    for(i=0;i<data.length;i++) {
-        if(data[i]) {                        // if saved
-            for(j=0;j<model.count;j++) {     // lookup in current list
-                var v = model.get(j)
-                if(v.type === type) {
-                    var id
-                    switch(type) {
-                    case SpotifyItemType.Track:
-                        id = v.item.id
-                        break;
-                    }
-                    if(ids[i] === id)        // found it
-                        v.saved = true
-                }
-            }
-        }
+    if (!data || !ids || data.length !== ids.length) return
+    for (var i=0; i<model.count; ++i) {
+        var row = model.get(i)
+        if (!row.item || row.type !== type) continue
+        var index = ids.indexOf(row.item.id)
+        if (index < 0) continue
+        if (type === SpotifyItemType.Artist || type === SpotifyItemType.Playlist)
+            model.setProperty(i,"following",!!data[index])
+        else model.setProperty(i,"saved",!!data[index])
     }
 }
 
