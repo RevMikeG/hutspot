@@ -2,7 +2,7 @@
 
 ## 1.5.1 — 20 December 2026
 
-- Clarified the Spotify-specific terms of use, including users' account and access responsibilities. The independent application remains under the MIT licence.
+- Clarified the Spotify-specific terms of use, including users' account and access responsibilities, and made the independent software's own-risk and liability disclaimer explicit. The application remains under the MIT licence.
 - No changes to playback, sign-in, stored settings or privacy information. The revised notice is displayed on first launch after updating.
 
 ## 1.5.0 — 20 December 2026

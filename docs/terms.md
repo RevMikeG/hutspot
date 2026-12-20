@@ -28,8 +28,14 @@ To the fullest extent permitted by law, implied warranties concerning the Spotif
 
 ## Independent open-source software
 
-Hutspot Solo is an independent application, not affiliated with or endorsed by Spotify. Its software is provided as-is under the MIT software licence, including its warranty and liability disclaimer. The authors, contributors and maintainers do not assume responsibility for how anyone uses Spotify through the application, including misuse, breaches of Spotify's terms, restrictions on accounts or loss of access, to the fullest extent permitted by law. Nothing in this notice excludes any rights or liability that cannot lawfully be excluded.
+Hutspot Solo is an independent application, not affiliated with or endorsed by Spotify. It is provided free of charge under the MIT software licence, on an "as is" and "as available" basis, without warranties or guarantees of availability, compatibility, reliability, security, continued development or support.
+
+You install and use Hutspot Solo at your own risk. To the fullest extent permitted by applicable law, the Hutspot Solo project and its authors, contributors and maintainers accept no liability for any claim, loss, damage, cost or other consequence arising out of or in connection with the installation, use, misuse or inability to use the application. This includes loss of data, service interruption, damage to devices, account restrictions and loss of access to Spotify.
+
+The authors, contributors and maintainers do not assume responsibility for how anyone uses Spotify through the application. Each user is responsible for their own conduct and compliance with Spotify's applicable terms and the law.
+
+Nothing in this notice excludes or restricts any rights or liability that cannot lawfully be excluded or restricted.
 
 ## Before continuing
 
-Read the [privacy information](privacy.md) for details of local account data and disconnection. By accepting this notice you acknowledge the Spotify-specific conditions above. If you decline, the app closes without starting its playback services or accessing your Spotify account. Existing local settings remain unchanged. If the terms or privacy notice changes, the updated documents will be shown again before use.
+Read the [privacy information](privacy.md) for details of local account data and disconnection. By accepting this notice you acknowledge the conditions for using Spotify and the independent software disclaimer above. If you decline, the app closes without starting its playback services or accessing your Spotify account. Existing local settings remain unchanged. If the terms or privacy notice changes, the updated documents will be shown again before use.

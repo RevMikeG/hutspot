@@ -33,7 +33,10 @@ for phrase in ('merchantability', 'non-infringement', 'third-party beneficiary',
 assert "The Hutspot Solo project is responsible for its application" not in terms
 assert "You are responsible for the use of your own Spotify account" in terms
 assert "do not assume responsibility for how anyone uses Spotify" in terms
-assert "cannot lawfully be excluded" in terms
+assert "You install and use Hutspot Solo at your own risk." in terms
+assert "accept no liability for any claim, loss, damage, cost or other consequence" in terms
+assert "installation, use, misuse or inability to use the application" in terms
+assert "cannot lawfully be excluded or restricted" in terms
 assert 'docs/terms.md docs/privacy.md' in Path('rpm/hutspot.spec').read_text()
 assert 'qml/TermsGate.qml' in Path('hutspot.pro').read_text()
 print('PASS: explicit consent, isolated startup, offline notice, packaged terms, user-facing access')
