@@ -65,6 +65,22 @@ Tap or drag the progress bar to change playback position.
 Availability of shuffle, repeat and other controls depends
 on the selected receiver and content.
 
+### Native media controls
+
+The active app cover displays the item, elapsed time and
+progress, with play/pause and next actions. System media
+controls expose the current local session by default.
+Enable remote Connect control in Settings if desired.
+
+Bluetooth and wired headphones use Sailfish's system
+audio routing. By default, switching from headphones to
+the phone speaker pauses local playback. Reconnecting
+does not resume it automatically. This can be disabled
+under Settings → Native media controls.
+
+See [Soloist's native integration notes](soloist.md#native-media-integration-hutspot-solo-13)
+for more details.
+
 ## Playlists
 
 Hutspot Solo supports playlist creation, editing and

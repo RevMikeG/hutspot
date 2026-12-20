@@ -85,7 +85,7 @@ const Local = vm.createContext({})
 vm.runInContext(read('qml/SoloistState.js').replace(/^\.pragma library\s*/m,''), Local)
 const controllerQml = read('qml/components/SpotifyController.qml')
 const seekSource = controllerQml.match(/^    function seek\(position, expectedUri\) \{[\s\S]*?^    \}/m)[0]
-const requests = [], errors = []
+const requests = [], errors = [], confirmed = []
 const chapter = {uri:'spotify:episode:Chapter',duration_ms:120000}
 let now = 100000
 const seekCtx = vm.createContext({
@@ -95,7 +95,7 @@ const seekCtx = vm.createContext({
     playbackState:{item:{uri:'spotify:track:Old',duration_ms:1000},progress_ms:0},
     app:{listening:{userSeek(){}},showErrorMessage(_,error){errors.push(error)}},
     Date:{now:()=>now}, qsTr:s=>s,
-    refreshPlaybackState(){}, updateLocalState(){},
+    refreshPlaybackState(){}, updateLocalState(){}, seekConfirmed(position){confirmed.push(position)},
     runLocal(args,cb){requests.push({args:Array.from(args),cb})},
     Spotify:{seek(value,options,cb){requests.push({args:['remote',value],cb})}},
     playbackOptions:()=>({})
@@ -123,6 +123,8 @@ assert.deepEqual(errors,['seek failed'])
 seekCtx.localSelected=false
 seekCtx.seek(120000,chapter.uri)
 assert.deepEqual(requests[3].args,['remote',119999])
+requests[3].cb(null)
+assert.deepEqual(confirmed,[119999])
 const playing = read('qml/pages/Playing.qml')
 assert.match(playing,/preventStealing: true/)
 assert.match(playing,/onCanceled: progressSlider.scrubbing = false/)

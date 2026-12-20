@@ -256,6 +256,15 @@ Page {
 
                 SoloistVolume { width: parent.width }
 
+                Label {
+                    visible: app.controller.mediaTarget === "local" || app.controller.mediaTarget === "legacy"
+                    width: parent.width
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.secondaryColor
+                    wrapMode: Text.WordWrap
+                    text: qsTr("Audio output: %1").arg(app.audioOutputLabel)
+                }
+
                 Separator {
                     width: parent.width
                     color: Theme.primaryColor

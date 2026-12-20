@@ -10,6 +10,7 @@ import Sailfish.Silica 1.0
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 import "../SoloistState.js" as Local
+import "../NativePlayback.js" as Native
 
 
 Item {
@@ -31,6 +32,25 @@ Item {
     }
 
     property alias playbackState: playbackState
+    signal seekConfirmed(int position)
+    readonly property bool legacyLocal: !app.useSoloist && app.librespot.serviceRunning &&
+        playbackState.device && playbackState.device.name === app.librespot.getName()
+    readonly property string mediaTarget: Native.target({
+        item:currentItem, localSelected:localSelected, localTransport:localTransport,
+        snapshot:localSnapshot, webReady:app.webPlaybackAllowed,
+        device:playbackState.device, selectedId:app.deviceId.value,
+        selectedName:app.deviceName.value, legacyLocal:legacyLocal
+    })
+    readonly property string nativeTarget: Native.nativeTarget(mediaTarget,
+        app.nativeMediaControls.value, app.nativeRemoteControls.value)
+    readonly property bool nativeControlAvailable: nativeTarget !== ""
+    readonly property bool coverControlAvailable: mediaTarget !== ""
+    readonly property bool localOutputPlaying: (mediaTarget === "local" || mediaTarget === "legacy") && currentPlaying
+    function systemPosition() {
+        if (localSnapshot && localMetadata && localMetadata.item)
+            return Local.positionAt(localSnapshot,localMetadata.item.duration_ms,Date.now())
+        return currentPosition
+    }
     property alias devices: devicesModel
     property var selectedSpokenEntry: null
     property bool explicitlyLocal: false
@@ -106,6 +126,7 @@ Item {
         playheadNow = Date.now()
         var adapted = Local.convert(state, known, playbackState.item, selectedSpokenEntry, playheadNow)
         if (!adapted) return
+        var priorSeek = pendingLocalSeek
         var reconciled = Local.reconcileSeek(pendingLocalSeek,
             adapted.item && adapted.item.uri, adapted.progress_ms, playheadNow, state.position)
         pendingLocalSeek = reconciled.pending
@@ -114,6 +135,11 @@ Item {
         adapted.progress_ms = Local.clampPosition(reconciled.position, adapted.item.duration_ms)
         var oldContextUri = playbackState.context && playbackState.context.uri
         playbackState.importState(adapted)
+        // Report MPRIS discontinuities only after the receiver confirms the
+        // same-item seek, not on an optimistic slider update or failed command.
+        if (priorSeek && priorSeek.acknowledged && !reconciled.pending && !reconciled.timedOut &&
+                adapted.item && adapted.item.uri === priorSeek.uri)
+            seekConfirmed(adapted.progress_ms)
         var newContextUri = adapted.context && adapted.context.uri
         if (playbackState.spoken || oldContextUri !== newContextUri) playbackState.contextDetails = null
         if (!playbackState.spoken && newContextUri && oldContextUri !== newContextUri) {
@@ -139,10 +165,13 @@ Item {
     }
 
     Timer {
-        interval: 1500
+        interval: Native.pollInterval(Qt.application.active || cover.status === Cover.Active,
+            currentPlaying, !!pendingLocalSeek, app.listening.sleepActive, !!localSnapshot)
         repeat: true
-        running: localSelected && (Qt.application.active || playbackState.is_playing || cover.status === Cover.Active)
-        onTriggered: refreshPlaybackState()
+        running: localSelected
+        // Keep tracking an externally resumed paused receiver even on the
+        // lock screen; skip Web API polling in background if it is inactive.
+        onTriggered: refreshPlaybackState(!Qt.application.active && cover.status !== Cover.Active)
     }
 
     // Discover a currently active local receiver only when no remote was selected.
@@ -187,7 +216,7 @@ Item {
         id: handleRendererInfo
         interval: 1000
         onRunningChanged: if (running) refreshCount = 0
-        running: playbackState.is_playing || Qt.application.active || cover.status === Cover.Active
+        running: !localSelected && app.webPlaybackAllowed && (playbackState.is_playing || Qt.application.active || cover.status === Cover.Active)
         property int refreshCount: 0
         repeat: true
         onTriggered: {
@@ -214,6 +243,10 @@ Item {
         }
     }
 
+    Connections {
+        target: Qt.application
+        onActiveChanged: if (Qt.application.active) refreshPlaybackState()
+    }
     Connections {
         target: app
         onHasValidTokenChanged: {
@@ -299,8 +332,10 @@ Item {
         // into the next track. Clip only this remote route to the current item.
         if (item.duration_ms > 0) value = Math.min(value, item.duration_ms - 1)
         Spotify.seek(value, playbackOptions(), function(error) {
-            if (!error && !localSelected && currentItem && currentItem.uri === uri)
+            if (!error && !localSelected && currentItem && currentItem.uri === uri) {
                 playbackState.progress_ms = value
+                seekConfirmed(value)
+            }
             else if (error) app.showErrorMessage(error, qsTr("Seek failed"))
         })
     }
@@ -517,7 +552,7 @@ Item {
     property bool _waitForPlaybackState: false
     property bool _ignorePlaybackState: false
 
-    function refreshPlaybackState() {
+    function refreshPlaybackState(localOnly) {
         if (localSelected) {
             app.soloist.refreshSnapshot(function(error, state) {
                 if (!localSelected) return
@@ -529,7 +564,7 @@ Item {
                 }
                 // Only use Web API state when the local receiver is inactive or the
                 // user has not enabled the optional local interface.
-                refreshWebPlaybackState()
+                if (!localOnly) refreshWebPlaybackState()
             })
             return
         }
@@ -538,7 +573,7 @@ Item {
     }
 
     function refreshWebPlaybackState() {
-        if (_waitForPlaybackState) return
+        if (_waitForPlaybackState || !app.webPlaybackAllowed) return
         _waitForPlaybackState = true
         var oldContextId = playbackState.context ? playbackState.context.uri : undefined;
 
@@ -553,7 +588,11 @@ Item {
                 updateLocalState(app.soloist.snapshot)
                 return
             }
-            if (state) {
+            if (!error && (!state || !state.item)) {
+                playbackState.clearState(state && state.device)
+                return
+            }
+            if (state && !error) {
                 playbackState.importState(state)
                 if (playbackState.spoken || !state.context) {
                     playbackState.contextDetails = null

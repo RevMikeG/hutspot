@@ -54,6 +54,7 @@ DISTFILES += \
     qml/SpokenAudio.js \
     qml/ListeningState.js \
     qml/LibraryState.js \
+    qml/NativePlayback.js \
     qml/components/ListeningController.qml \
     qml/pages/ContinueListening.qml \
     qml/pages/PlaybackQueue.qml \

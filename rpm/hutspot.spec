@@ -13,7 +13,7 @@ Name:       hutspot
 %{!?qtc_make:%define qtc_make make}
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
-Version:    1.2.0
+Version:    1.3.0
 Release:    1
 Group:      Applications/Multimedia
 License:    MIT
@@ -21,6 +21,7 @@ URL:        https://github.com/RevMikeG/hutspot
 Source0:    %{name}-%{version}.tar.bz2
 Source100:  hutspot.yaml
 Requires:   sailfishsilica-qt5 >= 0.10.9
+Requires:   amber-qml-plugin-mpris
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)

@@ -40,6 +40,9 @@ Spotify Soloist receiver.
 - Playback position and seeking.
 - Volume and transport controls.
 - Docked mini-player and configurable navigation.
+- Active app cover and native system media controls for local playback.
+- Optional headphone-disconnect pausing and audio-output status.
+- Background playback monitoring and network handover handling.
 
 ### Soloist maintenance
 

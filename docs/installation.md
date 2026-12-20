@@ -13,6 +13,7 @@ layout: default
 - Spotify Web API access.
 - An available Spotify Connect receiver or a compatible
   local Spotify Soloist installation.
+- The `amber-qml-plugin-mpris` system package (an RPM runtime dependency).
 
 ## Installing an RPM
 
@@ -29,7 +30,7 @@ Install the appropriate package, replacing the filename
 with the downloaded RPM:
 
 ```sh
-devel-su pkcon install-local hutspot-1.2.0-1.aarch64.rpm
+devel-su pkcon install-local hutspot-1.3.0-1.aarch64.rpm
 ```
 
 ## Upgrading

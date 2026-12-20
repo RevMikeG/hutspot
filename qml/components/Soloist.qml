@@ -328,7 +328,11 @@ Item {
     Connections {
         target: soloistAudioResource
         onInterrupted: {
+            if (root.resourceInterrupted || !root.serviceRunning || !app.useSoloist ||
+                    !root.snapshot || !root.snapshot.is_active ||
+                    (root.snapshot.status !== "playing" && root.snapshot.status !== "buffering")) return
             root.resourceInterrupted = true
+            if (app.controller.localSelected) app.listening.pauseRequested()
             root.control(["pause"], function(error) {
                 if (error) root.lastError = qsTr("Audio focus was lost; Soloist could not be paused.")
             })

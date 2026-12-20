@@ -165,3 +165,44 @@ https://github.com/librespot-org/librespot
 
 Spoken-audio support and playback capabilities may differ
 from those available through Soloist.
+
+## Native media integration (Hutspot Solo 1.3)
+
+Pair wired or Bluetooth headphones in Sailfish's system settings; Soloist
+uses the phone's normal audio output. Under Hutspot Solo Settings → Native
+media controls, system media controls and headphone-disconnect pausing are
+enabled by default. Remote Spotify Connect control from system media surfaces
+is off by default, so another device does not take over your phone's headset
+buttons. The current output is shown in Settings and on the local Playing page.
+If the route manager has not yet reported a route, the label says it is unknown.
+
+Suggested on-device acceptance tests:
+
+1. Play a track, then a podcast and audiobook chapter. Minimise the app and
+   check the cover's title, creator/book, elapsed time, play/pause and next.
+   Check the same metadata and controls on supported system media surfaces.
+2. Pair Bluetooth headphones. Test play/pause, next/previous, and the phone's
+   hardware volume buttons. Check that audio follows Sailfish's selected
+   output. Disconnect the headphones while playing; local playback should
+   pause when the output switches back to speaker. Reconnect and verify that
+   playback stays paused until you explicitly resume. Repeat with wired
+   headphones where available.
+3. With an active local chapter or episode, test system seek where supported.
+   A stale track ID must never seek a new item, and the confirmed playhead
+   should agree with the full Playing page.
+4. Test an incoming call or another audio-focus interruption. Playback should
+   pause rather than automatically resume on release.
+5. Lock/minimise the phone, and test timed/end-of-item sleep, queue and
+   audiobook advancement while Hutspot Solo is running. Switch Wi-Fi to
+   cellular; the app should not exit or deliberately stop Soloist.
+   Audio can still interrupt if the receiver loses network connectivity.
+6. Select a remote Connect device. The app and its cover still control that
+   device; system media transport only targets it if the remote option is
+   enabled. Removing local headphones must not pause the selected remote device.
+
+Native media controls require `amber-qml-plugin-mpris`, included as an RPM
+runtime dependency. The separate Soloist systemd service can continue playing
+after Hutspot Solo exits; the app cover, media-session bridge, managed queue,
+sleep timer and chapter sequencing require the app process to be running.
+Actual system media surfaces, audio-focus and route signals depend on the
+Sailfish OS version and connected equipment.

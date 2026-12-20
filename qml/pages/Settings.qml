@@ -279,6 +279,45 @@ Page {
                 }
             }
 
+            SectionHeader { text: qsTr("Native media controls") }
+
+            TextSwitch {
+                text: qsTr("System media controls")
+                description: qsTr("Allow lock screen, headset and system media controls for this phone.")
+                checked: app.nativeMediaControls.value
+                onCheckedChanged: {
+                    app.nativeMediaControls.value = checked
+                    app.nativeMediaControls.sync()
+                }
+            }
+            TextSwitch {
+                text: qsTr("Control remote Spotify devices")
+                description: qsTr("Also expose the selected Spotify Connect device to system media controls.")
+                enabled: app.nativeMediaControls.value
+                checked: app.nativeRemoteControls.value
+                onCheckedChanged: {
+                    app.nativeRemoteControls.value = checked
+                    app.nativeRemoteControls.sync()
+                }
+            }
+            TextSwitch {
+                text: qsTr("Pause when headphones disconnect")
+                description: qsTr("Pause local playback when wired or Bluetooth headphones switch to the phone speaker. Reconnecting never starts playback automatically.")
+                checked: app.pauseOnDisconnect.value
+                onCheckedChanged: {
+                    app.pauseOnDisconnect.value = checked
+                    app.pauseOnDisconnect.sync()
+                }
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * x
+                font.pixelSize: Theme.fontSizeSmall
+                color: Theme.secondaryColor
+                wrapMode: Text.WordWrap
+                text: qsTr("Audio output: %1").arg(app.audioOutputLabel)
+            }
+
             SectionHeader { text: qsTr("Spotify authentication") }
 
             Label {

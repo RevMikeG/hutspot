@@ -7,114 +7,90 @@
 
 import QtQuick 2.0
 import Sailfish.Silica 1.0
-
-import "../Util.js" as Util;
+import "../Util.js" as Util
+import "../NativePlayback.js" as Native
 
 CoverBackground {
     id: cover
-    property string defaultImageSource: "image://theme/icon-m-music"
+    readonly property bool hasItem: app.controller.coverControlAvailable
+    readonly property var info: Native.metadata(hasItem ? app.controller.currentItem : null)
 
-    BackgroundItem {
+    Image {
         anchors.fill: parent
-        Image {
-            id: coverBgImage
-            fillMode: Image.PreserveAspectCrop
-            anchors.fill: parent
-            source: "background.svg"
-            sourceSize.width: parent.width
-            sourceSize.height: parent.height
-            smooth: true
-        }
-        OpacityRampEffect {
-            slope: 1
-            offset: 0.15
-            opacity: 0.5
-            z: 1
-            sourceItem: coverBgImage
-            direction: OpacityRamp.BottomToTop
-        }
-        Image {
-            anchors.fill: parent
-            id: coverImage
-            fillMode: Image.PreserveAspectCrop
-            visible: source != defaultImageSource
-            source: app.controller.getCoverArt(defaultImageSource, app.controller.playbackState)  // TODO: this hack is just bad
-        }
-        OpacityRampEffect {
-            slope: 5.0
-            offset: 0.8
-            sourceItem: coverImage
-            direction: OpacityRamp.TopToBottom
-        }
+        fillMode: Image.PreserveAspectCrop
+        source: "background.svg"
+    }
+    Image {
+        anchors.fill: parent
+        fillMode: Image.PreserveAspectCrop
+        source: cover.info.art
+        visible: cover.hasItem && status === Image.Ready
+        asynchronous: true
     }
 
     Rectangle {
-        id: titleBackground
-        y: playbackInfoColumn.y - Theme.paddingLarge*2
-        height: playbackInfoColumn.height + Theme.paddingLarge*2 + Theme.iconSizeLauncher
-        width: parent.width
-        color: app.lightTheme ? "#fff" : "#000"
-        visible: playbackInfoColumn.visible
+        visible: cover.hasItem
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: Math.min(parent.height, playbackInfo.height + Theme.iconSizeLauncher + Theme.paddingLarge)
+        color: "#cb000000"
     }
-    OpacityRampEffect {
-        slope: 2
-        offset: 0.5
-        opacity: 0.8
-        sourceItem: titleBackground
-        direction: OpacityRamp.BottomToTop
+    Column {
+        id: playbackInfo
+        visible: cover.hasItem
+        spacing: Theme.paddingSmall
+        anchors {
+            left: parent.left; right: parent.right; bottom: parent.bottom
+            margins: Theme.paddingMedium
+            bottomMargin: Theme.iconSizeLauncher + Theme.paddingSmall
+        }
+        Label {
+            width: parent.width
+            text: cover.info.title
+            color: "white"
+            font.pixelSize: Theme.fontSizeMedium
+            maximumLineCount: 2
+            wrapMode: Text.WrapAtWordBoundaryOrAnywhere
+            elide: Text.ElideRight
+        }
+        Label {
+            width: parent.width
+            text: cover.info.artists.join(", ") || cover.info.album
+            visible: text.length > 0
+            color: "#dddddd"
+            font.pixelSize: Theme.fontSizeSmall
+            maximumLineCount: 1
+            elide: Text.ElideRight
+        }
+        Label {
+            width: parent.width
+            text: (app.controller.currentPlaying ? "" : qsTr("Paused") + " · ") +
+                Util.getDurationString(app.controller.currentPosition) +
+                (cover.info.duration > 0 ? " / " + Util.getDurationString(cover.info.duration) : "")
+            color: "#dddddd"
+            font.pixelSize: Theme.fontSizeExtraSmall
+            elide: Text.ElideRight
+        }
+        Rectangle {
+            width: parent.width
+            height: Math.max(2, Theme.paddingSmall / 2)
+            color: "#666666"
+            visible: cover.info.duration > 0
+            Rectangle {
+                height: parent.height
+                width: parent.width * Native.progressFraction(app.controller.currentPosition,cover.info.duration)
+                color: "white"
+            }
+        }
     }
 
     Column {
-       id: playbackInfoColumn
-       visible: !notPlayingCTA.visible
-       spacing: Theme.paddingSmall
-       anchors {
-           bottom: parent.bottom
-           left: parent.left
-           right: parent.right
-           leftMargin: Theme.paddingLarge
-           rightMargin: Theme.paddingLarge
-           bottomMargin: Theme.iconSizeLauncher
-       }
-       Label {
-           anchors.left: parent.left
-           anchors.right: parent.right
-           font.pixelSize: Theme.fontSizeExtraLarge
-           wrapMode: Text.WordWrap
-           //wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-           maximumLineCount: 3
-           elide: Text.ElideRight
-           text: app.controller.playbackState.item
-                 ? app.controller.playbackState.item.name
-                 : ""
-       }
-       Label {
-           anchors.left: parent.left
-           anchors.right: parent.right
-           font.pixelSize: Theme.fontSizeLarge
-           //wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-           maximumLineCount: 2
-           elide: Text.ElideRight
-           text: app.controller.playbackState.item
-                 ? app.controller.playbackState.artistsString
-                 : ""
-           color: Theme.secondaryColor
-           visible: text != ""
-       }
-    }
-
-    Column {
-        id: notPlayingCTA
-        visible: coverImage.source == defaultImageSource || app.controller.playbackState.id === -1
+        visible: !cover.hasItem
         spacing: Theme.paddingSmall
         anchors {
             verticalCenter: parent.verticalCenter
-            left: parent.left
-            right: parent.right
-            rightMargin: Theme.horizontalPageMargin
-            leftMargin: Theme.horizontalPageMargin
+            left: parent.left; right: parent.right
+            margins: Theme.paddingMedium
         }
-
         Image {
             anchors.horizontalCenter: parent.horizontalCenter
             width: Theme.iconSizeLarge
@@ -132,6 +108,7 @@ CoverBackground {
         Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
+            font.pixelSize: Theme.fontSizeSmall
             text: qsTr("Nothing is playing")
             wrapMode: Text.WordWrap
             color: Theme.secondaryColor
@@ -139,99 +116,15 @@ CoverBackground {
     }
 
     CoverActionList {
-        id: coverAction
+        enabled: cover.hasItem
         CoverAction {
-            iconSource: "image://theme/icon-cover-previous-song"
-            onTriggered: app.controller.previous()
+            iconSource: app.controller.currentPlaying ? "image://theme/icon-cover-pause" : "image://theme/icon-cover-play"
+            onTriggered: if (cover.hasItem) app.controller.playPause()
         }
-
-        CoverAction {
-            iconSource: app.controller.playbackState.is_playing
-                        ? "image://theme/icon-cover-pause"
-                        : "image://theme/icon-cover-play"
-            onTriggered: app.controller.playPause()
-        }
-
         CoverAction {
             iconSource: "image://theme/icon-cover-next-song"
-            onTriggered: app.controller.next()
+            onTriggered: if (cover.hasItem) app.controller.next()
         }
-
     }
-
-    /*Image {
-        id: image
-        width: source === defaultImageSource ? sourceSize.width : parent.width
-        height: width
-        fillMode: Image.PreserveAspectFit
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.verticalCenter: parent.verticalCenter
-        source: app.controller.getCoverArt(defaultImageSource, app.controller.playbackState)  // TODO: this hack is just bad
-    }*/
-
-    /*
-    Column {
-        width: parent.width
-
-        Rectangle {
-            width: parent.width
-            height: Theme.paddingMedium
-            opacity: 0
-        }
-
-        Item {
-            width: parent.width - (Theme.paddingMedium * 2)
-            height: width
-            x: Theme.paddingMedium
-
-            Image {
-                id: image
-                width: source === defaultImageSource ? sourceSize.width : parent.width
-                height: width
-                fillMode: Image.PreserveAspectFit
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.verticalCenter: parent.verticalCenter
-                source: app.controller.getCoverArt(defaultImageSource, app.controller.playbackState)  // TODO: this hack is just bad
-            }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: Theme.paddingLarge
-            opacity: 0
-        }
-
-        Row {
-            anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.paddingMedium
-            Label {
-                id: spotifyLabel
-                text: qsTr("Hutspot Solo")
-            }
-        }
-
-        CoverActionList {
-            id: coverAction
-
-            CoverAction {
-                iconSource: "image://theme/icon-cover-previous"
-                onTriggered: app.controller.previous(function(error, data){})
-            }
-
-            CoverAction {
-                iconSource: app.controller.playbackState.is_playing
-                            ? "image://theme/icon-cover-pause"
-                            : "image://theme/icon-cover-play"
-                onTriggered: app.controller.playPause(function(error, data){})
-            }
-
-            CoverAction {
-                iconSource: "image://theme/icon-cover-next"
-                onTriggered: app.controller.next(function(error, data){})
-            }
-
-        }
-    }*/
+    onStatusChanged: if (status === Cover.Active) app.controller.refreshPlaybackState()
 }
-
-

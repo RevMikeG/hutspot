@@ -1,7 +1,11 @@
 # Hutspot Solo changelog
 
-## Unreleased
+## 1.3.0
 
+- Native Sailfish media-session integration, including metadata and seeking.
+- Active app cover with elapsed time and two transport actions.
+- Optional local headphone-disconnect pausing and audio-output status.
+- Improved audio-focus and network handover handling.
 - Consolidated user and developer documentation.
 - Improved repository housekeeping.
 - Refreshed translation catalogues.

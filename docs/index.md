@@ -25,6 +25,7 @@ Connect and the separately installed Spotify Soloist receiver.
 - Persistent playback queue.
 - Timed and end-of-item sleep timers.
 - Docked mini-player and configurable navigation.
+- Native media controls, active app cover and headphone routing.
 
 A Spotify Premium account and appropriate API permissions
 are required. Content availability depends on Spotify,

@@ -16,6 +16,7 @@ import org.hildon.components 1.0
 
 import "Spotify.js" as Spotify
 import "Util.js" as Util
+import "NativePlayback.js" as Native
 
 import "cover"
 import "pages"
@@ -112,6 +113,11 @@ ApplicationWindow {
     property alias enable_connect_discovery: enable_connect_discovery
     property alias show_devices_page_at_startup: show_devices_page_at_startup
     property alias handle_network_connection: handle_network_connection
+    property alias nativeMediaControls: nativeMediaControls
+    property alias nativeRemoteControls: nativeRemoteControls
+    property alias pauseOnDisconnect: pauseOnDisconnect
+    readonly property bool webPlaybackAllowed: hasValidToken && (!handle_network_connection.value ||
+        networkConnection.networkConnected !== Util.NetworkState.Disconnected)
     property alias controlpanel_show_delay: controlpanel_show_delay
     property alias logging_flags: logging_flags
     property alias locale_config: locale_config
@@ -1272,83 +1278,77 @@ ApplicationWindow {
         historyModified(-1, -1)
     }
 
-    //
-    // MediaKeys
-    //
+    // Global Sailfish media keys and MPRIS share one guarded dispatch path.
+    // Do not filter headset keys while idle or when another player owns audio.
+    property var lastNativeCommand: null
+    readonly property bool nativeKeysActive: controller.nativeControlAvailable
 
-    // something like this needed as well?
-    /*property bool _grabKeys: keysResource.acquired
-    Permissions {
-        enabled: true
-        applicationClass: "player"
-
-        Resource {
-            id: keysResource
-            type: Resource.HeadsetButtons
-            optional: true
-        }
-    }*/
+    function nativeTransport(action, source) {
+        var target = controller.nativeTarget
+        var item = controller.currentItem
+        if (!target || !Native.validItem(item)) return false
+        var now = Date.now()
+        if (Native.duplicateCommand(lastNativeCommand,action,source,target,item.uri,now)) return false
+        lastNativeCommand = {group:Native.commandGroup(action),source:source,target:target,uri:item.uri,time:now}
+        if (action === "toggle") controller.playPause()
+        else if (action === "play") { if (!controller.currentPlaying) controller.play() }
+        else if (action === "pause" || action === "stop") { if (controller.currentPlaying) controller.pause() }
+        else if (action === "next") controller.next()
+        else if (action === "previous") controller.previous()
+        else return false
+        return true
+    }
 
     MediaKey {
-        enabled: true // _grabKeys
+        enabled: app.nativeKeysActive
         key: Qt.Key_MediaTogglePlayPause
-        onReleased: {
-            console.log("MediaKey: TogglePlayPause")
-            controller.playPause()
-        }
+        onReleased: app.nativeTransport("toggle","media-key")
     }
     MediaKey {
-        enabled: true
+        enabled: app.nativeKeysActive
         key: Qt.Key_MediaPlay
-        onReleased: {
-            console.log("MediaKey: MediaPlay")
-            controller.play()
-        }
+        onReleased: app.nativeTransport("play","media-key")
     }
     MediaKey {
-        enabled: true
+        enabled: app.nativeKeysActive
         key: Qt.Key_MediaPause
-        onReleased: {
-            console.log("MediaKey: MediaPause")
-            controller.pause()
-        }
+        onReleased: app.nativeTransport("pause","media-key")
     }
     MediaKey {
-        enabled: true
-        key: Qt.Key_ToggleCallHangup
-        onReleased: {
-            console.log("MediaKey: ToggleCallHangup")
-            controller.playPause()
-        }
-    }
-    MediaKey {
-        enabled: true
+        enabled: app.nativeKeysActive
         key: Qt.Key_MediaStop
-        onReleased: {
-            console.log("MediaKey: MediaStop")
-            controller.pause()
-        }
+        onReleased: app.nativeTransport("stop","media-key")
     }
     MediaKey {
-        enabled: true;
-        key: Qt.Key_MediaNext;
-        onReleased: {
-            console.log("MediaKey: MediaNext")
-            controller.next()
-        }
+        enabled: app.nativeKeysActive
+        key: Qt.Key_MediaNext
+        onReleased: app.nativeTransport("next","media-key")
     }
     MediaKey {
-        enabled: true;
-        key: Qt.Key_MediaPrevious;
-        onReleased: {
-            console.log("MediaKey: MediaPrevious")
-            controller.previous()
-        }
+        enabled: app.nativeKeysActive
+        key: Qt.Key_MediaPrevious
+        onReleased: app.nativeTransport("previous","media-key")
     }
 
     //
     // Configuration
     //
+
+    ConfigurationValue {
+        id: nativeMediaControls
+        key: "/hutspot/native_media_controls"
+        defaultValue: true
+    }
+    ConfigurationValue {
+        id: nativeRemoteControls
+        key: "/hutspot/native_remote_controls"
+        defaultValue: false
+    }
+    ConfigurationValue {
+        id: pauseOnDisconnect
+        key: "/hutspot/pause_on_disconnect"
+        defaultValue: true
+    }
 
     ConfigurationValue {
             id: deviceId
@@ -1742,12 +1742,25 @@ ApplicationWindow {
 
     }
 
-    //
-    // Detect headphone connect/disconnect using DBus
-    //
+    // Only recognized output-route changes may influence local playback.
+    // Input route changes (microphone, headset calls) and unknown routes are
+    // ignored. A newly connected headset never starts music automatically.
+    property int audioOutputRoute: -1
+    property int audioRouteRevision: 0
+    readonly property string audioOutputLabel: audioOutputRoute === 0 ? qsTr("Phone speaker") :
+        audioOutputRoute === 1 ? qsTr("Wired headphones") :
+        audioOutputRoute === 2 ? qsTr("Bluetooth audio") : qsTr("Audio output unknown")
 
-    // 0: speaker, 1: headphone, 2: bluetooth
-    property int audioOutputRoute: 0
+    function changeAudioRoute(name, mask, initial) {
+        var next = Native.route(name,mask)
+        if (next < 0) return
+        var previous = audioOutputRoute
+        audioOutputRoute = next
+        ++audioRouteRevision
+        if (!initial && Native.shouldPauseOnRoute(previous,next,controller.mediaTarget,
+                controller.currentPlaying,pauseOnDisconnect.value))
+            controller.pause()
+    }
 
     DBusInterface {
         id: routeManager
@@ -1757,85 +1770,20 @@ ApplicationWindow {
         iface: "org.nemomobile.Route.Manager"
         signalsEnabled: true
 
-        // insert: [D] onAudioRouteChanged:1213 - DBus org.nemomobile.Route.Manager string=headphone, uint32=9
-        // insert: [D] onAudioRouteChanged:1213 - DBus org.nemomobile.Route.Manager string=bluetootha2dp, uint32=17
-        // remove: [D] onAudioRouteChanged:1213 - DBus org.nemomobile.Route.Manager string=speaker, uint32=5
-
-        // insert: [D] onAudioRouteChanged:1422 - DBus org.nemomobile.Route.Manager string=headset, uint32=10
-        // remove: [D] onAudioRouteChanged:1422 - DBus org.nemomobile.Route.Manager string=microphone, uint32=6
-
         signal audioRouteChanged(string s, int i)
-        onAudioRouteChanged: {
-            console.log("DBus org.nemomobile.Route.Manager string=" + s + ", uint32=" + i)
-            switch(i) {
-            case 5: // speaker
-                // if switched to speaker assume headset is disconnected and stop playing
-                if(audioOutputRoute !== 0)
-                    controller.pause()
-                audioOutputRoute = 0
-                break
-            case 9: // headphone
-                audioOutputRoute = 1
-                break
-            case 17: // bluetooth
-                audioOutputRoute = 2
-                break
-            }
-        }
+        onAudioRouteChanged: app.changeAudioRoute(s,i,false)
 
-        //
         function updateInfo() {
-            var output_device = ""
-            var output_device_mask = 0
-            var input_device = ""
-            var input_device_mask = 0
-            var features = 0
-
-            /* can't get correct type for 'features'
-            typedCall("GetAll", [{"type":"s", "value": output_device},
-                                 {"type":"u", "value": output_device_mask},
-                                 {"type":"s", "value": input_device},
-                                 {"type":"u", "value": input_device_mask},
-                                 {"type":"a(suu)", "value": features}],
-                      function(output_device, output_device_mask, input_device, input_device_mask, features) {
-                          console.log("routeManager: GetAll() succeeded info = " + info)
-                          console.log("  output_device: " + output_device)
-                          console.log("  output_device_mask: " + output_device_mask)
-                          console.log("  input_device: " + input_device)
-                          console.log("  input_device_mask: " + input_device_mask)
-                          console.log("  features: " + features)
-                      },
-                      function() {
-                          console.log("routeManager: GetAll() failed")
-                      })*/
-
-            typedCall("ActiveRoutes", [{"type":"s", "value": output_device},
-                                       {"type":"u", "value": output_device_mask},
-                                       {"type":"s", "value": input_device},
-                                       {"type":"u", "value": input_device_mask}],
-                      function(output_device, output_device_mask, input_device, input_device_mask) {
-                          console.log("RouteManager.ActiveRoutes() results:")
-                          console.log("  output_device: " + output_device)
-                          console.log("  output_device_mask: " + output_device_mask)
-                          console.log("  input_device: " + input_device)
-                          console.log("  input_device_mask: " + input_device_mask)
-                          switch(output_device_mask) {
-                          case 5: // speaker
-                              audioOutputRoute = 0
-                              break
-                          case 9: // headphone
-                              audioOutputRoute = 1
-                              break
-                          case 17: // bluetooth
-                              audioOutputRoute = 2
-                              break
-                          }
-                      },
-                      function() {
-                          console.log("RouteManager.ActiveRoutes() failed")
-                      })
+            var revision = app.audioRouteRevision
+            // ActiveRoutes has output parameters; no placeholder input values
+            // are needed. A late initial reply must not undo a newer signal.
+            typedCall("ActiveRoutes", [], function(output,mask) {
+                if (revision === app.audioRouteRevision) app.changeAudioRoute(output,mask,true)
+            }, function() {
+                // Live route signals still work if this interface/version
+                // does not provide an initial route query.
+            })
         }
-
         Component.onCompleted: updateInfo()
     }
 
@@ -1913,9 +1861,20 @@ ApplicationWindow {
                         librespot.stop()
                 }*/
                 initialNetworkStateKnown = true
-                startSpotify()
+                if (useSoloist && app.hasValidToken) {
+                    controller.refreshPlaybackState()
+                    controller.reloadDevices()
+                } else startSpotify()
                 break
             case Util.NetworkState.Disconnected:
+                // Do not quit or stop the systemd receiver during a Wi-Fi/mobile
+                // handover. Local controls and existing buffered playback
+                // remain available; Web API polling waits for connectivity.
+                if (useSoloist) {
+                    if (initialNetworkStateKnown && Qt.application.active)
+                        showErrorMessage(null,qsTr("Network disconnected. Soloist will remain running."))
+                    break
+                }
                 // stop controller from querying Spotify servers
                 // stop Librespot? does systemd take care of that?
                 // or just quit?
