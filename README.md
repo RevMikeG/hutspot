@@ -10,6 +10,18 @@ or control playback on a Spotify Connect device.
 
 Hutspot Solo 1.5.0 is the first full release of the standalone application. Install the RPM matching your device from the Releases tab when available. See the [installation guide](docs/installation.md) for architecture-specific requirements and the [release notes](CHANGELOG.md) for the full feature summary.
 
+## Screenshots
+
+| Playing | New releases | Playlists | Audiobooks & podcasts |
+| :---: | :---: | :---: | :---: |
+| [<img src="screenshots/playing.webp" width="200" alt="Playing screen">](screenshots/playing.webp) | [<img src="screenshots/new-releases.webp" width="200" alt="New releases">](screenshots/new-releases.webp) | [<img src="screenshots/playlists.webp" width="200" alt="My Playlists">](screenshots/playlists.webp) | [<img src="screenshots/audiobooks-podcasts.webp" width="200" alt="Audiobook search">](screenshots/audiobooks-podcasts.webp) |
+
+| Main menu | Devices | Active app cover | Settings |
+| :---: | :---: | :---: | :---: |
+| [<img src="screenshots/main-menu.webp" width="200" alt="Main menu">](screenshots/main-menu.webp) | [<img src="screenshots/devices.webp" width="200" alt="Spotify Connect devices">](screenshots/devices.webp) | [<img src="screenshots/app-cover.webp" width="200" alt="Sailfish active app cover">](screenshots/app-cover.webp) | [<img src="screenshots/settings.webp" width="200" alt="Soloist and media settings">](screenshots/settings.webp) |
+
+Personal playlist-owner and device names have been anonymised in the screenshots.
+
 ## Features
 
 - Search for tracks, albums, artists, playlists, podcasts and audiobooks.
