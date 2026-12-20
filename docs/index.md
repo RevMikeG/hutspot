@@ -3,65 +3,76 @@ title: Introduction
 nav_order: 1
 layout: default
 ---
-#  Welcome to the Hutspot Documentation
-Hutspot is a Spotify controller for Sailfish-OS. It uses the [Spotify web-api](https://developer.spotify.com/documentation/web-api/). Playing is done on an 'connect' device. It requires a premium Spotify account. 
 
-Main features:
+# Hutspot Solo
 
- * Browse Albums/Artists/Playlists
- * Search Albums/Artists/Playlists/Tracks
- * Support for Genres & Moods, New Releases, Featured Playlists and Recommendations
- * Follow/Unfollow, Save/Unsave
- * Discover and control Connect Devices
- * Control Play/Pause/Next/Previous/Volume/Shuffle/Replay/Seek
- * Create and Edit Playlists
- * Supports local Librespot service
- * Supports Mpris and Media Keys
+Hutspot Solo is an independent Spotify client for Sailfish OS,
+developed from the original Hutspot project.
 
-It does not support saving tracks nor offline playing
+It supports music, podcasts and audiobooks through Spotify
+Connect and the separately installed Spotify Soloist receiver.
 
-### Librespot on Sailfish
-Playing music on your phone can be done using [Librespot](https://github.com/librespot-org/), an open source Spotify player. 
-Hutspot has some options in it's Settings page to integrate the Librespot service. For example Start/Stop and Register Credentials.
+## Features
 
-### Development
-Sources of Hutspot can be found on [github](https://github.com/sailfish-spotify/hutspot).
-Development is done using the Sailfish OS IDE. Most sources are QML and Javascript. Some part is done in C++.
+- Music, podcast and audiobook search.
+- Unified Spotify library.
+- Playlist creation and management.
+- Local and remote Spotify Connect playback.
+- Spotify Soloist installation and maintenance.
+- Playback controls, seeking, shuffle and repeat.
+- Continue listening with Spotify resume metadata.
+- Automatic audiobook chapter advancement.
+- Persistent playback queue.
+- Timed and end-of-item sleep timers.
+- Docked mini-player and configurable navigation.
 
-Please report any problems or requests in the [Github Issue Tracker](https://github.com/sailfish-spotify/hutspot/issues)
+A Spotify Premium account and appropriate API permissions
+are required. Content availability depends on Spotify,
+the account and the selected playback device.
 
-### Translations
+Hutspot Solo does not download Spotify content for offline
+playback and is not an official Spotify application.
 
-Translations are welcome. Either through a Pull-Request or using [Transifex](https://www.transifex.com/sailfish-spotify/hutspot/dashboard/).
+## Documentation
 
-Current translations:
+- [Installation](installation.md)
+- [Spotify authentication](authentication.md)
+- [Using Hutspot Solo](usage.md)
+- [Soloist setup and maintenance](soloist.md)
+- [Troubleshooting](troubleshooting.md)
 
-  * Chinese (zh)
-  * Finnish (fi)
-  * German (de)
-  * Italian (it)
-  * Swedish (sv)
+## Development
 
-### Thanks
- * Spotify for web api
- * JMPerez for [spotify-web-api-js](https://github.com/JMPerez/spotify-web-api-js)
- * pipacs for [O2](https://github.com/pipacs/o2)
- * Nathan Osman: [qmdnsengine](https://github.com/nitroshare/qmdnsengine)
- * kimmoli: IconProvider & MultiItemPicker
- * leszek: DevicePixelRatioHack
- * librespot-org for [Librespot](https://github.com/librespot-org/librespot)
- * dtcooper for [raspotify](https://github.com/dtcooper/raspotify)
- * sfietkonstantin for rust and cargo on OBS
+Source code and issue reporting:
 
-### License
-O2 and spotify-web-api-js have their own license. For Hutspot it is MIT.
+https://github.com/RevMikeG/hutspot
 
-Hutspot is being built on [OBS](http://repo.merproject.org/obs/home:/wdehoog:/hutspot/sailfish_latest_armv7hl/). See [Installation](/installation) on how to install it.
+The application is written primarily in QML, JavaScript
+and C++, using the Sailfish OS SDK.
 
-Due to the issues with detecting Spotify capable players this app is not 'plug and play'. Don't use it unless you are willing to mess around.
+## Acknowledgements
 
-### Donations
-Sorry but we do not accept any donations. We do appreciate the gesture but it is a hobby that we are able to do because others are investing their time as well.
+Hutspot Solo builds upon the work of the original
+[Hutspot project](https://github.com/sailfish-spotify/hutspot)
+and its contributors.
 
-If someone wants to show appreciation for our work by a donation then we suggest to help support openrepos.net.
+Thanks to:
 
+- Spotify for the Web API and Soloist.
+- JMPerez for spotify-web-api-js.
+- pipacs for O2.
+- Nathan Osman for qmdnsengine.
+- kimmoli for IconProvider and MultiItemPicker.
+- leszek for DevicePixelRatioHack.
+- The librespot contributors.
+- dtcooper for raspotify.
+- sfietkonstantin for Rust and Cargo work on OBS.
+- All original Hutspot translators and contributors.
+
+## Licence
+
+Hutspot Solo retains the original MIT licence.
+Third-party components retain their respective licences.
+
+Spotify Soloist is distributed separately by Spotify
+and is not included in Hutspot Solo.

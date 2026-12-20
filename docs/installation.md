@@ -3,55 +3,83 @@ title: Installation
 nav_order: 2
 layout: default
 ---
-### Installation
 
-Hutspot is available on [openrepos.net](https://openrepos.net/content/wdehoog/hutspot) and can also be downloaded from [OBS]( https://api.merproject.org/package/binaries/home:wdehoog:hutspot/hutspot?repository=sailfish_latest_armv7hl). 
+# Installation
 
-Stable versions are put on openrepos.net. Development versions are available on the OBS repository. 
+## Requirements
 
-### Install from rpm file
-Download the latest rpm and install it for example with:
+- A compatible Sailfish OS device.
+- A Spotify Premium account.
+- Spotify Web API access.
+- An available Spotify Connect receiver or a compatible
+  local Spotify Soloist installation.
 
-```
-curl http://repo.merproject.org/obs/home:/wdehoog:/hutspot/sailfish_latest_armv7hl/armv7hl/hutspot-<version>.armv7hl.rpm -o hutspot-<version>.armv7hl.rpm
+## Installing an RPM
 
-devel-su pkcon install-local hutspot-<version>.armv7hl.rpm
-```
+Obtain the appropriate RPM from the project repository
+or build it using the Sailfish OS SDK.
 
+Check your device architecture:
 
-### Install from repository
-To add this repository:
-
-```
-devel-su ssu ar wdehoog-hutspot http://repo.merproject.org/obs/home:/wdehoog:/hutspot/sailfish_latest_armv7hl/
-```
-
-Then install with
-
-```
-devel-su pkcon refresh wdehoog-hutspot
-devel-su pkcon install hutspot
+```sh
+uname -m
 ```
 
-### Uninstall
+Install the appropriate package, replacing the filename
+with the downloaded RPM:
 
+```sh
+devel-su pkcon install-local hutspot-1.2.0-1.aarch64.rpm
 ```
+
+## Upgrading
+
+Install the new RPM over the existing installation.
+
+Hutspot Solo retains the original technical identifiers:
+
+- Package: hutspot
+- Executable: hutspot
+- Configuration namespace: /hutspot
+- Qt settings: wdehoog/hutspot
+- Soloist service: hutspot-soloist.service
+
+The existing settings and receiver configuration do not
+require migration for the current compatibility release.
+
+Do not uninstall the existing application simply to upgrade.
+
+## Building from source
+
+On a host with the Sailfish OS SDK installed:
+
+```sh
+git clone --branch soloist-playback \
+    https://github.com/RevMikeG/hutspot.git hutspot-soloist
+
+cd hutspot-soloist
+
+sfdk config target=SailfishOS-5.1.0.11-aarch64
+sfdk build
+```
+
+Select the SDK target appropriate to your device.
+
+The resulting RPM is available in the RPMS directory.
+
+## First launch
+
+1. Open Hutspot Solo.
+2. Configure [Spotify authentication](authentication.md).
+3. Select an available Spotify Connect device.
+4. For playback on the phone, follow the
+   [Soloist setup guide](soloist.md).
+
+## Uninstalling
+
+```sh
 devel-su pkcon remove hutspot
 ```
 
-Remove the repository
-```
-devel-su ssu dr wdehoog-hutspot
-devel-su ssu rr wdehoog-hutspot
-```
-
-### Stored data
-Application Settings are saved in ```.config/``` and can be manipulated using dconf (```dconf list /hutspot/```).
-
-Some components store info in various places. See ```.local/share/wdehoog/hutspot/``` and ```.cache/wdehoog/hutspot``` 
-
-Librespot uses ```.cache/librespot``` to store various files.
-
-### Build it yourself
-See the repository at [github](https://github.com/sailfish-spotify/hutspot).
-
+The separately installed Soloist receiver and user-local
+configuration may remain after uninstalling the application.
