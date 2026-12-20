@@ -22,6 +22,10 @@ function normalize(raw, fallbackKind) {
     var parentKind = item.show || item.audiobook || {}
     var duration = Math.max(0, Number(item.duration_ms) || 0)
     var point = item.resume_point || {}
+    // A reported zero or fully-played state is meaningful; distinguish it
+    // from absent metadata (e.g. missing user-read-playback-position scope).
+    var resumeKnown = (typeof point.resume_position_ms === "number" && isFinite(point.resume_position_ms) &&
+        point.resume_position_ms >= 0) || point.fully_played === true
     var resume = point.fully_played ? 0 : Math.max(0, Number(point.resume_position_ms) || 0)
     if (duration && resume >= duration) resume = 0
     var image = item.images && item.images[0] || parentKind.images && parentKind.images[0]
@@ -34,9 +38,13 @@ function normalize(raw, fallbackKind) {
         subtitle: names(item.authors) || item.publisher || parentKind.name || "",
         description: item.description || "",
         imageUrl: image && image.url || "", uri: uri, externalUrl: link,
-        duration: duration, resume: resume, completed: point.fully_played === true,
+        duration: duration, resume: resume, resumeKnown: resumeKnown, resumeSource: resumeKnown ? "spotify" : "none",
+        completed: point.fully_played === true,
         playable: item.is_playable !== false && !(item.restrictions && item.restrictions.reason),
-        chapterNumber: Number(item.chapter_number) || 0
+        chapterNumber: Number(item.chapter_number) || 0,
+        parentId: parentKind.id || "", parentKind: item.audiobook ? "audiobook" : item.show ? "show" : "",
+        parentTitle: parentKind.name || "", parentImage: parentKind.images && parentKind.images[0] ? parentKind.images[0].url : "",
+        chapterIndex: item.chapter_number > 0 ? Number(item.chapter_number) - 1 : -1
     }
 }
 
@@ -86,3 +94,4 @@ function isSoloistPlaying(state, uri) {
     return !!(state && state.type === "playback_state" && state.item &&
         state.item.uri === uri && state.status === "playing" && state.is_active === true)
 }
+

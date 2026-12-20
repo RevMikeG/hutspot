@@ -207,3 +207,43 @@ If the RPM's helper scripts are missing, the page reports that explicitly;
 normal playback is not affected. The key-entry field intentionally remains
 blank when a key is already configured. Do not enter it again unless you
 want to replace it. My Playlists is available directly from the main menu.
+
+## Listening experience (0.9.0-1)
+
+- Spotify's `resume_point` (including zero and `fully_played`) is authoritative.
+  Hutspot fetches fresh chapter or episode metadata before resuming and uses
+  the Spotify audiobook chapter list to locate the partially played chapter
+  or first unfinished chapter. The existing `user-read-playback-position`
+  scope is required; sign in again if the grant is missing.
+- Hutspot saves confirmed local episode/chapter playback positions per Spotify
+  account, including pauses and app shutdown, as a fallback only when Spotify
+  provides no resume metadata. The detail page indicates the source. Cross-device
+  progress depends on the position Spotify reports; local observations are not
+  written to Spotify as resume metadata.
+- From an audiobook's page, **Continue audiobook** uses the above chapter
+  selection. Opening a chapter or episode defaults to resuming; **Play from
+  beginning** is explicit.
+- When a chapter started through the audiobook page finishes naturally,
+  Hutspot looks up the next chapter using the Web API and starts it, provided
+  local playback is still selected and the user has not paused or switched.
+  This works while Hutspot is running, including when minimized, requires
+  an available Web API connection and entitlement, and stops at the final
+  chapter. If the receiver already started the next chapter, do not restart it.
+- Main menu → **Continue listening** lists recent unfinished local spoken
+  audio. Main menu or Playing pulley → **Playback queue** shows the
+  Hutspot-managed queue and the read-only receiver queue. Long-press a
+  track/chapter to add it or choose Play next; queued items may be reordered
+  and removed. The Hutspot queue is session-local and takes priority at
+  natural end-of-item transitions while the application is running.
+  The receiver's own queue is independent and isn't rewritten or cleared.
+- The Playing pulley also offers **Sleep timer** (15–90 minutes). It pauses
+  the selected device if the app is still running at the deadline. An
+  explicit pause cancels any in-flight automatic chapter selection.
+- Playback speed is not implemented: Spotify's documented Soloist commands
+  expose no speed setter. The local add-to-queue command accepts only music
+  tracks; the separate Hutspot queue is how spoken items and reordering are
+  supported without pretending to edit Spotify's own queue.
+
+Run `node tests/listening-state.test.js` for the progress, sequencing and
+queue regression checks. Actual playback timing, background execution and
+chapter entitlement need device testing.

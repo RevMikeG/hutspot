@@ -3,6 +3,7 @@ import Sailfish.Silica 1.0
 import "../components"
 import "../Spotify.js" as Spotify
 import "../SpokenAudio.js" as Spoken
+import "../ListeningState.js" as Listen
 import "../Util.js" as Util
 
 Page {
@@ -27,6 +28,7 @@ Page {
     property int generation: 0
     property string feedback: ""
     readonly property bool localPlayback: app.useSoloist
+    readonly property var resumeInfo: detail && !isCollection ? app.listening.resumeEntry(entry) : null
     readonly property bool currentLocalItem: localPlayback && detail && !isCollection &&
         app.controller.localTransport && app.controller.playbackState.item &&
         app.controller.playbackState.item.uri === entry.uri
@@ -76,6 +78,8 @@ Page {
             }
             for (var i = 0; i < data.items.length; ++i) {
                 var row = Spoken.normalize(data.items[i], fallbackKind)
+                if (row && isCollection) row = Listen.withParent(row, entry, offset + i)
+                if (row) row = app.listening.resumeEntry(row)
                 if (row) results.append({payload: JSON.stringify(row), heading: row.title,
                     subheading: row.subtitle, artwork: row.imageUrl, durationLabel: row.duration ? Spoken.durationText(row.duration) : "",
                     positionLabel: row.completed ? qsTr("Finished") : row.resume ? qsTr("Resume at %1").arg(Spoken.durationText(row.resume)) : "",
@@ -96,7 +100,7 @@ Page {
         Spotify.getSpokenDetails(entry.kind, entry.itemId, function(error, data) {
             detailBusy = false
             var updated = data ? Spoken.normalize(data, entry.kind) : null
-            if (updated) entry = updated
+            if (updated) entry = app.listening.resumeEntry(Listen.refreshed(entry, updated))
         })
         if (canSave) {
             Spotify.spokenLibraryContains(entry.uri, function(error, data) {
@@ -135,7 +139,7 @@ Page {
 
     function playEntry(resume, local) {
         if (!app.hasValidToken || !detail || busy || detailBusy) return
-        var item = entry
+        var item = app.listening.resumeEntry(entry)
         var options = Spoken.playbackOptions(item, null, resume)
         if (!options) {
             feedback = qsTr("This item is unavailable for playback.")
@@ -144,13 +148,10 @@ Page {
         busy = true
         feedback = ""
         if (local) {
-            app.soloist.playSpoken(item.uri, options.position_ms, function(error) {
+            app.listening.playSpoken(item, resume, function(error) {
                 busy = false
                 if (error) feedback = error
                 else {
-                    app.controller.selectLocalPlayback(item)
-                    if (app.soloist.snapshot)
-                        app.controller.updateLocalState(app.soloist.snapshot)
                     feedback = qsTr("Playing on Jolla (Soloist).")
                     app.controller.delayedRefreshPlaybackState()
                 }
@@ -159,31 +160,38 @@ Page {
         }
 
         // Resolve a fresh Connect device rather than reusing a possibly stale ID.
-        Spotify.getMyDevices(function(error, data) {
-            if (error) {
-                busy = false
-                feedback = qsTr("Could not refresh playback devices.") + " " + errorMessage(error)
-                return
-            }
-            var device = Spoken.resolveDevice(data && data.devices,
-                app.deviceId.value, app.deviceName.value)
-            if (!device) {
-                busy = false
-                feedback = qsTr("No available selected device. Open Devices and select a Spotify Connect device.")
-                return
-            }
-            options.device_id = device.id
-            Spotify.play(options, function(playError) {
-                busy = false
-                if (playError) {
-                    feedback = errorMessage(playError) + " " +
-                        qsTr("Spotify Web API playback of episodes and chapters is not guaranteed. Choose a compatible device, use Soloist on Jolla, or open this item in Spotify.")
-                } else {
-                    feedback = qsTr("Playback requested on your Spotify Connect device.")
-                    app.controller.delayedRefreshPlaybackState()
+        app.listening.userSelection()
+        function playOnDevice(fresh) {
+            options = Spoken.playbackOptions(fresh, null, resume)
+            if (!options) { busy = false; feedback = qsTr("This item is unavailable for playback."); return }
+            Spotify.getMyDevices(function(error, data) {
+                if (error) {
+                    busy = false
+                    feedback = qsTr("Could not refresh playback devices.") + " " + errorMessage(error)
+                    return
                 }
+                var device = Spoken.resolveDevice(data && data.devices,
+                    app.deviceId.value, app.deviceName.value)
+                if (!device) {
+                    busy = false
+                    feedback = qsTr("No available selected device. Open Devices and select a Spotify Connect device.")
+                    return
+                }
+                options.device_id = device.id
+                Spotify.play(options, function(playError) {
+                    busy = false
+                    if (playError) {
+                        feedback = errorMessage(playError) + " " +
+                            qsTr("Spotify Web API playback of episodes and chapters is not guaranteed. Choose a compatible device, use Soloist on Jolla, or open this item in Spotify.")
+                    } else {
+                        feedback = qsTr("Playback requested on your Spotify Connect device.")
+                        app.controller.delayedRefreshPlaybackState()
+                    }
+                })
             })
-        })
+        }
+        if (resume) app.listening.freshResume(item, playOnDevice)
+        else playOnDevice(item)
     }
 
     Connections {
@@ -332,17 +340,46 @@ Page {
                 font.pixelSize: Theme.fontSizeSmall
             }
             Button {
+                visible: detail && entry.kind === "audiobook" && localPlayback
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: !busy && !app.listening.transitioning && app.hasValidToken
+                text: qsTr("Continue audiobook")
+                onClicked: {
+                    busy = true
+                    app.listening.playBook(entry, function(error) {
+                        busy = false
+                        feedback = error || qsTr("Playing on Jolla (Soloist).")
+                    })
+                }
+            }
+            Label {
+                visible: detail && !isCollection && resumeInfo && (resumeInfo.resumeSource === "spotify" || resumeInfo.resumeSource === "local") && !detailBusy
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                text: resumeInfo && resumeInfo.resumeSource === "spotify" ? qsTr("Resume position from Spotify") : qsTr("Spotify position unavailable — using local progress")
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeSmall
+                wrapMode: Text.WordWrap
+            }
+            Button {
                 visible: detail && !isCollection
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: currentLocalItem ?
                     (app.controller.playbackState.is_playing ? qsTr("Pause") : qsTr("Resume")) : localPlayback ?
-                    (detail && entry.resume > 0 ? qsTr("Resume on Jolla at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play on Jolla (Soloist)")) :
-                    (detail && entry.resume > 0 ? qsTr("Resume at %1").arg(Spoken.durationText(entry.resume)) : qsTr("Play"))
+                    (resumeInfo && resumeInfo.resume > 0 ? qsTr("Resume on Jolla at %1").arg(Spoken.durationText(resumeInfo.resume)) : qsTr("Play on Jolla (Soloist)")) :
+                    (resumeInfo && resumeInfo.resume > 0 ? qsTr("Resume at %1").arg(Spoken.durationText(resumeInfo.resume)) : qsTr("Play"))
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy && entry.uri.length > 0
                 onClicked: {
                     if (currentLocalItem) app.controller.playPause()
                     else playEntry(true, localPlayback)
                 }
+            }
+            Button {
+                visible: detail && !isCollection && localPlayback
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Add to Hutspot queue")
+                enabled: entry.playable
+                onClicked: app.listening.enqueue(app.listening.resumeEntry(entry), false)
             }
             SoloistVolume {
                 visible: detail && !isCollection && app.useSoloist && app.soloist.serviceRunning
@@ -354,7 +391,7 @@ Page {
                 onClicked: app.showPage("PlayingPage")
             }
             Button {
-                visible: detail && !isCollection && entry.resume > 0
+                visible: detail && !isCollection && resumeInfo && resumeInfo.resume > 0
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Play from beginning")
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy
@@ -429,6 +466,18 @@ Page {
                     truncationMode: TruncationMode.Fade
                 }
             }
+            menu: ContextMenu {
+                MenuItem {
+                    text: qsTr("Play next")
+                    visible: detail && isCollection
+                    onClicked: app.listening.enqueue(JSON.parse(payload), true)
+                }
+                MenuItem {
+                    text: qsTr("Add to Hutspot queue")
+                    visible: detail && isCollection
+                    onClicked: app.listening.enqueue(JSON.parse(payload), false)
+                }
+            }
             onClicked: app.pushPage(Util.HutspotPage.SpokenAudio, {entry: JSON.parse(payload)})
         }
 
@@ -459,3 +508,4 @@ Page {
         if (detail) refreshDetails()
     }
 }
+

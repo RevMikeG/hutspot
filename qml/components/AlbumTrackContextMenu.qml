@@ -40,14 +40,20 @@ ContextMenu {
 
     MenuItem {
         visible: enableQueueItems
-        text: qsTr("Add to Queue")
-        onClicked: app.queue.addToQueue(item)
+        text: qsTr("Add to queue")
+        onClicked: {
+            if (app.useSoloist) app.listening.enqueue(item, false)
+            else app.queue.addToQueue(item)
+        }
     }
 
     MenuItem {
         visible: enableQueueItems
-        text: qsTr("Replace Queue")
-        onClicked: app.queue.replaceQueueWith([item.uri])
+        text: app.useSoloist ? qsTr("Play next") : qsTr("Replace queue")
+        onClicked: {
+            if (app.useSoloist) app.listening.enqueue(item, true)
+            else app.queue.replaceQueueWith([item.uri])
+        }
     }
 
     MenuItem {
@@ -56,3 +62,4 @@ ContextMenu {
     }
 
 }
+

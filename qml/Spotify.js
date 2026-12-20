@@ -1367,6 +1367,10 @@ function getAvailableGenreSeeds(callback) {
  * one is the error object (null if no error), and the second is the value if the request succeeded.
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
+function getPlaybackQueue(callback) {
+    return _performRequest({url: _baseUri + '/me/player/queue'}, callback)
+}
+
 function getMyDevices(callback) {
   var requestData = {
     url: _baseUri + '/me/player/devices'

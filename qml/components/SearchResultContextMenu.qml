@@ -74,9 +74,20 @@ ContextMenu {
         onClicked: app.addToPlaylist(item)
     }
     MenuItem {
+        visible: app.useSoloist && type === Util.SpotifyItemType.Track && Util.isTrackPlayable(item)
+        text: qsTr("Play next")
+        onClicked: app.listening.enqueue(item, true)
+    }
+    MenuItem {
+        visible: app.useSoloist && type === Util.SpotifyItemType.Track && Util.isTrackPlayable(item)
+        text: qsTr("Add to Hutspot queue")
+        onClicked: app.listening.enqueue(item, false)
+    }
+    MenuItem {
         enabled: type === Util.SpotifyItemType.Playlist
         visible: enabled
         text: qsTr("Use as Seeds for Recommendations")
         onClicked: app.useAsSeeds(item)
     }
 }
+

@@ -32,6 +32,8 @@ ApplicationWindow {
         return false
     }
 
+    property alias listening: listening
+    ListeningController { id: listening }
     property alias controller: spotifyController
     SpotifyController {
         id: spotifyController
@@ -128,6 +130,7 @@ ApplicationWindow {
             return
         if (playback_backend.value === backend)
             return
+        listening.userSelection()
         var wasSoloist = useSoloist
         playback_backend.value = backend
         playback_backend.sync()
@@ -148,6 +151,7 @@ ApplicationWindow {
     }
 
     function stopManagedPlayback() {
+        listening.saveCurrent()
         if (!start_stop_librespot.value)
             return
         if (useSoloist) {
@@ -341,6 +345,15 @@ ApplicationWindow {
         case Util.HutspotMenuItem.ShowNewReleasePage:
             app.showPage('NewReleasePage')
             break
+        case Util.HutspotMenuItem.ShowContinueListeningPage:
+            pageStack.push(Qt.resolvedUrl("pages/ContinueListening.qml"))
+            break
+        case Util.HutspotMenuItem.ShowQueuePage:
+            pageStack.push(Qt.resolvedUrl("pages/PlaybackQueue.qml"))
+            break
+        case Util.HutspotMenuItem.ShowSleepTimerPage:
+            pageStack.push(Qt.resolvedUrl("pages/SleepTimer.qml"))
+            break
         case Util.HutspotMenuItem.ShowPlaylistsPage:
             app.showPage('PlaylistsPage')
             break
@@ -442,6 +455,7 @@ ApplicationWindow {
     }
 
     function setDevice(id, name, callback) {
+        listening.userSelection()
         var newId = id
         var newName = name
         Spotify.transferMyPlayback([id],{}, function(error, data) {

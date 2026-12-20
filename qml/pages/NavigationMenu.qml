@@ -31,6 +31,14 @@ Page {
                           name: qsTr("New & Featured"),
                           icon: "image://theme/icon-m-health"
                          })
+        menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowContinueListeningPage,
+                          name: qsTr("Continue listening"),
+                          icon: "image://theme/icon-m-backup"
+                         })
+        menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowQueuePage,
+                          name: qsTr("Playback queue"),
+                          icon: "image://theme/icon-m-music"
+                         })
         menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowPlaylistsPage,
                           name: qsTr("My Playlists"),
                           icon: "image://theme/icon-m-music"

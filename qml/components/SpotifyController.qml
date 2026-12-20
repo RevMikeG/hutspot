@@ -216,6 +216,7 @@ Item {
         var value = Math.max(0, Math.floor(Number(position) || 0))
         if (duration > 0) value = Math.min(value, duration)
         if (localTransport) {
+            app.listening.userSeek()
             var sequence = ++localSeekSerial
             pendingLocalSeek = {uri: playbackState.item && playbackState.item.uri,
                                 position: value, until: Date.now() + 8000}
@@ -340,7 +341,11 @@ Item {
     }
 
     function next(callback) {
-        if (localTransport) { runLocal(["next"], callback); return }
+        if (localTransport) {
+            if (app.listening.nextRequested()) { if (callback) callback(null); return }
+            runLocal(["next"], callback)
+            return
+        }
         // TODO: use playback queue to find out what happens next!
         // exciting!
         Spotify.skipToNext(playbackOptions(), function(error, data) {
@@ -351,6 +356,7 @@ Item {
     }
 
     function previous(callback) {
+        if (localTransport) app.listening.userSelection()
         if (localTransport) { runLocal(["prev"], callback); return }
         Spotify.skipToPrevious(playbackOptions(), function(error, data) {
             if (callback)
@@ -360,6 +366,7 @@ Item {
     }
 
     function play(callback) {
+        if (localTransport) app.listening.resumeRequested()
         if (localTransport) {
             runLocal(["play"], callback, function() { playbackState.is_playing = true })
             return
@@ -378,6 +385,7 @@ Item {
     }
 
     function pause(callback) {
+        if (localTransport) app.listening.pauseRequested()
         if (localTransport) {
             runLocal(["pause"], callback, function() { playbackState.is_playing = false })
             return
@@ -503,6 +511,7 @@ Item {
     }
 
     function playTrack(track) {
+        app.listening.userSelection()
         Spotify.play({
             'device_id': getDeviceId(),
             'uris': [track.uri]
@@ -516,6 +525,7 @@ Item {
     }
 
     function playContext(context) {
+        app.listening.userSelection()
         var options = {
             'device_id': getDeviceId(),
             'context_uri': context.uri
@@ -529,6 +539,7 @@ Item {
     }
 
     function playTrackInContext(track, context, position) {
+        app.listening.userSelection()
         // does not work for some tracks.
         if (getDeviceId() || playbackState.device) {
             Spotify.play({

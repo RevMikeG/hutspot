@@ -54,7 +54,7 @@ Page {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeLarge
-                        text: "hutspot 0.8-8"
+                        text: "hutspot 0.9.0-1"
                     }
 
                     Label {

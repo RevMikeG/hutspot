@@ -1,0 +1,177 @@
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const vm = require('node:vm')
+function load(file) {
+    const ctx = vm.createContext({console})
+    vm.runInContext(fs.readFileSync(file,'utf8').replace(/^\.pragma library\s*/m,''),ctx)
+    return ctx
+}
+const L = load('qml/ListeningState.js')
+const S = load('qml/SpokenAudio.js')
+const Local = load('qml/SoloistState.js')
+const book = {itemId:'Book',kind:'audiobook',title:'My book',imageUrl:'image'}
+const ch = i => L.withParent(S.normalize({id:'C'+i,type:'chapter',name:'Chapter '+i,
+    uri:'spotify:episode:C'+i,duration_ms:60000,chapter_number:i+1},'chapter'),book,i)
+const ep = S.normalize({id:'Episode',type:'episode',name:'Podcast episode',uri:'spotify:episode:Episode',
+    duration_ms:120000,resume_point:{resume_position_ms:2000}},'episode')
+let records = L.record({},ep,38000,false,1000)
+assert.equal(L.resume(ep, records).resume,2000)
+assert.equal(L.resume(ep, records).resumeSource,'spotify')
+const absent = S.normalize({id:'Episode',type:'episode',uri:'spotify:episode:Episode',duration_ms:120000},'episode')
+const zero = S.normalize({id:'Episode',type:'episode',uri:'spotify:episode:Episode',duration_ms:120000,resume_point:{resume_position_ms:0}},'episode')
+const finished = S.normalize({id:'Episode',type:'episode',uri:'spotify:episode:Episode',duration_ms:120000,resume_point:{fully_played:true,resume_position_ms:120000}},'episode')
+assert.equal(L.resume(absent, records).resume,38000)
+assert.equal(L.resume(absent, records).resumeSource,'local')
+assert.equal(L.resume(zero, records).resume,0)
+assert.equal(L.resume(finished, records).completed,true)
+assert.equal(L.resume(L.refreshed(ep,zero), records).resume,0)
+assert.equal(L.resume(L.refreshed(ep,absent), records).resume,2000)
+records = L.record(records,ch(0),45000,false,2000)
+assert.equal(L.lastForBook(records,'Book').entry.chapterIndex,0)
+assert.equal(L.resume(ch(0),records).resume,45000)
+records = L.record(records,ch(0),60000,true,3000)
+assert.equal(L.resume(ch(0),records).resume,0)
+assert.equal(L.lastForBook(records,'Book').completed,true)
+assert.equal(L.recent(records).length,2)
+const previous = {uri:ch(0).uri,status:'playing',duration:60000,position:59000,time:10000}
+assert.equal(L.ended(previous,{uri:'',status:'idle',position:0},11500,false),true)
+assert.equal(L.ended(previous,{uri:ch(0).uri,status:'paused',position:59000},11000,false),false)
+assert.equal(L.ended(previous,{uri:ch(0).uri,status:'paused',position:60000},11500,true),false)
+assert.equal(L.ended({...previous,position:30000},{uri:'',status:'idle',position:0},11500,false),false)
+assert.equal(L.ended(previous,{uri:ch(1).uri,status:'playing',position:500},11500,false),true)
+assert.equal(L.ended(previous,{uri:'',status:'idle',position:0},30000,false),false)
+assert.equal(L.position({status:'playing',position:{position_ms:10000,timestamp_ms:10000,speed:1}},120000,15000),15000)
+let q = L.queueAdd([],ep,false)
+q = L.queueAdd(q,ch(0),true)
+assert.equal(q[0].uri,ch(0).uri)
+q = L.queueMove(q,0,1)
+assert.equal(q[1].uri,ch(0).uri)
+
+// Run the top-level QML controller JavaScript functions in a simulated
+// receiver. This exercises the actual sequencing implementation, not just
+// the pure helper functions.
+const text = fs.readFileSync('qml/components/ListeningController.qml','utf8')
+const lines = text.split('\n')
+const functions = []
+for (let i=0; i<lines.length; ++i) {
+    if (!/^    function \w+\(/.test(lines[i])) continue
+    const start=i
+    if (!lines[i].trimEnd().endsWith('}')) while (++i<lines.length && lines[i] !== '    }') {}
+    functions.push(lines.slice(start,i+1).join('\n'))
+}
+const funcs = functions.join('\n')
+let now=10000, played=[], nextRequests=[], deferred=null, errors=[]
+const state = (entry,pos,status='playing',active=true) => ({
+    type:'playback_state', status, is_active:active,
+    item: entry ? {uri:entry.uri,entity_type:entry.kind,decorations:{identity:{name:entry.title},playback:{duration_ms:entry.duration}}}:null,
+    position:{position_ms:pos,timestamp_ms:now,speed:status==='playing'?1:0}
+})
+const app = {
+    id:'account',hasValidToken:true,useSoloist:true,
+    controller:{localSelected:true, selectedSpokenEntry:null, playbackState:{item:null}, pendingLocalSeek:null,
+        selectLocalPlayback(entry){this.selectedSpokenEntry=entry},delayedRefreshPlaybackState() {}},
+    soloist:{serviceRunning:true,spokenCallback:null,snapshot:null,
+        playSpoken(uri,pos,cb) {
+            played.push({uri,pos})
+            const entry = uri === ep.uri ? ep : [ch(0),ch(1),ch(2)].find(x=>x.uri===uri)
+            this.snapshot=state(entry,pos)
+            cb(null)
+        },
+        control(args,cb){played.push({uri:args[1]});cb(null)}},
+    showErrorMessage(_,err) {errors.push(err)}
+}
+let spotifyResume = undefined
+const Spotify = {getSpokenDetails(kind,id,cb){
+    const entry = id === ep.itemId ? ep : [ch(0),ch(1),ch(2)].find(x=>x.itemId===id)
+    cb(null,{id,type:kind,uri:entry.uri,name:entry.title,duration_ms:entry.duration,resume_point:spotifyResume})
+},getSpokenChildren(kind,id,options,cb){
+    nextRequests.push(options.offset)
+    const chapter = ch(options.offset)
+    cb(null,{items:[{id:chapter.itemId,type:'chapter',uri:chapter.uri,name:chapter.title,
+        chapter_number:chapter.chapterNumber,duration_ms:chapter.duration}],next:null})
+}}
+const ctx = vm.createContext({console, app, Spotify, Listen:L, Spoken:S, Local,
+    account:'account', records:{}, lastSample:null, activeEntry:null, pendingQueue:[],
+    transitioning:false,userPaused:false,suppressedUntil:0,lastWrite:0,serial:0,resumeGuard:null,
+    progressConfig:{value:'{}',sync(){}},qsTr:s=>s,Date:{now:()=>now}})
+vm.runInContext(funcs,ctx)
+ctx.records=L.record({},ch(0),28000,false,1)
+ctx.playSpoken(ch(0),true,err=>assert.equal(err,null))
+assert.deepEqual(played[0],{uri:ch(0).uri,pos:28000})
+now=20000
+ctx.observe(state(ch(0),59000))
+now=21500
+app.soloist.snapshot=state(null,0,'idle',false)
+ctx.observe(app.soloist.snapshot)
+assert.equal(ctx.records[ch(0).uri].completed,true)
+assert.equal(nextRequests.at(-1),1)
+assert.equal(played.at(-1).uri,ch(1).uri)
+assert.equal(ctx.records[ch(1).uri].entry.chapterIndex,1)
+now=30000
+ctx.observe(state(ch(1),44000))
+ctx.pauseRequested()
+now=31000
+ctx.observe(state(ch(1),45000,'paused'))
+assert.equal(ctx.records[ch(1).uri].position,45000)
+assert.equal(played.length,2)
+ctx.userSelection()
+ctx.playBook(book,err=>assert.equal(err,null))
+assert.equal(played.at(-1).pos,45000)
+ctx.userSelection()
+ctx.playSpoken(ep,true,err=>assert.equal(err,null))
+assert.equal(played.at(-1).pos,2000)
+now=50000
+ctx.observe(state(ep,35000))
+ctx.userSelection()
+spotifyResume={resume_position_ms:41000,fully_played:false}
+ctx.playSpoken(ep,true,err=>assert.equal(err,null))
+assert.equal(played.at(-1).pos,41000)
+ctx.userSelection()
+spotifyResume={resume_position_ms:0,fully_played:false}
+ctx.playSpoken(ep,true,err=>assert.equal(err,null))
+assert.equal(played.at(-1).pos,0)
+ctx.userSelection()
+spotifyResume=undefined
+// The chapter list identifies the partially played chapter, despite an older local bookmark.
+Spotify.getSpokenChildren=(kind,id,options,cb)=>cb(null,{items:[0,1,2].map(i=>({
+    id:'C'+i,type:'chapter',uri:'spotify:episode:C'+i,duration_ms:60000,
+    resume_point:{resume_position_ms:i===2?17000:0,fully_played:i===0}
+})),next:null})
+ctx.playBook(book,err=>assert.equal(err,null))
+assert.equal(played.at(-1).uri,ch(2).uri)
+assert.equal(played.at(-1).pos,17000)
+// Pausing during an asynchronous chapter fetch cancels advancement.
+ctx.userSelection()
+ctx.playSpoken(ch(0),false,err=>assert.equal(err,null))
+Spotify.getSpokenChildren=(kind,id,options,cb)=>{deferred=cb}
+now=60000
+ctx.observe(state(ch(0),59000))
+now=61500
+app.soloist.snapshot=state(null,0,'idle',false)
+ctx.observe(app.soloist.snapshot)
+assert.equal(ctx.transitioning,true)
+ctx.pauseRequested()
+let count=played.length
+deferred(null,{items:[{id:'C1',type:'chapter',uri:'spotify:episode:C1',duration_ms:60000}],next:null})
+assert.equal(played.length,count)
+assert.equal(ctx.transitioning,false)
+console.log('PASS: resume persistence, book continuation, natural chapter advancement, pause cancellation, and queue order')
+
+ctx.userSelection()
+ctx.pendingQueue=[]
+ctx.enqueue(ep,false)
+ctx.enqueue({id:'T1',type:'track',uri:'spotify:track:T1',name:'Track one'},true)
+ctx.moveQueue(0,1)
+assert.equal(ctx.pendingQueue[0].uri,ep.uri)
+ctx.advanceQueue()
+assert.equal(played.at(-1).uri,ep.uri)
+assert.equal(ctx.pendingQueue[0].uri,'spotify:track:T1')
+ctx.advanceQueue()
+assert.equal(played.at(-1).uri,'spotify:track:T1')
+assert.equal(ctx.pendingQueue.length,0)
+ctx.enqueue({id:'T2',type:'track',uri:'spotify:track:T2',name:'Track two'},true)
+app.soloist.control=(args,cb)=>cb('receiver error')
+ctx.advanceQueue()
+assert.equal(ctx.pendingQueue.length,1,'failed play retains queue item')
+assert.equal(ctx.transitioning,false)
+console.log('PASS: managed queue consumes successful items and retains failed items')

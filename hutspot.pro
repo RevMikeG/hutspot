@@ -52,6 +52,11 @@ DISTFILES += \
     qml/pages/Search.qml \
     qml/pages/SpokenAudio.qml \
     qml/SpokenAudio.js \
+    qml/ListeningState.js \
+    qml/components/ListeningController.qml \
+    qml/pages/ContinueListening.qml \
+    qml/pages/PlaybackQueue.qml \
+    qml/pages/SleepTimer.qml \
     qml/SearchCategory.js \
     qml/SoloistState.js \
     qml/components/SearchResultListItem.qml \

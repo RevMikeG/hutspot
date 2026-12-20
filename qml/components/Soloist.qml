@@ -129,6 +129,8 @@ Item {
     property string spokenUri: ""
     property int spokenPosition: 0
     property int pollAttempts: 0
+    property bool spokenSeekIssued: false
+    property int spokenSeekPolls: 0
     property var snapshot: null
     property bool localControlReady: false
     property var ctlQueue: []
@@ -247,6 +249,8 @@ Item {
         spokenUri = uri
         spokenPosition = Math.max(0, Math.floor(Number(position) || 0))
         pollAttempts = 0
+        spokenSeekIssued = false
+        spokenSeekPolls = 0
         runCtl(["play", uri], function(error) {
             if (!spokenCallback) return
             if (error) finishSpoken(error)
@@ -270,14 +274,23 @@ Item {
             if (!spokenCallback) return
             var state = rememberState(output)
             if (Spoken.isSoloistPlaying(state, spokenUri)) {
-                // Never seek until Soloist confirms the requested item is playing.
-                // Skip seeking if playback is already at the requested position.
-                if (state.position && Math.abs(state.position.position_ms - spokenPosition) < 1500) {
+                // Confirm the actual restored position, not merely a command
+                // acknowledgement. This prevents zero-position snapshots from
+                // replacing a stored resume point while the seek is applying.
+                var tolerance = spokenSeekIssued ? 3500 : 1500
+                if (state.position && Math.abs(state.position.position_ms - spokenPosition) < tolerance) {
                     finishSpoken("")
-                } else {
+                } else if (!spokenSeekIssued) {
+                    spokenSeekIssued = true
                     runCtl(["seek", String(spokenPosition)], function(seekError) {
-                        finishSpoken(seekError ? qsTr("Item started, but Soloist could not restore the requested position.") : "")
+                        if (!spokenCallback) return
+                        if (seekError) finishSpoken(qsTr("Item started, but Soloist could not restore the requested position."))
+                        else spokenPoll.restart()
                     })
+                } else if (++spokenSeekPolls < 8) {
+                    spokenPoll.restart()
+                } else {
+                    finishSpoken(qsTr("Soloist did not confirm the requested listening position."))
                 }
             } else if (++pollAttempts < 12) {
                 spokenPoll.restart()

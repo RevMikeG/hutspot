@@ -70,6 +70,14 @@ Page {
                     onClicked: app.openMainMenu()
                 }
                 MenuItem {
+                    text: qsTr("Playback queue")
+                    onClicked: app.doSelectedMenuItem(Util.HutspotMenuItem.ShowQueuePage)
+                }
+                MenuItem {
+                    text: app.listening.sleepSeconds > 0 ? qsTr("Sleep timer (%1 min)").arg(Math.ceil(app.listening.sleepSeconds / 60)) : qsTr("Sleep timer")
+                    onClicked: app.doSelectedMenuItem(Util.HutspotMenuItem.ShowSleepTimerPage)
+                }
+                MenuItem {
                     text: qsTr("Scroll to current Track")
                     onClicked: {
                         if(currentIndex == -1)
@@ -1053,3 +1061,4 @@ Page {
         }
     }
 }
+

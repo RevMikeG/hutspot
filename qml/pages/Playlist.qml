@@ -12,6 +12,7 @@ import Sailfish.Silica 1.0
 import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
+import "../SpokenAudio.js" as Spoken
 
 Page {
     id: playlistPage
@@ -166,6 +167,16 @@ Page {
                     text: qsTr("View album")
                     visible: !!item.album
                     onClicked: app.pushPage(Util.HutspotPage.Album, {album: item.album})
+                }
+                MenuItem {
+                    text: qsTr("Play next")
+                    visible: app.useSoloist
+                    onClicked: app.listening.enqueue(item, true)
+                }
+                MenuItem {
+                    text: qsTr("Add to Hutspot queue")
+                    visible: app.useSoloist
+                    onClicked: app.listening.enqueue(item, false)
                 }
                 MenuItem {
                     text: qsTr("Add to another playlist")
@@ -348,9 +359,8 @@ Page {
     function playRow(entry, position) {
         if (!entry.uri || !Util.isTrackPlayable(entry)) return
         if (entry.type === "episode" && app.controller.localSelected) {
-            app.soloist.playSpoken(entry.uri, 0, function(error) {
+            app.listening.playSpoken(Spoken.normalize(entry, "episode"), true, function(error) {
                 if (error) app.showErrorMessage(error, qsTr("Could not play episode"))
-                else app.controller.selectLocalPlayback(entry)
             })
         } else {
             app.controller.playTrackInContext(entry, playlist, position)
