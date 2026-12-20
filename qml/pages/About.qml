@@ -54,7 +54,7 @@ Page {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeLarge
-                        text: "Hutspot Solo 1.4.0-1"
+                        text: "Hutspot Solo 1.4.0-2"
                     }
 
                     Label {

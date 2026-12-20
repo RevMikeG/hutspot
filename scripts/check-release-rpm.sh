@@ -19,12 +19,12 @@ for pkg in "$@"; do
         /usr/share/hutspot/tools/maintain-soloist.sh; do
         printf '%s\n' "$files" | grep -Fxq "$required" || fail "Missing $required"
     done
-    for n in 86 108 128 256; do
+    for n in 86 108 128 172 256; do
         printf '%s\n' "$files" | grep -Fxq "/usr/share/icons/hicolor/${n}x${n}/apps/hutspot.png" ||
             fail "Missing ${n}px launcher icon"
     done
     for notice in LICENSE THIRD_PARTY_NOTICES.txt; do
-        printf '%s\n' "$files" | grep -Eq "/$notice$" || fail "Missing licence notice $notice"
+        printf '%s\n' "$files" | grep -Fxq "/usr/share/hutspot/licenses/$notice" || fail "Missing licence notice $notice"
     done
     if printf '%s\n' "$files" | grep -Eq '/(soloist|soloist\.exe|soloist\.env|credentials\.json|WebAuth\.qml|DevicePixelRatioHack\.js)$'; then
         fail "Contains an unexpected receiver executable, credential file or obsolete browser component"

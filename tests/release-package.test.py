@@ -17,7 +17,9 @@ assert "Hutspot Solo " + version in Path("qml/pages/About.qml").read_text()
 for dep in ("curl","amber-qml-plugin-mpris"):
     assert f"Requires:   {dep}" in spec
     assert f"- {dep}" in yaml
-assert "%license LICENSE THIRD_PARTY_NOTICES.txt" in spec
+assert "install -m 644 LICENSE THIRD_PARTY_NOTICES.txt %{buildroot}%{_datadir}/%{name}/licenses/" in spec
+assert "\n%{_bindir}/%{name}\n" in spec
+assert "install -m 755 scripts/maintain-soloist.sh scripts/setup-soloist.sh" in spec
 notices = Path("THIRD_PARTY_NOTICES.txt").read_text()
 for name in ("Nathan Osman", "Andre Somers", "Akos Polster", "José Manuel Pérez", "kimmoli", "Creative Commons"):
     assert name in notices
@@ -25,8 +27,8 @@ assert "Traceback" not in notices
 project = Path("hutspot.pro").read_text()
 assert "src/o2/" not in project
 assert "rpm/hutspot.changes.in" not in project
-assert "for size in 86 108 128 256; do" in spec
-for n in (86,108,128,256):
+assert "for size in 86 108 128 172 256; do" in spec
+for n in (86,108,128,172,256):
     assert f"icons/{n}x{n}/hutspot.png" in project
 assert not Path("qml/components/WebAuth.qml").exists()
 assert not Path("qml/components/DevicePixelRatioHack.js").exists()
@@ -35,7 +37,7 @@ assert not Path("qml/components/DevicePixelRatioHack.js").exists()
 svg = ET.parse("icons/hutspot-solo.svg").getroot()
 assert svg.attrib["viewBox"] == "0 0 86 86"
 assert "M84.277,0.3H43" in Path("icons/hutspot-solo.svg").read_text()
-for n in (86,108,128,256):
+for n in (86,108,128,172,256):
     data = Path(f"icons/{n}x{n}/hutspot.png").read_bytes()
     assert data.startswith(b"\x89PNG\r\n\x1a\n")
     assert struct.unpack(">IIBB",data[16:26]) == (n,n,8,6)

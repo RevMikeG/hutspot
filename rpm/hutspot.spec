@@ -14,7 +14,7 @@ Name:       hutspot
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
 Version:    1.4.0
-Release:    1
+Release:    2
 Group:      Applications/Multimedia
 License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
 URL:        https://github.com/RevMikeG/hutspot
@@ -34,8 +34,8 @@ BuildRequires:  qt5-qttools-linguist
 BuildRequires:  desktop-file-utils
 
 %description
-Hutspot Solo is an independent Spotify client for Sailfish OS, based on Hutspot.
-It supports the Spotify Web API, Connect and a separately installed Soloist receiver.
+Independent Spotify client for Sailfish OS, based on Hutspot.
+Supports the Spotify Web API, Connect and a separate Soloist receiver.
 
 
 %prep
@@ -64,11 +64,14 @@ rm -rf %{buildroot}
 # >> install post
 # Ensure the helpers are present even if qmake's install rules were skipped.
 install -d %{buildroot}%{_datadir}/%{name}/tools
-install -m 644 scripts/maintain-soloist.sh scripts/setup-soloist.sh %{buildroot}%{_datadir}/%{name}/tools/
+install -m 755 scripts/maintain-soloist.sh scripts/setup-soloist.sh %{buildroot}%{_datadir}/%{name}/tools/
 # Install each exact-size launcher export even if SDK rules omit a size.
-for size in 86 108 128 256; do
+for size in 86 108 128 172 256; do
     install -D -m 644 "icons/${size}x${size}/hutspot.png" "%{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/%{name}.png"
 done
+# Keep licence texts inside the application-owned data directory.
+install -d %{buildroot}%{_datadir}/%{name}/licenses
+install -m 644 LICENSE THIRD_PARTY_NOTICES.txt %{buildroot}%{_datadir}/%{name}/licenses/
 # << install post
 
 desktop-file-install --delete-original       \
@@ -77,11 +80,13 @@ desktop-file-install --delete-original       \
 
 %files
 %defattr(-,root,root,-)
-%{_bindir}
+%{_bindir}/%{name}
 %{_datadir}/%{name}
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 # >> files
-%license LICENSE THIRD_PARTY_NOTICES.txt
 # << files
 
+%changelog
+* Sun Dec 20 2026 Hutspot Solo contributors - 1.4.0-2
+- Correct launcher icon sizes and application-owned packaging paths.
