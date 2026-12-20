@@ -2,6 +2,7 @@
 #include <QCryptographicHash>
 #include <QFile>
 #include <QRegularExpression>
+#include <QStringList>
 
 namespace {
 const char acceptanceKey[] = "hutspot-legal/acceptedAgreement";
@@ -23,12 +24,51 @@ QString readableText(const QByteArray &data)
         const int end = text.indexOf(QStringLiteral("\n---\n"), 4);
         if (end >= 0) text.remove(0, end + 5);
     }
-    text.remove(QRegularExpression(QStringLiteral("(?m)^#{1,6} +")));
-    text.replace(QRegularExpression(QStringLiteral("\\[([^\\]\\n]+)\\]\\(([^)\\n]+)\\)")),
-                 QStringLiteral("\\1 (\\2)"));
-    text.remove(QStringLiteral("**"));
-    text.remove(QRegularExpression(QStringLiteral("(?m)^```[^\\n]*\\n?")));
-    return text.trimmed();
+    // Source Markdown uses soft line breaks to keep the repository readable.
+    // PlainText labels treat those as hard breaks, so join ordinary paragraph
+    // lines before displaying them. Headings, lists and fenced shell commands
+    // retain their own lines and blank lines still separate paragraphs.
+    const QRegularExpression heading(QStringLiteral("^#{1,6} +"));
+    const QRegularExpression listItem(QStringLiteral("^(?:[-+*] |\\d+[.)] )"));
+    const QRegularExpression link(QStringLiteral("\\[([^\\]\\n]+)\\]\\(([^)\\n]+)\\)"));
+    QStringList output;
+    QString paragraph;
+    bool inCode = false;
+    auto inlineText = [&link](QString value) {
+        value.replace(link, QStringLiteral("\\1 (\\2)"));
+        value.remove(QStringLiteral("**"));
+        return value;
+    };
+    auto flush = [&]() {
+        if (!paragraph.isEmpty()) {
+            output.append(inlineText(paragraph));
+            paragraph.clear();
+        }
+    };
+    for (const QString &line : text.split(QLatin1Char('\n'))) {
+        const QString trimmed = line.trimmed();
+        if (trimmed.startsWith(QStringLiteral("```"))) {
+            flush();
+            inCode = !inCode;
+        } else if (inCode) {
+            // Do not join commands, strip indentation or interpret markup.
+            output.append(line);
+        } else if (trimmed.isEmpty()) {
+            flush();
+            if (!output.isEmpty() && !output.last().isEmpty()) output.append(QString());
+        } else if (heading.match(trimmed).hasMatch()) {
+            flush();
+            QString title = trimmed;
+            title.remove(heading);
+            output.append(inlineText(title));
+        } else {
+            if (listItem.match(trimmed).hasMatch()) flush();
+            if (!paragraph.isEmpty()) paragraph += QLatin1Char(' ');
+            paragraph += trimmed;
+        }
+    }
+    flush();
+    return output.join(QLatin1Char('\n')).trimmed();
 }
 }
 

@@ -143,8 +143,8 @@ private slots:
             QFile file(path);
             return file.open(QIODevice::WriteOnly | QIODevice::Truncate) && file.write(contents) == contents.size();
         };
-        QVERIFY(write(termsPath, "---\ntitle: Terms\n---\n# Terms\nRead before accepting.\n"));
-        QVERIFY(write(privacyPath, "# Privacy\nDevice-local data.\n"));
+        QVERIFY(write(termsPath, "---\ntitle: Terms\n---\n# Terms\nRead before\naccepting.\n\n## Use\n\nOne paragraph spans\nseveral source lines.\n\nAnother paragraph.\n"));
+        QVERIFY(write(privacyPath, "# Privacy\nDevice-local data.\n\n- First item\n  continues here.\n- Second item.\n\n**A warning wraps\nonto another line.**\n\n```sh\ncommand one\ncommand two\n```\n\nRead the [notice](terms.md)\nfor details.\n"));
         const QString key = "hutspot-legal/acceptedAgreement";
         QSettings settings;
         settings.remove(key);
@@ -154,7 +154,8 @@ private slots:
             UserTerms terms(termsPath, privacyPath);
             QVERIFY(terms.available());
             QVERIFY(!terms.accepted());
-            QVERIFY(terms.termsText().startsWith("Terms\n"));
+            QCOMPARE(terms.termsText(), QString("Terms\nRead before accepting.\n\nUse\n\nOne paragraph spans several source lines.\n\nAnother paragraph."));
+            QCOMPARE(terms.privacyText(), QString("Privacy\nDevice-local data.\n\n- First item continues here.\n- Second item.\n\nA warning wraps onto another line.\n\ncommand one\ncommand two\n\nRead the notice (terms.md) for details."));
             QVERIFY(!terms.termsText().contains("title:"));
             QSignalSpy declined(&terms, SIGNAL(declined()));
             QSignalSpy accepted(&terms, SIGNAL(acceptedChanged()));
