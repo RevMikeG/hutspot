@@ -10,6 +10,8 @@ PlayerDockPage {
     allowedOrientations: Orientation.All
     property bool playing: false
     property string feedback: ""
+    property int refreshGeneration: 0
+    property bool refreshing: false
     ListModel { id: history }
 
     function bookFor(entry) {
@@ -18,18 +20,50 @@ PlayerDockPage {
             uri:"spotify:audiobook:" + entry.parentId, externalUrl:"https://open.spotify.com/audiobook/" + entry.parentId,
             duration:0, resume:0, completed:false, playable:true}
     }
+    function detail(entry, position, completed, source) {
+        var book = entry.parentKind === "audiobook"
+        var prefix = book ? (entry.chapterNumber > 0 ? qsTr("Chapter %1").arg(entry.chapterNumber) : entry.title) + " · " :
+            entry.subtitle ? entry.subtitle + " · " : ""
+        return prefix + (completed ? qsTr("Continue book") :
+            qsTr("Resume at %1").arg(Spoken.durationText(position))) + " · " + source
+    }
     function reload() {
+        var generation = ++refreshGeneration
+        var account = app.listening.account
         history.clear()
         var entries = app.listening.recentEntries()
         for (var i = 0; i < entries.length; i++) {
             var r = entries[i]
             var e = r.entry
-            history.append({payload:JSON.stringify(e),
+            history.append({payload:JSON.stringify(e), itemUri:e.uri,
                 titleText: e.parentKind === "audiobook" ? (e.parentTitle || e.subtitle || e.title) : e.title,
-                detailText: (e.parentKind === "audiobook" ? qsTr("Chapter %1").arg(e.chapterNumber || e.chapterIndex + 1) + " · " : e.subtitle ? e.subtitle + " · " : "") +
-                    (r.completed ? qsTr("Continue with next chapter") : qsTr("Resume at %1").arg(Spoken.durationText(r.position))),
+                detailText: detail(e, r.position, r.completed, qsTr("On this Jolla")),
                 art: e.parentImage || e.imageUrl || ""})
         }
+        // Refresh a bounded set of recent known items serially, avoiding a burst
+        // of Spotify API requests. Playback re-checks Spotify immediately again.
+        refreshing = app.hasValidToken && entries.length > 0
+        function refreshAt(index) {
+            if (generation !== refreshGeneration || account !== app.listening.account) return
+            if (!refreshing || index >= Math.min(entries.length, 12)) { refreshing = false; return }
+            var entry = entries[index].entry
+            app.listening.freshResume(entry, function(fresh) {
+                if (generation !== refreshGeneration || account !== app.listening.account) return
+                if (fresh && fresh.resumeKnown) {
+                    for (var j = 0; j < history.count; j++) {
+                        if (history.get(j).itemUri !== entry.uri) continue
+                        if (fresh.completed && fresh.parentKind !== "audiobook") history.remove(j)
+                        else {
+                            history.setProperty(j, "payload", JSON.stringify(fresh))
+                            history.setProperty(j, "detailText", detail(fresh, fresh.resume, fresh.completed, qsTr("Spotify")))
+                        }
+                        break
+                    }
+                }
+                refreshAt(index + 1)
+            })
+        }
+        if (refreshing) refreshAt(0)
     }
     function resume(entry) {
         if (playing) return
@@ -61,6 +95,12 @@ PlayerDockPage {
             width: parent.width
             PageHeader { title: qsTr("Continue listening") }
             Label {
+                x: Theme.horizontalPageMargin; width: parent.width - 2*x
+                wrapMode: Text.WordWrap; font.pixelSize: Theme.fontSizeSmall
+                color: Theme.secondaryColor
+                text: qsTr("Recently listened to on Jolla; Spotify resume information is checked when available.")
+            }
+            Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2*x
                 wrapMode: Text.WordWrap
@@ -69,7 +109,7 @@ PlayerDockPage {
             }
             BusyIndicator {
                 anchors.horizontalCenter: parent.horizontalCenter
-                running: playing
+                running: playing || refreshing
                 visible: running
                 size: BusyIndicatorSize.Medium
             }
@@ -114,7 +154,7 @@ PlayerDockPage {
         if (status === PageStatus.Activating) {
             reload()
             app.dockedPanel.registerListView(view)
-        } else if (status === PageStatus.Deactivating) app.dockedPanel.unregisterListView(view)
+        } else if (status === PageStatus.Deactivating) { ++refreshGeneration; refreshing = false; app.dockedPanel.unregisterListView(view) }
     }
-    Component.onCompleted: reload()
+    Connections { target: app.listening; onAccountChanged: reload() }
 }

@@ -130,3 +130,16 @@ assert.match(playing,/if \(valid\) app.controller.seek\(target, uri\)/)
 assert.match(playing,/value: progressSlider.scrubbing \? progressSlider.previewPosition : app.controller.currentPosition/)
 assert.match(controllerQml,/if \(state && state.is_active\) \{[\s\S]*?updateLocalState\(state\)/)
 console.log('PASS: real seek handler uses active URI, retains pending target, rejects stale actions and supports remote seeking')
+
+const relative = controllerQml.match(/^    function seekRelative\(delta\) \{[\s\S]*?^    \}/m)[0]
+vm.runInContext(relative,seekCtx)
+seekCtx.localSelected=true
+seekCtx.currentPosition=5000
+seekCtx.seekRelative(-15000)
+assert.deepEqual(requests.at(-1).args,['seek','0'])
+seekCtx.currentPosition=110000
+seekCtx.seekRelative(30000)
+assert.deepEqual(requests.at(-1).args,['seek','120000'])
+assert.match(playing,/seekRelative\(-15000\)/)
+assert.match(playing,/seekRelative\(30000\)/)
+console.log('PASS: spoken-audio relative seeks use the current item and clamp to its duration')

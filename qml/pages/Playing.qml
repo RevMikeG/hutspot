@@ -72,7 +72,7 @@ Page {
                     onClicked: app.doSelectedMenuItem(Util.HutspotMenuItem.ShowQueuePage)
                 }
                 MenuItem {
-                    text: app.listening.sleepSeconds > 0 ? qsTr("Sleep timer (%1 min)").arg(Math.ceil(app.listening.sleepSeconds / 60)) : qsTr("Sleep timer")
+                    text: app.listening.sleepEndUri ? qsTr("Sleep timer (end of item)") : app.listening.sleepSeconds > 0 ? qsTr("Sleep timer (%1 min)").arg(Math.ceil(app.listening.sleepSeconds / 60)) : qsTr("Sleep timer")
                     onClicked: app.doSelectedMenuItem(Util.HutspotMenuItem.ShowSleepTimerPage)
                 }
                 MenuItem {
@@ -410,8 +410,8 @@ Page {
                                     progressSlider.leftTrackMargin, progressSlider.rightTrackMargin, progressSlider.maximumValue)
                         }
                         onReleased: {
-                            var target = Local.positionForPoint(mouse.x, width, progressSlider.leftMargin,
-                                progressSlider.rightMargin, progressSlider.maximumValue)
+                            var target = Local.positionForPoint(mouse.x, width, progressSlider.leftTrackMargin,
+                                progressSlider.rightTrackMargin, progressSlider.maximumValue)
                             var uri = progressSlider.scrubUri
                             var valid = progressSlider.scrubbing && displayedItem && displayedItem.uri === uri
                             progressSlider.scrubbing = false
@@ -442,6 +442,7 @@ Page {
                 property real itemWidth : width / 5
 
                 IconButton {
+                    visible: !displayedSpoken
                     width: buttonRow.itemWidth
                     icon.source: app.controller.playbackState.shuffle_state
                                  ? "image://theme/icon-m-shuffle?" + Theme.highlightColor
@@ -449,6 +450,14 @@ Page {
                     onClicked: app.controller.setShuffle(!app.controller.playbackState.shuffle_state)
                 }
 
+                Button {
+                    visible: displayedSpoken
+                    width: buttonRow.itemWidth
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("-15s")
+                    enabled: app.controller.canSeekCurrentItem
+                    onClicked: app.controller.seekRelative(-15000)
+                }
                 IconButton {
                     width: buttonRow.itemWidth
                     //enabled: app.mprisPlayer.canGoPrevious
@@ -468,7 +477,16 @@ Page {
                     icon.source: "image://theme/icon-m-next"
                     onClicked: app.controller.next()
                 }
+                Button {
+                    visible: displayedSpoken
+                    width: buttonRow.itemWidth
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: qsTr("+30s")
+                    enabled: app.controller.canSeekCurrentItem
+                    onClicked: app.controller.seekRelative(30000)
+                }
                 IconButton {
+                    visible: !displayedSpoken
                     Rectangle {
                         visible: app.controller.playbackState.repeat_state === "track"
                         color: Theme.highlightColor

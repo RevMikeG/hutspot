@@ -51,6 +51,12 @@ Page {
 
             PageHeader { title: qsTr("Settings") }
 
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("About Hutspot Solo")
+                onClicked: pageStack.push(Qt.resolvedUrl("About.qml"))
+            }
+
             TextField {
                 id: searchLimit
                 label: qsTr("Number of results per request (limit)")

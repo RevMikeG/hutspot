@@ -101,7 +101,8 @@ const Spotify = {getSpokenDetails(kind,id,cb){
 const ctx = vm.createContext({console, app, Spotify, Listen:L, Spoken:S, Local,
     account:'account', records:{}, lastSample:null, activeEntry:null, pendingQueue:[],
     transitioning:false,userPaused:false,suppressedUntil:0,lastWrite:0,serial:0,resumeGuard:null,
-    progressConfig:{value:'{}',sync(){}},qsTr:s=>s,Date:{now:()=>now}})
+    sleepEndUri:"",sleepDeadline:0,sleepSeconds:0,sleepTarget:"",canSleepAtEnd:true,
+    queueConfig:{value:"{}",sync(){}},progressConfig:{value:'{}',sync(){}},qsTr:s=>s,Date:{now:()=>now}})
 vm.runInContext(funcs,ctx)
 ctx.records=L.record({},ch(0),28000,false,1)
 ctx.playSpoken(ch(0),true,err=>assert.equal(err,null))
@@ -210,3 +211,83 @@ ctx.advanceQueue()
 assert.equal(ctx.pendingQueue.length,1,'failed play retains queue item')
 assert.equal(ctx.transitioning,false)
 console.log('PASS: managed queue consumes successful items and retains failed items')
+
+// A persisted queue is separate for every account and survives reloading.
+ctx.clearQueue()
+ctx.enqueue(ep,false)
+ctx.enqueue(ch(0),true)
+ctx.loadAccount()
+assert.equal(ctx.pendingQueue.map(x=>x.uri).join(','),[ch(0).uri,ep.uri].join(','))
+ctx.account='other'
+ctx.loadAccount()
+assert.equal(ctx.pendingQueue.length,0)
+ctx.enqueue(ch(1),false)
+ctx.account='account'
+ctx.loadAccount()
+assert.equal(ctx.pendingQueue.length,2)
+ctx.removeQueue(0)
+ctx.loadAccount()
+assert.equal(ctx.pendingQueue[0].uri,ep.uri)
+ctx.clearQueue()
+ctx.loadAccount()
+assert.equal(ctx.pendingQueue.length,0)
+assert.equal(L.restoreQueue([null,{uri:'spotify:other:bad'},ep,ep]).length,2)
+assert.equal(L.restoreQueue(Array(120).fill(ep)).length,100)
+console.log('PASS: persistent per-account queues, validation and capacity')
+
+// Explicit chapter navigation, including navigating while paused.
+ctx.userSelection()
+ctx.activeEntry=ch(1)
+app.controller.currentItem={uri:ch(1).uri,duration_ms:60000}
+Spotify.getSpokenChildren=(kind,id,options,cb)=>{
+    const c=ch(options.offset)
+    cb(null,{items:[{id:c.itemId,uri:c.uri,type:'chapter',chapter_number:c.chapterNumber,duration_ms:c.duration}],next:null})
+}
+ctx.userPaused=true
+assert.equal(ctx.navigateSpoken(-1),true)
+assert.equal(played.at(-1).uri,ch(0).uri)
+
+// A show detail response must not lose its position in the episode list.
+const show={kind:'show',itemId:'Show',title:'Podcast'}
+const listed=L.withParent(ep,show,2)
+const full=S.normalize({id:ep.itemId,type:'episode',uri:ep.uri,show:{id:'Show',name:'Podcast'}},'episode')
+assert.equal(L.refreshed(listed,full).chapterIndex,2)
+assert.equal(L.resume(full,L.record({},listed,5000,false,now)).chapterIndex,2)
+ctx.activeEntry=listed
+app.controller.currentItem={uri:ep.uri,duration_ms:ep.duration}
+let episodeOffset
+Spotify.getSpokenChildren=(kind,id,options,cb)=>{
+    assert.equal(kind,'show')
+    assert.equal(id,'Show')
+    episodeOffset=options.offset
+    cb(null,{items:[{id:ep.itemId,type:'episode',uri:ep.uri,name:ep.title,duration_ms:ep.duration}],next:null})
+}
+assert.equal(ctx.navigateSpoken(1),true)
+assert.equal(episodeOffset,3)
+assert.equal(ctx.activeEntry.chapterIndex,3)
+console.log('PASS: chapter and podcast episode navigation')
+
+// Sleep takes precedence over natural chapter advancement and managed queue.
+ctx.userSelection()
+ctx.activeEntry=ch(0)
+app.controller.currentItem={uri:ch(0).uri,duration_ms:60000}
+ctx.startSleepAtEnd()
+assert.equal(ctx.sleepEndUri,ch(0).uri)
+ctx.enqueue(ep,false)
+now+=15000
+ctx.observe(state(ch(0),59000))
+let pauseCount=0
+app.controller.pause=()=>{pauseCount++;ctx.pauseRequested()}
+const startsBefore=played.length
+now+=1500
+app.soloist.snapshot=state(null,0,'idle',false)
+ctx.observe(app.soloist.snapshot)
+assert.equal(pauseCount,1)
+assert.equal(played.length,startsBefore)
+assert.equal(ctx.pendingQueue.length,1)
+assert.equal(ctx.records[ch(0).uri].completed,true)
+assert.equal(ctx.sleepEndUri,'')
+ctx.startSleepAtEnd()
+ctx.userSelection()
+assert.equal(ctx.sleepEndUri,'')
+console.log('PASS: end-of-item sleep, queue preservation, manual selection cancellation')

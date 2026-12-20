@@ -54,7 +54,7 @@ Page {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeLarge
-                        text: "Hutspot Solo 1.0.0-2"
+                        text: "Hutspot Solo 1.1.0-1"
                     }
 
                     Label {
@@ -158,8 +158,8 @@ zh: dashinfantry"
                 font.pixelSize: Theme.fontSizeSmall
                 wrapMode: Text.WordWrap
                 text:
-"Spotify: web api
-librespot-org: Librespot
+"Spotify: Web API, Spotify Soloist receiver
+librespot-org: Librespot (legacy receiver)
 JMPerez: spotify-web-api-js
 pipacs: O2
 Nathan Osman: qmdnsengine

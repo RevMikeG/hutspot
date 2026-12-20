@@ -23,6 +23,28 @@ Item {
     property double sleepDeadline: 0
     property int sleepSeconds: 0
     property string sleepTarget: ""
+    property string sleepEndUri: ""
+    readonly property bool sleepActive: sleepDeadline > 0 || sleepEndUri !== ""
+    readonly property bool canSleepAtEnd: !transitioning && !app.soloist.spokenCallback && app.controller.localSelected &&
+        !!app.controller.localSnapshot && !!app.controller.currentItem &&
+        /^spotify:(episode|chapter):/.test(app.controller.currentItem.uri || "") &&
+        Number(app.controller.currentItem.duration_ms) > 0
+
+    ConfigurationValue {
+        id: queueConfig
+        key: "/hutspot/listening-queue-v1"
+        defaultValue: "{}"
+    }
+    function allQueues() {
+        try { return JSON.parse(String(queueConfig.value)) || {} } catch(e) { return {} }
+    }
+    function persistQueue() {
+        if (!account) return
+        var all = allQueues()
+        all["user:" + account] = pendingQueue
+        queueConfig.value = JSON.stringify(all)
+        queueConfig.sync()
+    }
 
     ConfigurationValue {
         id: progressConfig
@@ -37,7 +59,8 @@ Item {
         activeEntry = null
         lastSample = null
         resumeGuard = null
-        pendingQueue = []
+        pendingQueue = account ? Listen.restoreQueue(allQueues()["user:" + account]) : []
+        cancelSleep()
         serial++
         transitioning = false
     }
@@ -74,6 +97,7 @@ Item {
         else flush()
     }
     function userSelection() {
+        if (sleepEndUri) cancelSleep()
         saveCurrent()
         ++serial
         if (app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
@@ -103,7 +127,7 @@ Item {
     }
 
     function parentOf(entry) {
-        return {itemId: entry.parentId, kind: "audiobook", title: entry.parentTitle || entry.subtitle,
+        return {itemId: entry.parentId, kind: entry.parentKind, title: entry.parentTitle || entry.subtitle,
                 imageUrl: entry.parentImage || entry.imageUrl}
     }
 
@@ -186,6 +210,7 @@ Item {
     function playSpoken(entry, resume, callback) {
         if (transitioning || app.soloist.spokenCallback) { callback(qsTr("Playback is busy.")); return }
         if (!Listen.isSpoken(entry) || entry.playable === false) { callback(qsTr("Item unavailable.")); return }
+        if (sleepEndUri) cancelSleep()
         saveCurrent()
         ++serial
         var token = serial
@@ -273,6 +298,17 @@ Item {
             if (!seek || seek.uri !== uri || Math.abs(seek.position - sample.position) < 3000)
                 save(entry, sample.position, false, state.status === "paused" && (!older || older.status !== "paused"))
         }
+        // Stop at the confirmed boundary before any managed queue or book
+        // advancement. A manual change or receiver transfer disarms this timer.
+        if (sleepEndUri) {
+            if (finished && older.uri === sleepEndUri) {
+                cancelSleep()
+                lastSample = null
+                app.controller.pause()
+                return
+            }
+            if (uri && uri !== sleepEndUri) cancelSleep()
+        }
         // If the receiver already started another audiobook chapter, never
         // restart it. Only intervene for a natural transition and a pending
         // Hutspot item, or when a stand-alone audiobook chapter ended.
@@ -284,6 +320,73 @@ Item {
             lastSample = null
             nextChapter(oldEntry, false, sample)
         }
+    }
+
+    // Podcast episode navigation follows Spotify's displayed show order.
+    // Search/direct selections may not know their index; locate by id first.
+    function findEpisodeIndex(entry, offset, token, callback) {
+        Spotify.getSpokenChildren("show", entry.parentId, {limit:50, offset:offset}, function(error, data) {
+            if (token !== serial) return
+            if (error || !data || !Array.isArray(data.items)) { callback(qsTr("Couldn't load podcast episodes."), -1); return }
+            for (var i = 0; i < data.items.length; ++i) {
+                if (data.items[i] && data.items[i].id === entry.itemId) { callback(null, offset + i); return }
+            }
+            if (data.next && data.items.length && offset < 2000)
+                findEpisodeIndex(entry, offset + data.items.length, token, callback)
+            else callback(qsTr("Couldn't locate this episode in its show."), -1)
+        })
+    }
+    function navigateSpoken(direction) {
+        var entry = activeEntry
+        if (!app.controller.localSelected || !entry || !entry.parentId ||
+                (entry.parentKind !== "audiobook" && entry.parentKind !== "show")) return false
+        if (app.controller.currentItem && app.controller.currentItem.uri !== entry.uri) return false
+        if (transitioning || app.soloist.spokenCallback) return true
+        if (!app.hasValidToken) { app.showErrorMessage(null, qsTr("Sign in to navigate spoken audio.")); return true }
+        if (entry.parentKind === "audiobook" && !(entry.chapterIndex >= 0)) return false
+        userSelection()
+        var token = serial
+        transitioning = true
+        function ready(error, item) {
+            if (token !== serial) return
+            transitioning = false
+            if (error) app.showErrorMessage(null, error)
+            else if (!item) app.showErrorMessage(null, qsTr("There is no further item in this direction."))
+            else if (!userPaused && app.controller.localSelected)
+                playSpoken(item, true, function(err) { if (err) app.showErrorMessage(null, err) })
+        }
+        function fetch(index) {
+            if (token !== serial) return
+            var target = index + direction
+            if (target < 0) { ready(null, null); return }
+            if (entry.parentKind === "audiobook") { fetchChapter(parentOf(entry), target, ready); return }
+            Spotify.getSpokenChildren("show", entry.parentId, {limit:1, offset:target}, function(error, data) {
+                if (error || !data || !Array.isArray(data.items)) { ready(qsTr("Couldn't load podcast episodes."), null); return }
+                if (!data.items.length) { ready(null, null); return }
+                var episode = Spoken.normalize(data.items[0], "episode")
+                if (!episode || !episode.playable) { ready(qsTr("Episode unavailable."), null); return }
+                ready(null, Listen.withParent(episode, parentOf(entry), target))
+            })
+        }
+        function locate() {
+            findEpisodeIndex(entry, 0, token, function(error, index) {
+                if (error) ready(error, null)
+                else fetch(index)
+            })
+        }
+        if (entry.parentKind === "audiobook") fetch(entry.chapterIndex)
+        else if (entry.chapterIndex >= 0) {
+            // New podcast releases can shift cached list offsets. Verify that
+            // the selected episode is still at its remembered position.
+            Spotify.getSpokenChildren("show", entry.parentId,
+                    {limit:1, offset:entry.chapterIndex}, function(error, data) {
+                if (token !== serial) return
+                if (!error && data && data.items && data.items[0] && data.items[0].id === entry.itemId)
+                    fetch(entry.chapterIndex)
+                else locate()
+            })
+        } else locate()
+        return true
     }
 
     function nextChapter(entry, explicit, transitionSample) {
@@ -322,16 +425,17 @@ Item {
         var old = pendingQueue
         pendingQueue = Listen.queueAdd(old, entry, front)
         if (old === pendingQueue) app.showErrorMessage(null, qsTr("This item cannot be queued, or the queue is full."))
-        else app.showErrorMessage(null, front ? qsTr("Added to play next") : qsTr("Added to Hutspot Solo queue"))
+        else { persistQueue(); app.showErrorMessage(null, front ? qsTr("Added to play next") : qsTr("Added to Hutspot Solo queue")) }
     }
     function removeQueue(index) {
         if (index < 0 || index >= pendingQueue.length) return
         var list = pendingQueue.slice()
         list.splice(index, 1)
         pendingQueue = list
+        persistQueue()
     }
-    function moveQueue(from, to) { pendingQueue = Listen.queueMove(pendingQueue, from, to) }
-    function clearQueue() { pendingQueue = [] }
+    function moveQueue(from, to) { pendingQueue = Listen.queueMove(pendingQueue, from, to); persistQueue() }
+    function clearQueue() { pendingQueue = []; persistQueue() }
 
     function advanceQueue() {
         if (!pendingQueue.length || transitioning || !app.useSoloist || !app.soloist.serviceRunning) return false
@@ -364,19 +468,27 @@ Item {
     }
 
     function nextRequested() {
+        if (transitioning || app.soloist.spokenCallback) return true
         userPaused = false
         if (advanceQueue()) return true
-        if (activeEntry && activeEntry.parentKind === "audiobook") return nextChapter(activeEntry, true)
+        if (navigateSpoken(1)) return true
         userSelection()
         return false
     }
 
     function startSleep(minutes) {
+        cancelSleep()
         sleepDeadline = Date.now() + minutes * 60000
         sleepSeconds = minutes * 60
         sleepTarget = app.controller.localSelected ? "local" : app.controller.getDeviceId()
     }
-    function cancelSleep() { sleepDeadline = 0; sleepSeconds = 0; sleepTarget = "" }
+    function startSleepAtEnd() {
+        if (!canSleepAtEnd) return
+        cancelSleep()
+        sleepEndUri = app.controller.currentItem.uri
+        sleepTarget = "local"
+    }
+    function cancelSleep() { sleepDeadline = 0; sleepSeconds = 0; sleepTarget = ""; sleepEndUri = "" }
     Timer {
         interval: 1000
         repeat: true
@@ -394,7 +506,11 @@ Item {
     Connections {
         target: app.soloist
         onSnapshotChanged: if (app.soloist.snapshot) root.observe(app.soloist.snapshot)
-        onServiceRunningChanged: if (!app.soloist.serviceRunning) { root.saveCurrent(); root.lastSample = null; root.activeEntry = null }
+        onServiceRunningChanged: if (!app.soloist.serviceRunning) { root.saveCurrent(); root.lastSample = null; root.activeEntry = null; if (root.sleepEndUri) root.cancelSleep() }
+    }
+    Connections {
+        target: app.controller
+        onLocalSelectedChanged: if (!app.controller.localSelected && root.sleepEndUri) root.cancelSleep()
     }
     Connections {
         target: Qt.application

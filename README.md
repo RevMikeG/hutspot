@@ -7,7 +7,20 @@ the original MIT-licensed [Hutspot project](https://github.com/sailfish-spotify/
 It provides music, audiobook and podcast browsing and playback using Spotify
 Connect or a separately installed official Spotify Soloist receiver.
 
-## 1.0.0-1 — new identity
+## 1.1.0-1 — listening improvements
+
+- Spoken-audio controls: 15 seconds back, 30 seconds forward, previous and
+  next chapter or episode (in the show's displayed order).
+- End-of-chapter / episode sleep timer on Jolla; normal timed sleep remains.
+- Hutspot-managed queue stored per Spotify account across restarts.
+- Continue listening refreshes available Spotify resume information for the
+  twelve most recent locally known items. Playback always checks fresh metadata.
+- Help removed from navigation menus; About updated and accessible in Settings.
+
+Playback speed still has no documented Soloist setter. End-of-item sleep and
+automatic sequencing require Hutspot Solo to be running and a local receiver.
+
+## 1.0 — new identity
 
 - Music, playlists, podcasts and audiobooks; local and remote playback controls.
 - Spotify resume metadata with a local-only fallback, automatic audiobook
@@ -40,7 +53,7 @@ sfdk config target=SailfishOS-5.1.0.11-aarch64
 sfdk build
 ```
 
-Install `hutspot-1.0.0-2.aarch64.rpm`. For setup and maintenance of the
+Install `hutspot-1.1.0-1.aarch64.rpm`. For setup and maintenance of the
 receiver, follow [Soloist setup and updates](docs/soloist.md).
 
 The original developer credits remain in the About page and [MIT license](LICENSE).

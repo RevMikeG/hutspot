@@ -285,3 +285,18 @@ on the progress bar, previews the target, and sends one seek for the same
 item on release. The requested position stays visible until the receiver
 confirms it or the command times out. Manual seeks do not count as natural
 chapter completions. Other Connect devices still use the Web API.
+
+
+## Hutspot Solo 1.1 — listening
+
+The previous session-only managed queue now survives app restarts, separately
+for each authenticated Spotify account. It does not alter the receiver queue.
+On the Playing page, spoken audio has -15s/+30s buttons; previous/next navigate
+the known audiobook or the podcast's Spotify display order when metadata permits
+(the managed queue takes priority on Next). The sleep timer can stop playback
+on a confirmed natural chapter/episode boundary on the local receiver, before
+managed automatic advancement. If Spotify has already advanced itself, Hutspot
+pauses that item. Manual selection and device transfers disarm boundary sleep.
+Continue listening updates the most recent twelve locally known entries with
+available Spotify resume metadata; it is not a complete Spotify listening history.
+The documented Soloist CLI/WebSocket API has no playback-speed setter.

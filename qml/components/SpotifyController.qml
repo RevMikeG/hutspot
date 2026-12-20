@@ -256,6 +256,11 @@ Item {
         })
     }
 
+    function seekRelative(delta) {
+        if (!canSeekCurrentItem || !currentItem) return
+        seek(currentPosition + delta, currentItem.uri)
+    }
+
     function seek(position, expectedUri) {
         var item = currentItem
         if (!canSeekCurrentItem || !item || (expectedUri && expectedUri !== item.uri)) {
@@ -421,8 +426,11 @@ Item {
     }
 
     function previous(callback) {
-        if (localTransport) app.listening.userSelection()
-        if (localTransport) { runLocal(["prev"], callback); return }
+        if (localTransport) {
+            if (app.listening.transitioning || app.soloist.spokenCallback || app.listening.navigateSpoken(-1)) { if (callback) callback(null); return }
+            app.listening.userSelection()
+            runLocal(["prev"], callback); return
+        }
         Spotify.skipToPrevious(playbackOptions(), function(error, data) {
             if (callback)
                 callback(error, data)

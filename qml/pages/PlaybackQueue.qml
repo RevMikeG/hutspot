@@ -66,7 +66,7 @@ Page {
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
                 wrapMode: Text.WordWrap; color: Theme.secondaryColor
-                text: qsTr("These items play in order on Jolla while Hutspot Solo is running. Long-press to move or remove an item.")
+                text: qsTr("Saved for your Spotify account across app restarts. Items play in order on Jolla while Hutspot Solo is running. Long-press to move or remove an item.")
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter

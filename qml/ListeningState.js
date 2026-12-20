@@ -33,7 +33,8 @@ function resume(entry, records) {
     if (saved) {
         var source = saved.entry || {}
         // Search/detail responses can omit the audiobook parent and order.
-        if (!result.parentId && source.parentId) {
+        if (source.parentId && (!result.parentId || (result.parentId === source.parentId &&
+                result.chapterIndex < 0 && source.chapterIndex >= 0))) {
             result.parentId = source.parentId
             result.parentKind = source.parentKind
             result.parentTitle = source.parentTitle
@@ -63,7 +64,8 @@ function refreshed(entry, fresh) {
     var updated = copy(fresh)
     if (entry.uri) updated.uri = entry.uri
     if (entry.kind === "chapter") updated.kind = "chapter"
-    if (entry.parentId && (!updated.parentId || entry.parentKind === "audiobook")) {
+    if (entry.parentId && (!updated.parentId || entry.parentKind === "audiobook" ||
+            (updated.parentId === entry.parentId && entry.chapterIndex >= 0))) {
         updated.parentId = entry.parentId
         updated.parentKind = entry.parentKind
         updated.parentTitle = entry.parentTitle
@@ -182,5 +184,14 @@ function queueMove(queue, from, to) {
     if (from < 0 || to < 0 || from >= queue.length || to >= queue.length) return queue
     var result = queue.slice()
     result.splice(to, 0, result.splice(from, 1)[0])
+    return result
+}
+
+// Persist only valid supported entries, retaining intentional duplicates and order.
+function restoreQueue(raw) {
+    if (!Array.isArray(raw)) return []
+    var result = []
+    for (var i = 0; i < raw.length && result.length < 100; ++i)
+        result = queueAdd(result, raw[i], false)
     return result
 }

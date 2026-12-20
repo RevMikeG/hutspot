@@ -24,7 +24,7 @@ Page {
                 anchors.horizontalCenter: parent.horizontalCenter
                 color: Theme.highlightColor
                 font.pixelSize: Theme.fontSizeLarge
-                text: app.listening.sleepSeconds > 0 ? Spoken.durationText(app.listening.sleepSeconds * 1000) : qsTr("Off")
+                text: app.listening.sleepEndUri ? qsTr("End of current item") : app.listening.sleepSeconds > 0 ? Spoken.durationText(app.listening.sleepSeconds * 1000) : qsTr("Off")
             }
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
@@ -43,7 +43,13 @@ Page {
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                enabled: app.listening.sleepSeconds > 0
+                text: qsTr("End of chapter or episode")
+                enabled: app.listening.canSleepAtEnd
+                onClicked: app.listening.startSleepAtEnd()
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: app.listening.sleepActive
                 text: qsTr("Cancel timer")
                 onClicked: app.listening.cancelSleep()
             }

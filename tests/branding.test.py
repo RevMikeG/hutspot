@@ -13,9 +13,9 @@ assert re.search(r'^Exec=hutspot$', desktop, re.M)
 assert re.search(r'^Icon=hutspot$', desktop, re.M)
 spec = read('rpm/hutspot.spec')
 assert re.search(r'^Name:\s*hutspot$', spec, re.M)
-assert re.search(r'^Version:\s*1\.0\.0$', spec, re.M)
-assert re.search(r'^Release:\s*2$', spec, re.M)
-assert 'Hutspot Solo 1.0.0-2' in read('qml/pages/About.qml')
+assert re.search(r'^Version:\s*1\.1\.0$', spec, re.M)
+assert re.search(r'^Release:\s*1$', spec, re.M)
+assert 'Hutspot Solo 1.1.0-1' in read('qml/pages/About.qml')
 assert 'qsTr("Hutspot Solo")' in read('qml/cover/CoverPage.qml')
 assert 'TARGET = hutspot' in read('hutspot.pro')
 assert 'setOrganizationName("wdehoog")' in read('src/hutspot.cpp')
@@ -36,3 +36,9 @@ for n in (86,108,128,256):
     assert (w,h) == (n,n)
     assert colour == 6, 'RGBA launcher icon required'
 print('PASS: Hutspot Solo identity, all four launcher sizes, original app and service namespaces retained')
+
+for file in ('qml/pages/NavigationMenu.qml','qml/components/NavigationMenuDialog.qml','qml/components/NavigationPanel.qml'):
+    assert 'ShowHelp' not in read(file), file
+    assert 'About' in read(file), file
+assert 'About Hutspot Solo' in read('qml/pages/Settings.qml')
+print('PASS: Help removed from every navigation style and About reachable from Settings')
