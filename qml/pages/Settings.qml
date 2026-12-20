@@ -153,8 +153,18 @@ Page {
             Button {
                 visible: app.useSoloist
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: qsTr("Soloist setup instructions")
-                onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/hutspot/blob/soloist-playback/docs/soloist.md")
+                text: qsTr("Soloist setup and updates")
+                onClicked: pageStack.push(Qt.resolvedUrl("SoloistMaintenance.qml"))
+            }
+
+            Label {
+                visible: app.useSoloist && app.soloist.daysRemaining !== -999
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: app.soloist.daysRemaining <= 30 ? Theme.highlightColor : Theme.secondaryColor
+                text: app.soloist.daysRemaining <= 0 ? qsTr("Soloist build expired") :
+                    qsTr("Soloist expires in %1 days").arg(app.soloist.daysRemaining)
             }
 
             TextSwitch {
@@ -318,4 +328,5 @@ Page {
         }
     }
 }
+
 

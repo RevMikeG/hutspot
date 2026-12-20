@@ -13,14 +13,17 @@ Dialog {
     property string titleText: qsTr("Create Playlist")
 
     property string name: ""
-    property bool publicPL: true
+    property bool publicPL: false
     property bool collaborativePL: false
     property string description: ""
+    canAccept: name.trim().length > 0
 
     onStatusChanged: {
         if (status === PageStatus.Activating) {
             nameField.text = name
             descriptionField.text = description
+            publicTS.checked = publicPL
+            collaborativeTS.checked = collaborativePL
         }
     }
 
@@ -57,7 +60,7 @@ Dialog {
             TextSwitch {
                 id: publicTS
                 width: parent.width
-                checked: true
+                checked: publicPL
                 onCheckedChanged: {
                     publicPL = checked
                     if(checked) // a collaborative playlist cannot be public
@@ -68,6 +71,7 @@ Dialog {
 
             TextSwitch {
                 id: collaborativeTS
+                checked: collaborativePL
                 width: parent.width
                 onCheckedChanged: {
                     collaborativePL = checked
@@ -89,4 +93,5 @@ Dialog {
 
     }
 }
+
 

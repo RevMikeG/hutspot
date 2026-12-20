@@ -17,6 +17,11 @@ Dialog {
     property var selectedItem
 
     property int currentIndex: -1
+    property int nextOffset: 0
+    property bool moreAvailable: true
+    property int generation: 0
+    property string loadError: ""
+    canAccept: !!selectedItem && !!selectedItem.item
 
     ListModel { id: items }
 
@@ -47,6 +52,22 @@ Dialog {
             SearchResultListItem {
                 id: searchResultListItem
                 dataModel: model
+            }
+        }
+
+        footer: Column {
+            width: parent.width
+            Label {
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                x: Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                text: loadError || (!items.count && !_loading && !moreAvailable ? qsTr("Create a playlist to get started.") : "")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: moreAvailable && !_loading
+                text: qsTr("Load more")
+                onClicked: append()
             }
         }
 
@@ -88,46 +109,42 @@ Dialog {
         id: cursorHelper
     }
 
-    onLabelChanged: refresh() // ToDo come up with a better trigger
+    Component.onCompleted: refresh()
 
     function refresh() {
+        generation++
+        _loading = false
+        selectedItem = null
+        currentIndex = -1
         items.clear()
+        nextOffset = 0
+        moreAvailable = true
         append()
     }
 
     property bool _loading: false
 
     function append() {
-        // if already at the end -> bail out
-        if(items.count > 0 && items.count >= cursorHelper.total)
-            return
-
-        // guard
-        if(_loading)
-            return
+        if (_loading || !moreAvailable) return
         _loading = true
-
-        Spotify.getUserPlaylists({offset: items.count, limit: cursorHelper.limit},function(error, data) {
-            try {
-                if(data) {
-                    //console.log("number of playlists: " + data.items.length)
-                    cursorHelper.offset = data.offset
-                    cursorHelper.total = data.total
-                    for (var i=0;i<data.items.length;i++) {
-                        items.append({type: 2,
-                                      stype: 2,
-                                      name: data.items[i].name,
-                                      item: data.items[i],
-                                      following: true});
-                    }
-                } else
-                    console.log("No Data for getUserPlaylists")
-            } catch(err) {
-                console.log("PlaylistPicker.append exception" + err)
-            } finally {
-                _loading = false
+        loadError = ""
+        var g = generation
+        var offset = nextOffset
+        Spotify.getUserPlaylists({offset: offset, limit: cursorHelper.limit}, function(error, data) {
+            if (g !== generation) return
+            _loading = false
+            if (error || !data || !data.items) {
+                loadError = qsTr("Could not load your playlists.")
+                return
             }
+            for (var i = 0; i < data.items.length; i++) {
+                var item = data.items[i]
+                if (!item || !item.owner || (item.owner.id !== app.id && !item.collaborative)) continue
+                items.append({type: 2, stype: 2, name: item.name, item: item, following: true})
+            }
+            nextOffset = offset + data.items.length
+            moreAvailable = !!data.next && data.items.length > 0
+            if (!items.count && moreAvailable) append()
         })
     }
 }
-

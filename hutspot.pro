@@ -57,6 +57,7 @@ DISTFILES += \
     qml/pages/MyStuff.qml \
     qml/pages/Album.qml \
     qml/pages/Playlist.qml \
+    qml/pages/SoloistMaintenance.qml \
     qml/pages/Artist.qml \
     icons/256x256/hutspot.png \
     rpm/hutspot.yaml \
@@ -160,3 +161,11 @@ INCLUDEPATH += src/qmdnsengine
 PKGCONFIG += openssl libresourceqt5
 
 CONFIG += console c++11
+
+
+
+# Install maintenance scripts only; Spotify's binary is downloaded by the user.
+soloist_tools.files = scripts/setup-soloist.sh scripts/maintain-soloist.sh
+soloist_tools.path = /usr/share/hutspot/tools
+INSTALLS += soloist_tools
+DISTFILES += scripts/setup-soloist.sh scripts/maintain-soloist.sh

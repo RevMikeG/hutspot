@@ -1,0 +1,55 @@
+#!/bin/sh
+set -eu
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+export HOME="$root/home"
+export PATH="$root/mock:$PATH"
+mkdir -p "$HOME/.local/bin" "$HOME/.config/hutspot-soloist" "$HOME/.config/systemd/user" "$root/mock" "$root/archive"
+export MOCK_ROOT="$root"
+cat > "$root/mock/systemctl" <<'EOF'
+#!/bin/sh
+case "$*" in *ActiveState*) cat "$MOCK_ROOT/state";; *) exit 0;; esac
+EOF
+cat > "$root/mock/curl" <<'EOF'
+#!/bin/sh
+while [ "$#" -gt 0 ]; do
+ case "$1" in -o) cp "$MOCK_ROOT/soloist.tar.gz" "$2"; exit;; esac
+ shift
+done
+exit 1
+EOF
+chmod +x "$root/mock/"*
+now=$(date +%s)
+make_binary() {
+    printf '#!/bin/sh\nprintf "soloist 1.0 build %s (20261201) (linux/aarch64)\\n"\n' "$2" > "$1"
+    chmod +x "$1"
+}
+make_archive() {
+    make_binary "$root/archive/soloist" "$1"
+    tar -czf "$root/soloist.tar.gz" -C "$root/archive" soloist
+}
+printf 'inactive\n' > "$root/state"
+printf 'SOLOIST_API_KEY=fake_test_key\n' > "$HOME/.config/hutspot-soloist/soloist.env"
+printf 'existing unit\n' > "$HOME/.config/systemd/user/hutspot-soloist.service"
+make_binary "$HOME/.local/bin/soloist" "$((now - 20*86400))"
+make_archive "$((now - 86400))"
+script=scripts/maintain-soloist.sh
+sh "$script" status | grep -q 'key=present'
+printf 'active\n' > "$root/state"
+if sh "$script" update; then echo 'Unexpected update during playback'; exit 1; fi
+printf 'inactive\n' > "$root/state"
+sh "$script" update
+test -x "$HOME/.local/bin/soloist.previous"
+"$HOME/.local/bin/soloist" --version | grep -q "$((now - 86400))"
+grep -q '^existing unit$' "$HOME/.config/systemd/user/hutspot-soloist.service"
+grep -q '^SOLOIST_API_KEY=fake_test_key$' "$HOME/.config/hutspot-soloist/soloist.env"
+sh "$script" update | grep -q 'No newer'
+make_archive "$((now - 91*86400))"
+if sh "$script" update; then echo 'Expired update accepted'; exit 1; fi
+"$HOME/.local/bin/soloist" --version | grep -q "$((now - 86400))"
+sh "$script" rollback
+"$HOME/.local/bin/soloist" --version | grep -q "$((now - 20*86400))"
+printf 'new_fake_test_key\n' | sh "$script" key
+grep -q '^SOLOIST_API_KEY=new_fake_test_key$' "$HOME/.config/hutspot-soloist/soloist.env"
+test "$(stat -c %a "$HOME/.config/hutspot-soloist/soloist.env")" = 600
+echo 'Soloist maintenance regression checks passed'

@@ -42,10 +42,10 @@ Item {
         }
         switch(state) {
         case 0: // search in user's playlists
-            Spotify.getUserPlaylists(id, {offset: searchOffset, limit: 50}, function(error, data) {
+            Spotify.getUserPlaylists({offset: searchOffset, limit: 50}, function(error, data) {
                 if(data && data.items) {
                     for(i=0;i<data.items.length;i++) {
-                        if(data.items[i].name === queuePlaylistName) {
+                        if(data.items[i] && data.items[i].owner && data.items[i].owner.id === app.id && data.items[i].name === queuePlaylistName) {
                             queuePlaylistId = data.items[i].id
                             queuePlaylistUri = data.items[i].uri
                             queuePlaylistSnapshotId = data.items[i].snapshot_id
@@ -56,9 +56,9 @@ Item {
                     // not found, are there more playlists to search in?
                     if(data.next) {
                         searchOffset = data.offset + data.limit
-                        loadQueuePlaylist(0, searchOffset)
+                        loadQueuePlaylist(0, searchOffset, callback)
                     } else // or we have to create it
-                        loadQueuePlaylist(1)
+                        loadQueuePlaylist(1, 0, callback)
                 } else {
                     callback(false)
                     console.log("No Data while looking for Playlist " + queuePlaylistName)
@@ -72,7 +72,7 @@ Item {
                 // create the playlist
                 var options = {name: queuePlaylistName}
                 options.description = queuePlaylistDescription
-                Spotify.createPlaylist(id, options, function(error, data) {
+                Spotify.createPlaylist(app.id, options, function(error, data) {
                     if(data && data.id) {
                         queuePlaylistId = data.id
                         queuePlaylistUri = data.uri
@@ -193,3 +193,4 @@ Item {
 
 
 }
+

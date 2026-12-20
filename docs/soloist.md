@@ -164,3 +164,36 @@ buttons and playback after resume. The resource only applies while Hutspot is
 running and local-control snapshots are available.
 
 Run `node tests/soloist-state.test.js` for local snapshot/target regression checks.
+
+
+## In-app maintenance (0.8-7)
+
+In **Settings → Soloist setup and updates**, Hutspot checks the installed
+binary's reported build timestamp, shows its remaining lifetime and warns
+when 30 days or fewer remain. It checks on app startup and once per day
+while the application is running. The expiry limit is not bypassed.
+
+- To install initially, obtain your personal Soloist key from the official
+  Spotify dashboard, enter it on the maintenance page, and explicitly
+  enable local loopback controls if desired. Start the receiver and pair
+  using the official Spotify app if necessary.
+- To update, first stop the receiver using the page's Stop Soloist button.
+  Tap Download and update. The architecture-specific archive is retrieved
+  directly from Spotify over HTTPS and the executable is checked for
+  compatibility and a newer, non-expired build. No executable is shipped
+  in the RPM. Downloading only occurs at your request.
+- The existing systemd unit, paired session, cache and private key remain
+  unchanged. A previous compatible, unexpired build can be restored if
+  the new build causes playback problems. Start Soloist again when ready.
+- To change a personal key, stop the service before entering the new key.
+  The key is passed through process stdin, not arguments, and written to
+  a private owner-only environment file. It is never shown by the app.
+- If an update cannot run on Sailfish, the previous executable is retained.
+  If it has already expired, wait for a compatible official build rather
+  than replacing system libraries or circumventing Spotify's expiry.
+
+Playlist support uses Spotify's current Personal-tier playlist item and
+library endpoints. Some playlists, including Spotify-curated playlists,
+may remain inaccessible under Spotify's API rules. Removal acts on all
+occurrences of the selected URI, rather than claiming to remove just one
+duplicate; a confirmation explains this before the request is sent.

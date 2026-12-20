@@ -34,6 +34,15 @@ Page {
                 text: qsTr("Main menu")
                 onClicked: app.openMainMenu()
             }
+            MenuItem {
+                text: qsTr("Create playlist")
+                visible: _itemClass === 1
+                onClicked: app.createPlaylist(function(error, data) {})
+            }
+            MenuItem {
+                text: qsTr("Reload")
+                onClicked: refresh()
+            }
         }
 
         id: listView
@@ -136,7 +145,7 @@ Page {
 
         ViewPlaceholder {
             enabled: listView.count === 0
-            text: qsTr("Nothing found")
+            text: (_itemClass === 1 && playlistError) ? playlistError : qsTr("Nothing found")
         }
 
         onAtYEndChanged: {
@@ -216,6 +225,7 @@ Page {
                          following: false, saved: true})
         if(userPlaylists)
             for(i=0;i<userPlaylists.items.length;i++) {
+                if (!userPlaylists.items[i]) continue
                 addData({type: 2, stype: 2,
                          name: userPlaylists.items[i].name,
                          item: userPlaylists.items[i],
@@ -250,6 +260,9 @@ Page {
 
 
     function refresh() {
+        playlistOffset = 0
+        playlistMore = true
+        playlistError = ""
         searchModel.clear()
         savedAlbums = undefined
         userPlaylists = undefined
@@ -260,10 +273,13 @@ Page {
     }
 
     property bool _loading: false
+    property int playlistOffset: 0
+    property bool playlistMore: true
+    property string playlistError: ""
 
     function append() {
         // if already at the end -> bail out
-        if(searchModel.count > 0 && searchModel.count >= cursorHelper.total)
+        if(_itemClass === 1 ? !playlistMore : (searchModel.count > 0 && searchModel.count >= cursorHelper.total))
             return
 
         // guard
@@ -287,16 +303,24 @@ Page {
             })
             break
         case 1:
-            Spotify.getUserPlaylists({offset: searchModel.count, limit: cursorHelper.limit},function(error, data) {
-                if(data) {
+            Spotify.getUserPlaylists({offset: playlistOffset, limit: cursorHelper.limit},function(error, data) {
+                if (_itemClass !== 1) { _loading = false; refresh(); return }
+                if(data && data.items) {
+                    playlistOffset += data.items.length
+                    playlistMore = !!data.next && data.items.length > 0
+                    playlistError = ""
                     console.log("number of playlists: " + data.items.length)
                     userPlaylists = data
                     cursorHelper.offset = data.offset
                     cursorHelper.total = data.total
-                } else
-                    console.log("No Data for getUserPlaylists")
+                } else {
+                    playlistError = qsTr("Could not load playlists. Pull down to reload.")
+                    _loading = false
+                    return
+                }
                 loadData()
                 _loading = false
+                if (!searchModel.count && playlistMore) append()
             })
             break
         case 2:
@@ -386,3 +410,4 @@ Page {
             app.dockedPanel.unregisterListView(listView)
     }
 }
+

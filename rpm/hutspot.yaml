@@ -4,7 +4,7 @@ Version: 0.8
 Group: Applications/Multimedia
 URL: https://github.com/RevMikeG/hutspot
 License: MIT
-Release: 6
+Release: 7
 # The contents of the Group field should be one of the groups listed here:
 # http://gitorious.org/meego-developer-tools/spectacle/blobs/master/data/GROUPS
 Group: Qt/Qt
@@ -48,3 +48,4 @@ Files:
 
 # For more information about yaml and what's supported in Sailfish OS
 # build system, please see https://wiki.merproject.org/wiki/Spectacle
+

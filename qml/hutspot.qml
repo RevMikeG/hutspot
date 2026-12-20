@@ -774,14 +774,13 @@ ApplicationWindow {
         var ms = pageStack.push(Qt.resolvedUrl("components/CreatePlaylist.qml"),
                                 {titleText: qsTr("Edit Playlist Details"),
                                  name: playlist.name, description: playlist.description,
-                                 publicPL: playlist['public'], collaborative: playlist.collaborative} );
+                                 publicPL: !!playlist['public'], collaborativePL: !!playlist.collaborative} );
         ms.accepted.connect(function() {
             if(ms.name && ms.name.length > 0) {
                 var options = {name: ms.name,
                                'public': ms.publicPL,
                                collaborative: ms.collaborativePL}
-                if(ms.description && ms.description.length > 0)
-                    options.description = ms.description
+                options.description = ms.description || ""
                 Spotify.changePlaylistDetails(playlist.id, options, function(error, data) {
                     if(callback)
                         callback(error, data)
@@ -790,7 +789,7 @@ ApplicationWindow {
                                                         playlist.id, playlist.snapshot_id)
                         ev.newDetails = options
                         playlistEvent(ev)
-                    }
+                    } else showErrorMessage(error, qsTr("Could not edit playlist"))
                 })
             }
         })
@@ -812,7 +811,7 @@ ApplicationWindow {
                         playlistEvent(ev)
                         console.log("addToPlaylist: added \"")
                     } else
-                        console.log("addToPlaylist: failed to add \"")
+                        showErrorMessage(error, qsTr("Could not add to playlist"))
                     console.log(track.name + "\" to \"" + ms.selectedItem.item.name + "\"")
                 })
             }
@@ -820,30 +819,21 @@ ApplicationWindow {
     }
 
     function removeFromPlaylist(playlist, track, position, callback) {
-        app.showConfirmDialog(qsTr("Please confirm to remove:<br><br><b>" + track.name + "</b>"),
-                              function() {
-            // does not work due to Qt. cannot have DELETE request with a body
-            /*Spotify.removeTracksFromPlaylist(playlist.id, [track.uri], function(error, data) {
-                callback(error, data)
-                var ev = new Util.PlayListEvent(Util.PlaylistEventType.RemovedTrack,
-                                                playlist.id, data.snapshot_id)
-                ev.trackId = track.id
-                playlistEvent(ev)
-            })*/
-
-            // if the track is 'linked' we must remove the linked_from one
-            var uri = track.uri
-            if(track.hasOwnProperty('linked_from'))
-                uri = track.linked_from.uri
-            removeTracksFromPlaylistUsingCurl(playlist.id, playlist.snapshot_id, [uri], [position], function(error, data) {
-                if(callback)
-                    callback(error, data)
-                var ev = new Util.PlayListEvent(Util.PlaylistEventType.RemovedTrack,
-                                                playlist.id, data.snapshot_id)
-                ev.trackId = track.id
-                playlistEvent(ev)
+        // Spotify's current API removes by URI, not by row position.
+        app.showConfirmDialog(qsTr("Remove all occurrences of %1 from this playlist?").arg(track.name),
+            function() {
+                var uri = track.linked_from ? track.linked_from.uri : track.uri
+                removeTracksFromPlaylistUsingCurl(playlist.id, playlist.snapshot_id, [uri], [], function(error, data) {
+                    if (callback) callback(error, data)
+                    if (error) {
+                        showErrorMessage(error, qsTr("Could not remove playlist item"))
+                        return
+                    }
+                    var ev = new Util.PlayListEvent(Util.PlaylistEventType.RemovedTrack, playlist.id, data.snapshot_id)
+                    ev.trackId = track.id
+                    playlistEvent(ev)
+                })
             })
-        })
     }
 
     function createPlaylist(callback) {
@@ -854,16 +844,15 @@ ApplicationWindow {
                 var options = {name: ms.name,
                                'public': ms.publicPL,
                                collaborative: ms.collaborativePL}
-                if(ms.description && ms.description.length > 0)
-                    options.description = ms.description
+                options.description = ms.description || ""
                 Spotify.createPlaylist(id, options, function(error, data) {
-                    callback(error, data)
+                    if (callback) callback(error, data)
                     if(data) {
                         var ev = new Util.PlayListEvent(Util.PlaylistEventType.CreatedPlaylist,
                                                         data.id, data.snapshot_id)
                         ev.playlist = data
                         playlistEvent(ev)
-                    }
+                    } else showErrorMessage(error, qsTr("Could not create playlist"))
                 })
             }
         })
@@ -896,6 +885,7 @@ ApplicationWindow {
         var trackIds = []
         for(var i=0;i<count;i++) {
             var track = getTrack(data, i)
+            if (!track || !track.id) continue
             //console.log(track.id)
             var item = {type: Spotify.ItemType.Track,
                           name: track.name,
@@ -908,7 +898,7 @@ ApplicationWindow {
                     item[attrname] = extra[attrname]
             }
             model.append(item)
-            trackIds.push(track.id)
+            if (!track.type || track.type === "track") trackIds.push(track.id)
         }
         Spotify.containsMySavedTracks(trackIds, function(error, data) {
             if(data) {
@@ -927,7 +917,8 @@ ApplicationWindow {
 
     function followPlaylist(playlist, callback) {
         Spotify.followPlaylist(playlist.id, function(error, data) {
-            callback(error, data)
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not change saved playlist")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Playlist, playlist.id, playlist.uri, true)
             favoriteEvent(event)
         })
@@ -935,7 +926,8 @@ ApplicationWindow {
 
     function _unfollowPlaylist(playlist, callback) {
         Spotify.unfollowPlaylist(playlist.id, function(error, data) {
-            callback(error, data)
+            if (callback) callback(error, data)
+            if (error) { showErrorMessage(error, qsTr("Could not change saved playlist")); return }
             var event = new Util.FavoriteEvent(Util.SpotifyItemType.Playlist, playlist.id, playlist.uri, false)
             favoriteEvent(event)
         })
@@ -1505,62 +1497,55 @@ ApplicationWindow {
             defaultValue: 0
     }*/
 
-    // QML seems unable to send a http DELETE request with a body.
-    // Therefore this is done using curl
-    //
-    // curl -X DELETE -i -H "Authorization: Bearer {your access token}"
-    //      -H "Content-Type: application/json" "https://api.spotify.com/v1/playlists/71m0QB5fUFrnqfnxVerUup/tracks"
-    //      --data "{\"tracks\":[{\"uri\": \"spotify:track:4iV5W9uYEdYUVa79Axb7Rh\", \"positions\": [2] },{\"uri\":\"spotify:track:1301WleyT98MSxVHPZCA6M\", \"positions\": [7] }] }"
-
-    // assumes the uris and positions arrays are equal length and 1 uri has 1 position
+    // Qt 5 QML XHR drops DELETE request bodies. Use curl with a private stdin
+    // config rather than placing the OAuth token in the process arguments.
     function removeTracksFromPlaylistUsingCurl(playlistId, snapshotId, uris, positions, callback) {
-        var command = "/usr/bin/curl"
-        var args = []
-        args.push("-X")
-        args.push("DELETE")
-        //args.push("-i") // include headers in the output
-        args.push("-H")
-        args.push("Authorization: Bearer " + Spotify.getAccessToken())
-        args.push("-H")
-        args.push("Content-Type: application/json")
-        args.push(Spotify._baseUri + "/playlists/" + playlistId + "/tracks")
-        args.push("--data")
-
-        var data = "{\"tracks\":["
-        for(var i=0;i<uris.length;i++) {
-            if(i>0)
-                data += ","
-            data += "{\"uri\":\"" + uris[i] + "\",\"positions\":[" +positions[i]+ "]}"
+        if (process.callback || process.state !== Processes.NotRunning) {
+            callback(qsTr("Another playlist operation is in progress."))
+            return
         }
-        //data += "],\"snapshot_id\":\"" + snapshotId + "\"}"
-        data += "]}"
-        args.push(data)
-
+        var body = {items: uris.map(function(uri) { return {uri: uri} })}
+        if (snapshotId) body.snapshot_id = snapshotId
         process.callback = callback
-        process.start(command, args)
+        process.inputConfig = 'header = ' + JSON.stringify('Authorization: Bearer ' + Spotify.getAccessToken()) + '\n' +
+            'header = "Content-Type: application/json"\n' +
+            'data = ' + JSON.stringify(JSON.stringify(body)) + '\n'
+        process.start("/usr/bin/curl", ["-q", "--silent", "--show-error", "--fail", "--max-time", "30",
+            "--request", "DELETE", "--config", "-", Spotify._baseUri + "/playlists/" + playlistId + "/items"])
     }
 
     Process {
         id: process
-
-        property var callback: undefined
-
+        property var callback: null
+        property string inputConfig: ""
         workingDirectory: StandardPaths.home
 
-        onError: {
-            if(callback !== undefined)
-                callback(process.error, undefined)
-            console.log("Process.Error: " + process.error)
-            callback = undefined
+        function finish(error, data) {
+            var cb = callback
+            callback = null
+            inputConfig = ""
+            if (cb) cb(error, data)
         }
-
+        onStateChanged: {
+            if (state === Processes.Running) {
+                write(inputConfig)
+                inputConfig = ""
+                closeWriteChannel()
+            }
+        }
+        onErrorChanged: {
+            if (process.error === Processes.FailedToStart)
+                finish(qsTr("Could not start curl."))
+        }
         onFinished: {
-            var output = process.readAllStandardOutput()
-            console.log("Process.Finished: " + process.exitStatus + ", code: " + process.exitCode)
-            console.log(output)
-            if(callback !== undefined)
-                callback(null, JSON.parse(output))
-            callback = undefined
+            var output = readAllStandardOutput()
+            readAllStandardError()
+            var result = null
+            try { result = JSON.parse(output) } catch(e) {}
+            if (exitCode === 0 && exitStatus === Processes.NormalExit && result && result.snapshot_id)
+                finish(null, result)
+            else
+                finish(qsTr("Spotify did not confirm removal. Reload the playlist and try again."))
         }
     }
 
@@ -1879,4 +1864,5 @@ ApplicationWindow {
     }
 
 }
+
 

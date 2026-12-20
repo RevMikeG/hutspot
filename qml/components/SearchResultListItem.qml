@@ -151,12 +151,12 @@ Row {
             sb.append(Util.createItemsString(items, qsTr("no genre known")))
             break
         case Util.SpotifyItemType.Playlist:
-            if(dataModel.item.owner.display_name)
+            if(dataModel.item.owner && dataModel.item.owner.display_name)
                 sb.append(dataModel.item.owner.display_name)
             else {
                 sb.append(qsTr("Id"))
                 sb.append(": ")
-                sb.append(dataModel.item.owner.id)
+                sb.append(dataModel.item.owner ? dataModel.item.owner.id : "")
             }
             break
         case Util.SpotifyItemType.Track:
@@ -191,7 +191,9 @@ Row {
                 sb.append(Util.abbreviateNumber(dataModel.item.followers.total) + " " + qsTr("followers"))
             break
         case Util.SpotifyItemType.Playlist:
-            sb.append(getNumTracksText(dataModel.item.tracks.total))
+            var contents = dataModel.item.items || dataModel.item.tracks
+            if (contents && typeof contents.total === "number")
+                sb.append(getNumTracksText(contents.total))
             break
         case Util.SpotifyItemType.Track:
             if(dataModel.item.duration_ms)
@@ -208,3 +210,4 @@ Row {
         return n + " " + (n === 1 ? qsTr("track") : qsTr("tracks"))
     }
 }
+

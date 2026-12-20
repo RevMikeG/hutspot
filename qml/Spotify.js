@@ -74,8 +74,8 @@ function _performRequest(requestData, callback) {
     if (_accessToken) {
       req.setRequestHeader('Authorization', 'Bearer ' + _accessToken);
     }
-    if (requestData.contentType) {
-      req.setRequestHeader('Content-Type', requestData.contentType)
+    if (requestData.contentType || requestData.postData) {
+      req.setRequestHeader('Content-Type', requestData.contentType || 'application/json')
     }
 
     req.onreadystatechange = function() {
@@ -182,13 +182,9 @@ function getMySavedTracks(options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function addToMySavedTracks(trackIds, options, callback) {
-  var requestData = {
-    url: _baseUri + '/me/tracks',
-    type: 'PUT',
-    postData: trackIds
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    return setSpokenSaved(trackIds.map(function(id) { return 'spotify:track:' + id }).join(','), true,
+                          typeof options === 'function' ? options : callback)
+}
 
 /**
  * Remove a list of tracks from the current user's saved tracks.
@@ -203,16 +199,9 @@ function addToMySavedTracks(trackIds, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function removeFromMySavedTracks(trackIds, options, callback) {
-  var requestData = {
-    url: _baseUri + '/me/tracks',
-    type: 'DELETE',
-    //postData: trackIds gives: 400 missing payload
-    params: {
-         ids: trackIds.join(',')
-    }
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    return setSpokenSaved(trackIds.map(function(id) { return 'spotify:track:' + id }).join(','), false,
+                          typeof options === 'function' ? options : callback)
+}
 
 /**
  * Checks if the current user's saved tracks contains a certain list of tracks.
@@ -227,12 +216,19 @@ function removeFromMySavedTracks(trackIds, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function containsMySavedTracks(trackIds, options, callback) {
-  var requestData = {
-    url: _baseUri + '/me/tracks/contains',
-    params: { ids: trackIds.join(',') }
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    if (typeof options === 'function') callback = options
+    var values = []
+    function next(offset) {
+        if (offset >= trackIds.length) { callback(null, values); return }
+        var uris = trackIds.slice(offset, offset + 40).map(function(id) { return 'spotify:track:' + id })
+        spokenLibraryContains(uris.join(','), function(error, data) {
+            if (error || !Array.isArray(data)) { callback(error || {message: 'Invalid library response'}); return }
+            values = values.concat(data)
+            next(offset + uris.length)
+        })
+    }
+    next(0)
+}
 
 /**
  * Get a list of the albums saved in the current Spotify user's "Your Music" library.
@@ -428,14 +424,9 @@ function followArtists(artistIds, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
  function followPlaylist(playlistId, options, callback) {
-  var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/followers',
-    type: 'PUT',
-    postData: {}
-  };
-
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    return setSpokenSaved('spotify:playlist:' + playlistId, true,
+                          typeof options === 'function' ? options : callback)
+}
 
 /**
  * Removes the current user as a follower of one or more other Spotify users.
@@ -495,12 +486,8 @@ function unfollowArtists(artistIds, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function unfollowPlaylist(playlistId, callback) {
-  var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/followers',
-    type: 'DELETE'
-  };
-  return _checkParamsAndPerformRequest(requestData, callback);
-};
+    return setSpokenSaved('spotify:playlist:' + playlistId, false, callback)
+}
 
 /**
  * Checks to see if the current user is following one or more other Spotify users.
@@ -565,15 +552,8 @@ function isFollowingArtists(artistIds, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function areFollowingPlaylist(playlistId, userIds, callback) {
-  var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/followers/contains',
-    type: 'GET',
-    params: {
-      ids: userIds.join(',')
-    }
-  };
-  return _checkParamsAndPerformRequest(requestData, callback);
-};
+    return spokenLibraryContains('spotify:playlist:' + playlistId, callback)
+}
 
 /**
  * Get the current user's followed artists.
@@ -630,21 +610,33 @@ function getUser(userId, options, callback) {
  * one is the error object (null if no error), and the second is the value if the request succeeded.
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
+// Keep the old internal tracks/track aliases for existing pages and queue consumers.
+function normalizePlaylistPage(page) {
+    if (!page || !Array.isArray(page.items)) return page
+    page.items.forEach(function(row) {
+        if (row && typeof row.track === "undefined") row.track = row.item || null
+    })
+    return page
+}
+
+function normalizePlaylist(playlist) {
+    if (!playlist) return playlist
+    if (playlist.items && !playlist.tracks) playlist.tracks = playlist.items
+    normalizePlaylistPage(playlist.tracks)
+    return playlist
+}
+
 function getUserPlaylists(userId, options, callback) {
-  var requestData;
-  if (typeof userId === 'string') {
-    requestData = {
-      url: _baseUri + '/users/' + encodeURIComponent(userId) + '/playlists'
-    };
-  } else {
-    requestData = {
-      url: _baseUri + '/me/playlists'
-    };
-    callback = options;
-    options = userId;
-  }
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    if (typeof userId !== 'string') {
+        callback = options
+        options = userId
+    }
+    return _checkParamsAndPerformRequest({url: _baseUri + '/me/playlists'}, options,
+        function(error, data) {
+            if (data && data.items) data.items.forEach(normalizePlaylist)
+            callback(error, data)
+        })
+}
 
 /**
  * Fetches a specific playlist.
@@ -659,11 +651,10 @@ function getUserPlaylists(userId, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function getPlaylist(playlistId, options, callback) {
-  var requestData = {
-    url: _baseUri + '/playlists/' + playlistId
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    if (typeof options === 'function') { callback = options; options = {} }
+    return _checkParamsAndPerformRequest({url: _baseUri + '/playlists/' + playlistId}, options,
+        function(error, data) { callback(error, normalizePlaylist(data)) })
+}
 
 /**
  * Fetches the tracks from a specific playlist.
@@ -678,11 +669,10 @@ function getPlaylist(playlistId, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function getPlaylistTracks(playlistId, options, callback) {
-  var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/tracks'
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
-};
+    if (typeof options === 'function') { callback = options; options = {} }
+    return _checkParamsAndPerformRequest({url: _baseUri + '/playlists/' + playlistId + '/items'}, options,
+        function(error, data) { callback(error, normalizePlaylistPage(data)) })
+}
 
 /**
  * Creates a playlist and stores it in the current user's library.
@@ -696,12 +686,8 @@ function getPlaylistTracks(playlistId, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function createPlaylist(userId, options, callback) {
-  var requestData = {
-    url: _baseUri + '/users/' + encodeURIComponent(userId) + '/playlists',
-    type: 'POST',
-    postData: options
-  };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
+    return _performRequest({url: _baseUri + '/me/playlists', type: 'POST', postData: options},
+        function(error, data) { callback(error, normalizePlaylist(data)) })
 }
 
 /**
@@ -740,13 +726,13 @@ function changePlaylistDetails(playlistId, data, callback) {
  */
 function addTracksToPlaylist(playlistId, uris, options, callback) {
   var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/tracks',
+      url: _baseUri + '/playlists/' + playlistId + '/items',
     type: 'POST',
     postData: {
       uris: uris
     }
   };
-  return _checkParamsAndPerformRequest(requestData, options, callback, true);
+  return _checkParamsAndPerformRequest(requestData, options, callback);
 };
 
 /**
@@ -763,7 +749,7 @@ function addTracksToPlaylist(playlistId, uris, options, callback) {
  */
 function replaceTracksInPlaylist(playlistId, uris, callback) {
   var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/tracks',
+      url: _baseUri + '/playlists/' + playlistId + '/items',
     type: 'PUT',
     postData: { uris: uris }
   };
@@ -788,7 +774,7 @@ function replaceTracksInPlaylist(playlistId, uris, callback) {
 function reorderTracksInPlaylist(playlistId, rangeStart, insertBefore, options, callback) {
   /* eslint-disable camelcase */
   var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/tracks',
+      url: _baseUri + '/playlists/' + playlistId + '/items',
     type: 'PUT',
     postData: {
       range_start: rangeStart,
@@ -824,9 +810,9 @@ function removeTracksFromPlaylist(playlistId, uris, callback) {
   });
 
   var requestData = {
-    url: _baseUri + '/playlists/' + playlistId + '/tracks',
+    url: _baseUri + '/playlists/' + playlistId + '/items',
     type: 'DELETE',
-    postData: { tracks: dataToBeSent }
+    postData: { items: dataToBeSent }
   };
   return _checkParamsAndPerformRequest(requestData, {}, callback);
 };
@@ -856,10 +842,10 @@ function removeTracksFromPlaylistWithSnapshotId(playlistId, uris, snapshotId, ca
   });
   /* eslint-disable camelcase */
   var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/tracks',
+      url: _baseUri + '/playlists/' + playlistId + '/items',
     type: 'DELETE',
     postData: {
-      tracks: dataToBeSent,
+      items: dataToBeSent,
       snapshot_id: snapshotId
     }
   };
@@ -884,7 +870,7 @@ function removeTracksFromPlaylistWithSnapshotId(playlistId, uris, snapshotId, ca
 function removeTracksFromPlaylistInPositions(playlistId, positions, snapshotId, callback) {
   /* eslint-disable camelcase */
   var requestData = {
-      url: _baseUri + '/playlists/' + playlistId + '/tracks',
+      url: _baseUri + '/playlists/' + playlistId + '/items',
     type: 'DELETE',
     postData: {
       positions: positions,
@@ -1212,6 +1198,7 @@ function getCategoryPlaylists(categoryId, options, callback) {
  * @return {Object} Null if a callback is provided, a `Promise` object otherwise
  */
 function search(query, types, options, callback) {
+  if (typeof options === "function") { callback = options; options = {} }
   var requestData = {
     url: _baseUri + '/search',
     params: {
@@ -1219,7 +1206,10 @@ function search(query, types, options, callback) {
       type: types.join(',')
     }
   };
-  return _checkParamsAndPerformRequest(requestData, options, callback);
+  return _checkParamsAndPerformRequest(requestData, options, function(error, data) {
+    if (data && data.playlists && data.playlists.items) data.playlists.items.forEach(normalizePlaylist)
+    callback(error, data)
+  });
 };
 
 /**
@@ -1702,3 +1692,4 @@ function setSpokenSaved(uri, saved, callback) {
     return _performRequest({type: saved ? 'PUT' : 'DELETE',
         url: _baseUri + '/me/library', params: {uris: uri}}, callback)
 }
+

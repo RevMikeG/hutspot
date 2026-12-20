@@ -530,13 +530,13 @@ Item {
 
     function playTrackInContext(track, context, position) {
         // does not work for some tracks.
-        if (playbackState.device) {
+        if (getDeviceId() || playbackState.device) {
             Spotify.play({
                 "device_id": getDeviceId(),
                 "context_uri": context.uri,
-                //"offset": {"position": position}
-                "offset": {"uri": track.linked_from
-                                  ? track.linked_from.uri : track.uri}
+                "offset": context.uri.indexOf("spotify:playlist:") === 0 && position >= 0
+                          ? {"position": position}
+                          : {"uri": track.linked_from ? track.linked_from.uri : track.uri}
             }, function (error, data) {
                 if (!error) {
                     playbackState.item = track
@@ -547,7 +547,7 @@ Item {
             })
         } else {
             // TODO: handle that
-            app.showErrorMessage(error, qsTr("No device selected"))
+            app.showErrorMessage(null, qsTr("No device selected"))
         }
     }
 
@@ -558,3 +558,4 @@ Item {
     }
 
 }
+
