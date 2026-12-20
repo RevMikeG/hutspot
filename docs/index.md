@@ -6,74 +6,38 @@ layout: default
 
 # Hutspot Solo
 
-Hutspot Solo is an independent Spotify client for Sailfish OS,
-developed from the original Hutspot project.
+Hutspot Solo is an independent music, podcast and audiobook app for Sailfish OS.
 
-It supports music, podcasts and audiobooks through Spotify
-Connect and the separately installed Spotify Soloist receiver.
+Play directly on your phone using Spotify Soloist, or choose a compatible
+Spotify Connect device. Browse your library, find something new, continue
+listening and manage the queue using native Sailfish controls.
 
-## Features
+## Get started
 
-- Music, podcast and audiobook search.
-- Unified Spotify library.
-- Playlist creation and management.
-- Local and remote Spotify Connect playback.
-- Spotify Soloist installation and maintenance.
-- Playback controls, seeking, shuffle and repeat.
-- Continue listening with Spotify resume metadata.
-- Automatic audiobook chapter advancement.
-- Persistent playback queue.
-- Timed and end-of-item sleep timers.
-- Docked mini-player and configurable navigation.
-- Native media controls, active app cover and headphone routing.
+- [Install or upgrade Hutspot Solo](installation.md).
+- [Connect your Spotify account](authentication.md).
+- [Set up playback on your phone](soloist.md).
+- [Find your way around the app](usage.md).
 
-A Spotify Premium account and appropriate API permissions
-are required. Content availability depends on Spotify,
-the account and the selected playback device.
+A Spotify Premium account, appropriate Spotify API access and a compatible
+receiver are required. Content availability depends on Spotify, your account
+and the selected receiver.
 
-Hutspot Solo does not download Spotify content for offline
-playback and is not an official Spotify application.
+## Help and information
 
-## Documentation
-
-- [Installation](installation.md)
-- [Spotify authentication](authentication.md)
-- [Using Hutspot Solo](usage.md)
-- [Soloist setup and maintenance](soloist.md)
 - [Troubleshooting](troubleshooting.md)
-
-## Development
-
-Source code and issue reporting:
-
-https://github.com/RevMikeG/hutspot
-
-The application is written primarily in QML, JavaScript
-and C++, using the Sailfish OS SDK.
+- [Privacy and account disconnection](privacy.md)
+- [What's new](../CHANGELOG.md)
 
 ## Acknowledgements
 
-Hutspot Solo builds upon the work of the original
-[Hutspot project](https://github.com/sailfish-spotify/hutspot)
-and its contributors.
+Hutspot Solo builds on the original
+[Hutspot project](https://github.com/sailfish-spotify/hutspot) and the work of
+its contributors and translators.
 
-Thanks to:
+Individual third-party components and their original licences are listed in
+the [third-party notices](../THIRD_PARTY_NOTICES.txt).
 
-- Spotify for the Web API and Soloist.
-- JMPerez for spotify-web-api-js.
-- pipacs for O2.
-- Nathan Osman for qmdnsengine.
-- kimmoli for IconProvider and MultiItemPicker.
-- leszek for DevicePixelRatioHack.
-- The librespot contributors.
-- dtcooper for raspotify.
-- sfietkonstantin for Rust and Cargo work on OBS.
-- All original Hutspot translators and contributors.
-
-## Licence
-
-Hutspot Solo retains the original MIT licence.
-Third-party components retain their respective licences.
-
-Spotify Soloist is distributed separately by Spotify
-and is not included in Hutspot Solo.
+Hutspot Solo retains the [MIT licence](../LICENSE). Spotify Soloist is
+distributed separately by Spotify. Hutspot Solo is not an official Spotify
+application and is not affiliated with or endorsed by Spotify.

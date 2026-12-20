@@ -1,50 +1,49 @@
-# Hutspot Solo changelog
+# What's new in Hutspot Solo
+
+## 1.4.0
+
+- Clearer first-time sign-in instructions and access requirements.
+- Account disconnection with removal of app-local listening and browsing data.
+- Privacy information available in Settings.
+- Safer diagnostic logging and updated translation catalogues.
+- Improved installation information and package metadata.
 
 ## 1.3.0
 
-- Native Sailfish media-session integration, including metadata and seeking.
-- Active app cover with elapsed time and two transport actions.
-- Optional local headphone-disconnect pausing and audio-output status.
-- Improved audio-focus and network handover handling.
-- Consolidated user and developer documentation.
-- Improved repository housekeeping.
-- Refreshed translation catalogues.
-- Expanded automated regression testing.
+- Native Sailfish media controls, including current track, podcast or chapter
+  information and supported seeking controls.
+- Improved active app cover with elapsed time, play/pause and next.
+- Optional pausing when headphones disconnect.
+- Audio-output information, audio-focus handling and improved background
+  playback monitoring.
 
 ## 1.2.0
 
-- Unified Spotify library.
-- Improved library discovery.
-- Updated Spotify library API integration.
-- Saved audiobooks and podcasts.
-- Recent releases from followed podcasts.
+- Your Library brings together playlists, liked songs, albums, artists,
+  audiobooks, followed shows and saved podcast episodes.
+- Recent podcast releases and recently played music.
 - Library filtering, sorting and pagination.
+- Improved playlist management and Spotify library integration.
 
 ## 1.1.0
 
-- Spoken-audio transport controls.
+- Spoken-audio skip controls and chapter or episode navigation.
 - Persistent account-specific playback queue.
 - Timed and end-of-item sleep timers.
 
 ## 1.0.0
 
-- Introduced Hutspot Solo branding and launcher icon.
-- Retained compatibility with existing installations.
-- Improved playback position tracking and seeking.
+- Hutspot Solo launcher name and icon.
+- Compatibility with existing Hutspot installations.
+- Improved playback seeking and position tracking.
 
 ## 0.9.x
 
-- Spotify-first spoken-audio resume metadata.
+- Spotify-first podcast and audiobook resume information.
 - Automatic audiobook chapter advancement.
-- Improved docked player controls.
-- Reliable hamburger navigation.
+- Docked mini-player and hamburger navigation.
 
 ## 0.8.x
 
-- Spotify Soloist integration and maintenance.
-- Improved playlist management.
-- Local playback and device identification.
-
-## Earlier versions
-
-See the Git commit history and original Hutspot project.
+- Spotify Soloist integration and in-app receiver maintenance.
+- Playlist management and local device identification.

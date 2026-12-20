@@ -4,58 +4,60 @@ nav_order: 3
 layout: default
 ---
 
-# Spotify authentication
+# Connect your Spotify account
 
-Hutspot Solo uses Spotify OAuth Authorization Code
-with PKCE (S256) through the system browser.
+Hutspot Solo uses Spotify's browser-based sign-in with PKCE. It does not ask
+for your Spotify password or Web API client secret.
 
-No Spotify client secret is required.
+## Create a personal Web API registration
 
-## Personal Web API registration
+Spotify controls who may register and use Web API applications. For personal
+use, obtain your own eligible registration:
 
-If the default application registration does not work:
-
-1. Visit the [Spotify developer dashboard](https://developer.spotify.com/dashboard).
-2. Create a personal Web API application if eligible.
-3. Register the following redirect URI exactly:
+1. Open the [Spotify developer dashboard](https://developer.spotify.com/dashboard).
+2. Create a Web API application if your account is eligible.
+3. Register this redirect URI exactly, including the final slash:
 
    `http://127.0.0.1:8888/`
 
-4. Copy the application client ID.
-5. Open Settings, then Spotify authentication.
-6. Enter the client ID and choose Save and sign in.
-7. Complete Spotify's browser authorisation.
-8. Return to Hutspot Solo.
+4. Copy the client ID (not the client secret).
+5. In Hutspot Solo, open Settings > Spotify authentication.
+6. Enter the client ID and select Save and sign in.
+7. Authorise the requested access through Spotify in the system browser.
+8. Return to Hutspot Solo and check that the connection is successful.
 
-The browser callback confirms receipt of the authorisation
-response. Hutspot Solo reports the token exchange outcome.
+If you previously used the original Hutspot registration, it may be
+restricted to approved accounts. Your own eligible registration is
+recommended for personal use.
 
-## Permissions
+## Access and permissions
 
-Available functionality depends on the permissions granted
-by Spotify and the application's API access tier.
+Spotify's [access tiers](https://developer.spotify.com/personal/documentation/web-api/concepts/access-tiers)
+determine which users and API features are available. A Personal-tier
+registration is limited to its owner and approved users. It is not open
+access for everyone, and Spotify may change its eligibility or API rules.
 
-The user-read-playback-position permission is required
-for Spotify podcast and audiobook resume metadata.
+Hutspot Solo uses permissions for library and playlist management, search
+and profile information, playback control, listening history and spoken-audio
+resume metadata. Actual availability depends on your granted permissions,
+account and Spotify's API.
 
-If this permission is missing, choose Save and sign in
-to obtain a fresh authorisation rather than simply
-refreshing the existing token.
+The `user-read-playback-position` permission is needed for Spotify podcast
+and audiobook resume information. If it is unavailable, sign in again.
+Local progress is used when Spotify resume information cannot be obtained.
 
-## Soloist authentication
+## Soloist uses a separate key
 
-The Soloist API key is separate from the Web API client ID
-and OAuth tokens.
+The Web API client ID is not the Soloist API key. To play on the phone, obtain
+your own Soloist API key and follow [Soloist setup](soloist.md).
 
-Configure it through Settings, under Soloist setup and updates.
+## Disconnect your account
 
-See [Soloist setup and maintenance](soloist.md).
+In Settings > Spotify authentication, select **Disconnect Spotify account**.
+Confirm only if you want to remove all Hutspot Solo's local listening
+progress, managed queues, browsing and search history, and saved login.
+The app closes. Reopen it and sign in again if you wish.
 
-## Security
-
-- Never share access tokens, refresh tokens or API keys.
-- Never publish callback URLs containing authorisation codes.
-- OAuth tokens are stored in owner-only user-local settings.
-- The OAuth callback validates state and expires after
-  five minutes.
-- Spotify controls account eligibility and API restrictions.
+This does not delete your Spotify playlists or remove the separately
+installed Soloist receiver. For revoking Spotify access and removing
+receiver data, see [privacy information](privacy.md).

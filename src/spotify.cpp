@@ -39,7 +39,8 @@ QByteArray encode(const QList<QPair<QString, QString> > &fields)
 Spotify::Spotify(QObject *parent) : QObject(parent)
 {
     clientId_ = settings_.value("spotify-pkce/clientId", QString::fromLatin1(defaultClientId)).toString();
-    refreshToken_ = settings_.value("spotify-pkce/refreshToken").toString();
+    signedOut_ = settings_.value("spotify-pkce/signedOut", false).toBool();
+    if (!signedOut_) refreshToken_ = settings_.value("spotify-pkce/refreshToken").toString();
     grantedScopeKnown_ = !refreshToken_.isEmpty() && settings_.contains("spotify-pkce/grantedScope");
     if (grantedScopeKnown_) grantedScope_ = settings_.value("spotify-pkce/grantedScope").toString();
     loginTimeout_.setSingleShot(true);
@@ -55,6 +56,16 @@ QString Spotify::getUserName() { return QString(); }
 QString Spotify::getToken() { return accessToken_; }
 int Spotify::getExpires() { return expires_; }
 bool Spotify::isLinked() { return !refreshToken_.isEmpty() || !accessToken_.isEmpty(); }
+bool Spotify::signedOut() const { return signedOut_; }
+
+void Spotify::disconnectAccount()
+{
+    // Persist an explicit disconnection before removing saved credentials.
+    signedOut_ = true;
+    settings_.setValue("spotify-pkce/signedOut", true);
+    clearSession();
+    emit signedOutChanged();
+}
 
 QString Spotify::playbackPositionPermission() const
 {
@@ -132,6 +143,11 @@ void Spotify::doO2Auth(const QString &scope)
 {
     // A repeated network-connected signal must not invalidate an in-progress login.
     if (server_.isListening() || pending_) return;
+    if (signedOut_) {
+        signedOut_ = false;
+        settings_.remove("spotify-pkce/signedOut");
+        emit signedOutChanged();
+    }
     clearSession();
     state_ = randomUrlString();
     verifier_ = randomUrlString();
@@ -234,7 +250,7 @@ void Spotify::readCallback(QTcpSocket *socket)
 
 void Spotify::refreshToken()
 {
-    if (pending_ || server_.isListening()) return;
+    if (signedOut_ || pending_ || server_.isListening()) return;
     if (refreshToken_.isEmpty()) {
         fail(tr("No saved Spotify login. Select Login in Settings."), true);
         return;

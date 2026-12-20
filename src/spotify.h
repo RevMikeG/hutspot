@@ -15,12 +15,14 @@
 class Spotify : public QObject
 {
     Q_OBJECT
+    Q_PROPERTY(bool signedOut READ signedOut NOTIFY signedOutChanged)
     Q_PROPERTY(QString playbackPositionPermission READ playbackPositionPermission NOTIFY playbackPositionPermissionChanged)
 public:
     explicit Spotify(QObject *parent = 0);
 
 signals:
     void playbackPositionPermissionChanged();
+    void signedOutChanged();
     void extraTokensReady(const QVariantMap &extraTokens);
     void linkingFailed();
     void linkingSucceeded();
@@ -33,6 +35,8 @@ signals:
 public slots:
     void doO2Auth(const QString &scope);
     void cancelLogin();
+    bool signedOut() const;
+    void disconnectAccount();
     QString getUserName();
     QString getToken();
     void refreshToken();
@@ -61,6 +65,7 @@ private:
     QString clientId_, accessToken_, refreshToken_, state_, verifier_;
     QString grantedScope_;
     bool grantedScopeKnown_ = false;
+    bool signedOut_ = false;
     int expires_ = 0;
 };
 #endif

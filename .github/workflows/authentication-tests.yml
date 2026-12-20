@@ -19,7 +19,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y qtbase5-dev qt5-qmake libssl-dev
+          sudo apt-get install -y qtbase5-dev qt5-qmake qttools5-dev-tools libssl-dev desktop-file-utils
 
       - name: Authentication regressions
         working-directory: tests
@@ -45,3 +45,11 @@ jobs:
           for test in tests/*.test.sh; do
             bash "$test" || exit 1
           done
+
+      - name: Translation and desktop metadata validation
+        run: |
+          mkdir -p "$RUNNER_TEMP/hutspot-translations"
+          for catalog in translations/*.ts; do
+            lrelease -nounfinished "$catalog" -qm "$RUNNER_TEMP/hutspot-translations/$(basename "$catalog" .ts).qm" || exit 1
+          done
+          desktop-file-validate hutspot.desktop

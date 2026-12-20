@@ -2,165 +2,69 @@
 
 ![Hutspot Solo launcher icon](icons/128x128/hutspot.png)
 
-Hutspot Solo is an independent Spotify client for Sailfish OS,
-developed from the original MIT-licensed
-[Hutspot project](https://github.com/sailfish-spotify/hutspot).
-
-Browse and play music, podcasts and audiobooks using
-Spotify Connect or the separately installed official
-Spotify Soloist receiver.
+Hutspot Solo is an independent, native Sailfish OS client for Spotify.
+Listen to music, podcasts and audiobooks on your phone with Spotify Soloist,
+or control playback on a Spotify Connect device.
 
 ## Features
 
-### Music and library
+- Search for tracks, albums, artists, playlists, podcasts and audiobooks.
+- Browse Your Library, liked songs, saved albums, followed artists, saved
+  books, podcast subscriptions and recently played music.
+- Create, edit and reorder playlists where Spotify permits it.
+- Continue podcasts and audiobooks from your Spotify listening position,
+  with local progress as a fallback.
+- Automatically advance audiobook chapters.
+- Skip backwards 15 seconds or forwards 30 seconds in spoken audio.
+- Manage a persistent listening queue and set a timed or end-of-item sleep timer.
+- Control playback from the full player, docked mini-player, app cover,
+  compatible headphones and Sailfish system media controls.
+- Manage Soloist installation, build expiry, updates and rollback within the app.
 
-- Search albums, artists, playlists and tracks.
-- Unified Spotify library.
-- Liked songs and saved albums.
-- Followed artists and recently played music.
-- Playlist creation, editing and reordering.
-- Library filtering, sorting and pagination.
+## What you need
 
-### Podcasts and audiobooks
+- A compatible Sailfish OS phone and network connection.
+- A Spotify Premium account and appropriate Spotify Web API access.
+- Your own eligible Spotify Web API client ID for personal use.
+- A Spotify Connect receiver, or a separately installed compatible Spotify
+  Soloist build and your own Soloist API key for playback on the phone.
 
-- Search podcasts, episodes and audiobooks.
-- Saved books, followed shows and saved episodes.
-- Recent podcast releases.
-- Spotify-first resume metadata with local fallback.
-- Continue listening.
-- Automatic audiobook chapter advancement.
-- Spoken-audio skip controls.
-- Timed and end-of-item sleep timers.
+Spotify controls API access, catalogue availability and account entitlements.
+A Personal-tier Web API registration is not an unrestricted shared service.
+Hutspot Solo does not provide offline downloads or playback speed adjustment.
 
-### Playback
+## Getting started
 
-- Local Spotify Soloist playback.
-- Remote Spotify Connect playback.
-- Persistent account-specific playback queue.
-- Playback position and seeking.
-- Volume and transport controls.
-- Docked mini-player and configurable navigation.
-- Active app cover and native system media controls for local playback.
-- Optional headphone-disconnect pausing and audio-output status.
-- Background playback monitoring and network handover handling.
+1. Follow the [installation guide](docs/installation.md) to install the RPM.
+2. Open Hutspot Solo and follow the [Spotify sign-in instructions](docs/authentication.md).
+3. To listen on your phone, use [Soloist setup and updates](docs/soloist.md).
+   Alternatively, choose another receiver in Devices.
+4. Use Your Library or Search to find something to play.
 
-### Soloist maintenance
+For supported architectures, dependencies and upgrade instructions, see the
+[installation guide](docs/installation.md).
 
-- In-app receiver setup.
-- Official architecture-specific downloads.
-- Build expiry checks and warnings.
-- Compatibility checks and updates.
-- Rollback to a compatible, unexpired build.
-- Start and stop controls.
+## Help
 
-## Requirements
-
-A Spotify Premium account, appropriate API permissions
-and a compatible playback receiver are required.
-
-Spotify controls catalogue availability, account
-entitlements and API access.
-
-Hutspot Solo does not provide offline Spotify downloads.
-Playback speed adjustment is not currently supported.
-
-## Installation
-
-See the [installation guide](docs/installation.md).
-
-For playback directly on a Sailfish OS phone, follow
-the [Soloist setup guide](docs/soloist.md).
-
-## Building
-
-On a Sailfish OS SDK host:
-
-```sh
-git clone --branch soloist-playback \
-    https://github.com/RevMikeG/hutspot.git hutspot-soloist
-
-cd hutspot-soloist
-
-sfdk config target=SailfishOS-5.1.0.11-aarch64
-sfdk build
-```
-
-Select the appropriate SDK target for your device.
-
-## Documentation
-
-- [Introduction](docs/index.md)
-- [Installation and building](docs/installation.md)
+- [Using Hutspot Solo](docs/usage.md)
 - [Spotify authentication](docs/authentication.md)
-- [User guide](docs/usage.md)
 - [Soloist setup and maintenance](docs/soloist.md)
 - [Troubleshooting](docs/troubleshooting.md)
+- [Privacy and account disconnection](docs/privacy.md)
+- [What's new](CHANGELOG.md)
 
-## Development and testing
+If you encounter a problem, use the Issues tab in this repository. Include
+your device model, Sailfish OS and Hutspot Solo versions, and a description
+of what happened. Do not include API keys, tokens or private logs.
 
-The application uses QML, JavaScript and C++.
+## About
 
-Host-side regression tests are available in the tests
-directory.
+Hutspot Solo builds on the original
+[Hutspot project](https://github.com/sailfish-spotify/hutspot) and its
+contributors. It is free open-source software under the
+[MIT licence](LICENSE); [third-party notices](THIRD_PARTY_NOTICES.txt) apply
+to the included components.
 
-JavaScript tests:
-
-```sh
-for test in tests/*.test.js; do
-    node "$test" || exit 1
-done
-```
-
-Python tests:
-
-```sh
-python3 tests/branding.test.py
-python3 tests/maintenance-wiring.test.py
-```
-
-Installer and maintenance tests:
-
-```sh
-bash tests/soloist-setup.test.sh
-bash tests/soloist-maintenance.test.sh
-```
-
-Authentication tests require Qt 5 development tools,
-QtTest and OpenSSL development headers.
-
-Live Spotify integration and playback also require
-testing on a compatible Sailfish OS device.
-
-## Compatibility
-
-The Hutspot Solo name and launcher artwork retain
-the original hutspot package identity, configuration
-namespace and application settings.
-
-Existing installations can be upgraded without
-changing those identifiers.
-
-## Issues and contributions
-
-Please use the project's
-[GitHub issue tracker](https://github.com/RevMikeG/hutspot/issues)
-to report problems or suggest improvements.
-
-Contributions and translations are welcome.
-
-## Credits and licence
-
-Hutspot Solo builds on the original Hutspot project
-and the work of its contributors.
-
-See the [acknowledgements](docs/index.md#acknowledgements)
-and [MIT licence](LICENSE).
-
-Third-party components retain their respective licences.
-
-Spotify Soloist is distributed separately by Spotify.
-No Spotify executable, personal API key or Spotify
-content is included in this application.
-
-Hutspot Solo is not an official Spotify application
-and is not affiliated with or endorsed by Spotify.
+Hutspot Solo is not affiliated with or endorsed by Spotify. Spotify Soloist
+is distributed separately by Spotify. No Spotify executable, personal
+API key or Spotify content is bundled with Hutspot Solo.

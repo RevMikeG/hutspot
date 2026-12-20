@@ -54,7 +54,7 @@ Page {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeLarge
-                        text: "Hutspot Solo 1.3.0-1"
+                        text: "Hutspot Solo 1.4.0-1"
                     }
 
                     Label {
@@ -77,7 +77,8 @@ Page {
                         horizontalAlignment: implicitWidth > width ? Text.AlignLeft : Text.AlignHCenter
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeExtraSmall
-                        text: qsTr("License: MIT")
+                        text: qsTr("MIT licence; third-party components retain their own licences.")
+                        wrapMode: Text.WordWrap
                         truncationMode: TruncationMode.Fade
                         width: parent.width
                     }
@@ -110,8 +111,7 @@ Page {
                 text:
 "Willem-Jan de Hoog
 Maciej Janiszewski
-rgrnetalk
-RevMikeG (Hutspot Solo development)"
+rgrnetalk"
             }
 
             Label {

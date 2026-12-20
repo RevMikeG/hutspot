@@ -4,83 +4,83 @@ nav_order: 2
 layout: default
 ---
 
-# Installation
+# Install Hutspot Solo
 
-## Requirements
+## Before you begin
 
-- A compatible Sailfish OS device.
-- A Spotify Premium account.
-- Spotify Web API access.
-- An available Spotify Connect receiver or a compatible
-  local Spotify Soloist installation.
-- The `amber-qml-plugin-mpris` system package (an RPM runtime dependency).
+You need a compatible Sailfish OS phone, an internet connection, a Spotify
+Premium account and appropriate Spotify Web API access. To play on the phone,
+you will also need a compatible Soloist receiver and personal Soloist API key.
 
-## Installing an RPM
+Hutspot Solo uses Sailfish's Amber MPRIS media integration and curl. The RPM
+declares these dependencies. Available packages and receiver compatibility
+can vary by Sailfish OS version and architecture.
 
-Obtain the appropriate RPM from the project repository
-or build it using the Sailfish OS SDK.
+## Install an RPM
 
-Check your device architecture:
+When an RPM for your device is available, download it from the repository's
+Releases tab. Choose the package matching your phone's architecture.
+From the phone's terminal, you can check the architecture with:
 
 ```sh
 uname -m
 ```
 
-Install the appropriate package, replacing the filename
-with the downloaded RPM:
+Open the downloaded RPM from the file manager to install it, or use the
+terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.3.0-1.aarch64.rpm
+devel-su pkcon install-local hutspot-1.4.0-1.aarch64.rpm
 ```
 
-## Upgrading
+Use the actual filename of your downloaded package. If installation is blocked
+by Sailfish security settings, consult the device's instructions for installing
+third-party RPMs.
 
-Install the new RPM over the existing installation.
+## Update an existing installation
 
-Hutspot Solo retains the original technical identifiers:
+Install the new RPM over the existing one. There is no need to uninstall
+Hutspot or Hutspot Solo first. Your app settings, saved login, local queue,
+listening progress and separately installed Soloist receiver are retained.
 
-- Package: hutspot
-- Executable: hutspot
-- Configuration namespace: /hutspot
-- Qt settings: wdehoog/hutspot
-- Soloist service: hutspot-soloist.service
+## First launch
 
-The existing settings and receiver configuration do not
-require migration for the current compatibility release.
+1. Open Hutspot Solo from the app grid.
+2. In Settings, enter your own eligible Web API client ID.
+3. Select Save and sign in and complete the browser authorisation.
+4. Return to the app and select Devices to choose a Spotify Connect receiver.
+5. To play on the phone itself, select Spotify Soloist under Playback engine
+   and follow the [Soloist setup guide](soloist.md).
 
-Do not uninstall the existing application simply to upgrade.
+See [Spotify authentication](authentication.md) for the exact redirect address
+and information about access restrictions.
 
-## Building from source
+## If you want to build from source
 
-On a host with the Sailfish OS SDK installed:
+If a suitable RPM is not available, use the Sailfish OS SDK on a development
+computer. Copy the repository's clone URL from its Code menu, clone its
+default branch, and open the project directory. For a 64-bit ARM phone,
+for example:
 
 ```sh
-git clone --branch soloist-playback \
-    https://github.com/RevMikeG/hutspot.git hutspot-soloist
-
-cd hutspot-soloist
-
 sfdk config target=SailfishOS-5.1.0.11-aarch64
 sfdk build
 ```
 
-Select the SDK target appropriate to your device.
+Select the SDK target appropriate to your device. The RPM is created under
+the RPMS directory.
 
-The resulting RPM is available in the RPMS directory.
+## Remove Hutspot Solo
 
-## First launch
+Before uninstalling, use Settings > Spotify authentication > Disconnect
+Spotify account to remove saved app-local personal data.
 
-1. Open Hutspot Solo.
-2. Configure [Spotify authentication](authentication.md).
-3. Select an available Spotify Connect device.
-4. For playback on the phone, follow the
-   [Soloist setup guide](soloist.md).
-
-## Uninstalling
+Remove the application through Sailfish's app manager, or run:
 
 ```sh
 devel-su pkcon remove hutspot
 ```
 
-The separately installed Soloist receiver and user-local
-configuration may remain after uninstalling the application.
+The separately installed Soloist receiver, its key and its user-local data
+are managed independently. See [privacy information](privacy.md) for how to
+disconnect both.

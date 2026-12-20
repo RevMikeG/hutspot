@@ -13,19 +13,21 @@ Name:       hutspot
 %{!?qtc_make:%define qtc_make make}
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
-Version:    1.3.0
+Version:    1.4.0
 Release:    1
 Group:      Applications/Multimedia
-License:    MIT
+License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
 URL:        https://github.com/RevMikeG/hutspot
 Source0:    %{name}-%{version}.tar.bz2
 Source100:  hutspot.yaml
 Requires:   sailfishsilica-qt5 >= 0.10.9
 Requires:   amber-qml-plugin-mpris
+Requires:   curl
 BuildRequires:  pkgconfig(sailfishapp) >= 1.0.2
 BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
+BuildRequires:  pkgconfig(Qt5Network)
 BuildRequires:  pkgconfig(openssl)
 BuildRequires:  pkgconfig(libresourceqt5)
 BuildRequires:  qt5-qttools-linguist
@@ -63,6 +65,10 @@ rm -rf %{buildroot}
 # Ensure the helpers are present even if qmake's install rules were skipped.
 install -d %{buildroot}%{_datadir}/%{name}/tools
 install -m 644 scripts/maintain-soloist.sh scripts/setup-soloist.sh %{buildroot}%{_datadir}/%{name}/tools/
+# Install each exact-size launcher export even if SDK rules omit a size.
+for size in 86 108 128 256; do
+    install -D -m 644 "icons/${size}x${size}/hutspot.png" "%{buildroot}%{_datadir}/icons/hicolor/${size}x${size}/apps/%{name}.png"
+done
 # << install post
 
 desktop-file-install --delete-original       \
@@ -76,5 +82,6 @@ desktop-file-install --delete-original       \
 %{_datadir}/applications/%{name}.desktop
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 # >> files
+%license LICENSE THIRD_PARTY_NOTICES.txt
 # << files
 

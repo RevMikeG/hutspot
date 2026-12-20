@@ -347,7 +347,7 @@ Page {
                 x: Theme.horizontalPageMargin
                 wrapMode: Text.WordWrap
                 color: Theme.secondaryColor
-                text: qsTr("If the original client ID no longer works, enter your own Spotify developer client ID. Register http://127.0.0.1:8888/ as the redirect URI. No client secret is needed.")
+                text: qsTr("For personal use, enter your own Spotify developer client ID. Register http://127.0.0.1:8888/ as the redirect URI. The original registration may be restricted to approved accounts. No client secret is needed.")
             }
 
             Button {
@@ -359,6 +359,18 @@ Page {
                         spotify.doO2Auth(Spotify._scope)
                     }
                 }
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Disconnect Spotify account")
+                onClicked: app.showConfirmDialog(
+                    qsTr("Disconnect and delete all app-local listening progress, queues, browsing and search history? Spotify playlists and the separately installed receiver are not changed. Hutspot Solo will close."),
+                    function() { app.disconnectSpotifyAccount() })
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Privacy information")
+                onClicked: Qt.openUrlExternally("https://github.com/RevMikeG/hutspot/blob/soloist-playback/docs/privacy.md")
             }
 
 

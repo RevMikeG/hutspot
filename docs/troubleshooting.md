@@ -16,10 +16,16 @@ The redirect URI must be:
 
 Choose Save and sign in to obtain a fresh authorisation.
 
-Check that the account is eligible for the registered
-Spotify application and that port 8888 is available.
+Check that the account is eligible for the registered Spotify application and that port 8888 is available. A personal Web API client ID must belong to an eligible account, and approved users must be listed in that registration.
 
 See [Spotify authentication](authentication.md).
+
+## A Spotify API request is rejected
+
+If Spotify reports that access is forbidden or that a quota has been
+exceeded, check your Web API registration and granted permissions. Waiting
+and trying again can help with temporary rate limits, but does not bypass
+account or API restrictions.
 
 ## Soloist does not start
 
@@ -115,9 +121,7 @@ overrides from earlier development instructions.
 
 ## Reporting a problem
 
-Report issues at:
-
-https://github.com/RevMikeG/hutspot/issues
+Use the Issues tab in the Hutspot Solo repository to report a problem.
 
 Include:
 
@@ -130,3 +134,5 @@ Include:
 
 Never include API keys, OAuth tokens, authorisation codes
 or unredacted service logs.
+
+For removing app-local data or revoking access, see [privacy information](privacy.md).

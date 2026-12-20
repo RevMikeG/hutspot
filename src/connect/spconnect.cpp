@@ -52,7 +52,6 @@ SPConnect::SPConnect(QObject *parent) : QObject(parent) {
     BN_bn2bin(pub_key, publicKeyBytes);
     QByteArray publicKey = QByteArray((const char*)publicKeyBytes, publicKeyLength);
     publicKey64 = publicKey.toBase64();
-    //qDebug() << "publicKey: " << publicKey64;
     free(publicKeyBytes);
 
     deviceId64 = getDeviceId(REMOTE_NAME);
@@ -68,23 +67,20 @@ void SPConnect::setCredentials(QString userName, int authType, QString authData)
     cred_auth_user_name = userName;
     cred_auth_type = authType;
     cred_auth_data =  QByteArray::fromBase64(authData.toUtf8());
-    qDebug() << "user name: " << userName;
-    //qDebug() << "auth_type: " << authType;
-    //qDebug() << "auth_data: " << authData;
+    // Do not log legacy receiver usernames or authentication material.
 }
 
 QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
     int i, len;
 
-    qDebug() << "createBlobToSend device name: " << deviceName;
+
 
     // create encrypted blob
 
     // create secret key
     QByteArray device_id = QCryptographicHash::hash(deviceName.toUtf8(), QCryptographicHash::Sha1).toHex();
-    qDebug() << "device_id: " << device_id;
+
     QByteArray secret_key = QCryptographicHash::hash(device_id, QCryptographicHash::Sha1);
-    //qDebug() << "secret: " << secret_key.toBase64();
     unsigned char pbkdf2_out[20];
     PKCS5_PBKDF2_HMAC_SHA1(secret_key.data(),
                            secret_key.length(),
@@ -95,7 +91,6 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
                            pbkdf2_out);
     secret_key = QCryptographicHash::hash(QByteArray((const char*)pbkdf2_out, 20), QCryptographicHash::Sha1);
     secret_key.append('\0'); secret_key.append('\0'); secret_key.append('\0'); secret_key.append(0x14);
-    //qDebug() << "secret_key: " << secret_key.toBase64();
 
     // assemble blob
     QByteArray blob;
@@ -108,7 +103,6 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
     add_blob_length(&blob, cred_auth_data.length());
     blob.append(cred_auth_data);
     blob.append(0x01);
-    //qDebug() << "blob: " << blob.toBase64();
 
     // some xor magic
     len = blob.length();
@@ -118,7 +112,6 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
         xor_blob[i+0x10]
             ^= xor_blob[i];
     QByteArray xored((const char*)xor_blob, len);
-    //qDebug() << "  xored: " << xored.toBase64();
 
     // encrypt blob AES ecb 192 blob
     AES_KEY aes_key;
@@ -134,7 +127,6 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
 
     // base64 encode it
     encrypted_blob64 = eblob.toBase64();
-    //qDebug() << "encrypted_blob: " << encrypted_blob64;
 
     // create shared_key
     BIGNUM * clientKeyBN;
@@ -157,17 +149,12 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
     unsigned char * sharedKeyBytes = (unsigned char *)malloc(BN_num_bytes(sharedKeyBN));
     BN_bn2bin(sharedKeyBN, sharedKeyBytes);
     QByteArray sharedKey = QByteArray((const char*)sharedKeyBytes, BN_num_bytes(sharedKeyBN));
-    //qDebug() << "client_key: " << clientKey;
-    //qDebug() << "sharedKey: " << sharedKey.toBase64();
 
     // create encryption keys and checks
     QByteArray key = QCryptographicHash::hash(sharedKey, QCryptographicHash::Sha1);
     QByteArray base_key = key.left(16);
-    //qDebug() << "base_key: " << base_key.toBase64();
     QByteArray checksum_key = hmacSha1(base_key, "checksum");
-    //qDebug() << "checksum_key: " << checksum_key.toBase64();
     QByteArray encryption_key = hmacSha1(base_key, "encryption");
-    //qDebug() << "encryption_key: " << encryption_key.toBase64();
     encryption_key = encryption_key.left(16);
 
     // encrypt AES_ctr128
@@ -176,7 +163,6 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
     unsigned char iv[16];
     RAND_bytes(iv, 0x10);
     QByteArray ivArray((const char*)iv, 16);
-    //qDebug() << "  iv: " << ivArray.toBase64();
     QByteArray blob_to_send = QByteArray((const char *)iv, sizeof(iv));
 
     if(AES_set_encrypt_key((const unsigned char *)encryption_key.data(), 128, &aes_key) < 0)
@@ -195,15 +181,12 @@ QString SPConnect::createBlobToSend(QString deviceName, QString clientKey) {
                         &num,
                         (block128_f)AES_encrypt);
     QByteArray encrypted_blob_part  = QByteArray((const char*)encrypted_part, len);
-    //qDebug() << "  encrypted_blob_part: " << encrypted_blob_part.toBase64();
 
     QByteArray checksum = hmacSha1(checksum_key, encrypted_blob_part);
-    //qDebug() << "checksum: " << checksum.toBase64();
 
     // add encrypted part and checksum to the blob
     blob_to_send.append(encrypted_blob_part);
     blob_to_send.append(checksum);
-    //qDebug() << "blob_to_send: " << blob_to_send.toBase64();
 
     // base64 encode it
     return blob_to_send.toBase64();

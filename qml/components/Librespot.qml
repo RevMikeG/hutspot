@@ -95,7 +95,7 @@ Item {
         function readServiceProperty(property) {
             if (path !== "") {
                 environment = librespotService.getProperty(property)
-                console.log(JSON.stringify(environment))
+                // Service environment may contain credentials; never log it.
             }
         }
 
@@ -240,25 +240,40 @@ Item {
         return _libreSpotCredentials != null
     }
 
-    Component.onCompleted: loadLibrespotCredentials()
+    Component.onCompleted: if (!app.accountDisconnected) loadLibrespotCredentials()
+    Connections {
+        target: app
+        onAccountDisconnectedChanged: if (!app.accountDisconnected) loadLibrespotCredentials()
+    }
 
     function loadLibrespotCredentials() {
         var xhr = new XMLHttpRequest;
         xhr.open("GET", StandardPaths.home + "/.cache/librespot/credentials.json");
         xhr.onreadystatechange = function() {
             if (xhr.readyState === XMLHttpRequest.DONE) {
-                var response = xhr.responseText;
-                console.log(response)
-                _libreSpotCredentials = JSON.parse(response)
-                spConnect.setCredentials(_libreSpotCredentials.username,
-                                         _libreSpotCredentials.auth_type,
-                                         _libreSpotCredentials.auth_data)
+                if (app.accountDisconnected) return
+                _libreSpotCredentials = null
+                try {
+                    var credentials = JSON.parse(xhr.responseText || "null")
+                    if (!credentials || typeof credentials.username !== "string" ||
+                            !credentials.username || typeof credentials.auth_data !== "string" ||
+                            !credentials.auth_data || credentials.auth_type === undefined) return
+                    _libreSpotCredentials = credentials
+                    spConnect.setCredentials(credentials.username, credentials.auth_type, credentials.auth_data)
+                } catch (e) {
+                    // A fresh installation normally has no legacy credential file.
+                    console.log("No readable legacy receiver credentials")
+                }
             }
         }
         xhr.send()
     }
 
     function addUser(device, callback) {
+        if (app.accountDisconnected || !_libreSpotCredentials) {
+            if (callback) callback(qsTr("Legacy receiver credentials unavailable"))
+            return
+        }
         var addUserData = {}
 
         addUserData.action = "addUser"
@@ -277,10 +292,7 @@ Item {
         Util.deviceAddUserRequest(device.deviceInfo, addUserData, function(error, data) {
             if(callback)
                 callback(error, data)
-            if(data)
-                console.log("deviceAddUserRequest: " + JSON.stringify(data))
-            else
-                console.log("deviceAddUserRequest error: " + error)
+            console.log(error ? "Legacy receiver pairing failed" : "Legacy receiver pairing response received")
         })
     }
 
@@ -352,7 +364,7 @@ Item {
             if(dialog.usernameField.text.length > 0
                && dialog.passwordField.text.length > 0) {
                 addCredentials(dialog.usernameField.text, dialog.passwordField.text, function(error, exitCode, data){
-                    console.log("callback error: " + error + ", exitCode: " + exitCode +", data: " + data)
+                    console.log("Legacy receiver credential registration exited: " + exitCode)
                     if(exitCode !== 0 || !isSuccess(data)) {
                         app.showErrorMessage(error, qsTr("Failed to register credentials for Librespot"))
                     } else {
@@ -436,8 +448,7 @@ Item {
             var stdout = process.readAllStandardOutput()
             var stderr = process.readAllStandardError()
             console.log("Librespot Process.Finished: " + process.exitStatus + ", code: " + process.exitCode)
-            console.log("[stdout]:" + stdout)
-            console.log("[stderr]:" + stderr)
+            // Raw receiver output may contain names or authentication material.
 
             if(callback !== undefined)
                 callback(null, process.exitCode, stderr)

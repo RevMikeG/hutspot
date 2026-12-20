@@ -13,15 +13,9 @@
 TARGET = hutspot
 
 CONFIG += sailfishapp
+QT += network
 
 SOURCES += \
-    src/o2/o0baseauth.cpp \
-    src/o2/o0settingsstore.cpp \
-    src/o2/o2.cpp \
-    src/o2/o2reply.cpp \
-    src/o2/o2replyserver.cpp \
-    src/o2/o2spotify.cpp \
-    src/o2/o2simplecrypt.cpp \
     src/spotify.cpp \
     src/hutspot.cpp \
     src/soloistmaintenance.cpp \
@@ -68,11 +62,13 @@ DISTFILES += \
     qml/pages/Playlists.qml \
     qml/pages/SoloistMaintenance.qml \
     qml/pages/Artist.qml \
+    icons/86x86/hutspot.png \
+    icons/108x108/hutspot.png \
+    icons/128x128/hutspot.png \
     icons/256x256/hutspot.png \
     icons/hutspot-solo.svg \
     rpm/hutspot.yaml \
     rpm/hutspot.spec \
-    rpm/hutspot.changes.in \
     hutspot.desktop \
     qml/hutspot.qml \
     qml/components/ArtistPicker.qml \
@@ -119,17 +115,6 @@ TRANSLATIONS += translations/hutspot.ts \
 HEADERS += \
     src/soloistaudioresource.h \
     src/soloistmaintenance.h \
-    src/o2/o0abstractstore.h \
-    src/o2/o0baseauth.h \
-    src/o2/o0export.h \
-    src/o2/o0globals.h \
-    src/o2/o0requestparameter.h \
-    src/o2/o0settingsstore.h \
-    src/o2/o0simplecrypt.h \
-    src/o2/o2.h \
-    src/o2/o2reply.h \
-    src/o2/o2replyserver.h \
-    src/o2/o2spotify.h \
     src/spotify.h \
     src/IconProvider.h \
     src/qdeclarativeprocess.h \
@@ -181,3 +166,6 @@ soloist_tools.files = scripts/setup-soloist.sh scripts/maintain-soloist.sh
 soloist_tools.path = /usr/share/$$TARGET/tools
 INSTALLS += soloist_tools
 DISTFILES += scripts/setup-soloist.sh scripts/maintain-soloist.sh
+
+# Preserve the app and third-party licence texts in source distributions.
+DISTFILES += LICENSE THIRD_PARTY_NOTICES.txt

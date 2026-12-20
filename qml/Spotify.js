@@ -12,14 +12,12 @@ var _username = null;
 var scopes_array = [
   "user-library-modify",
   "user-follow-modify",
-  "streaming",
   "playlist-read-collaborative",
   "playlist-read-private",
   "playlist-modify-private",
   "playlist-modify-public",
   "user-read-recently-played",
   "user-read-private",
-  "user-read-email",
   "user-modify-playback-state",
   "user-read-playback-state",
   "user-read-currently-playing",
@@ -84,7 +82,7 @@ function _performRequest(requestData, callback) {
         try {
           data = req.responseText ? JSON.parse(req.responseText) : '';
         } catch (e) {
-          console.error(e);
+          console.error("Spotify returned an unreadable response");
         }
 
         if (req.status >= 200 && req.status < 300) {
@@ -94,7 +92,7 @@ function _performRequest(requestData, callback) {
           if (data && data.error && typeof data.error === "object")
               issue = {status: req.status, message: data.error.message || issue.message};
           callback(issue);
-          console.error("_performRequest: " + issue.status + ": " + issue.message);
+          console.error("Spotify request status: " + issue.status);
         }
       }
     }

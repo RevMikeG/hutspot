@@ -157,6 +157,7 @@ ApplicationWindow {
     }
 
     function stopManagedPlayback() {
+        if (accountDisconnected) return
         listening.saveCurrent()
         if (!start_stop_librespot.value)
             return
@@ -292,6 +293,12 @@ ApplicationWindow {
     }
 
     function loadFirstPage() {
+        // A new or explicitly disconnected installation lets the user supply
+        // their own client ID before starting browser authorisation.
+        if (!spotify.isLinked() || accountDisconnected) {
+            pageStack.replace(Qt.resolvedUrl("pages/Settings.qml"), {}, PageStackAction.Immediate)
+            return
+        }
         var pageUrl = undefined
         switch(firstPage.value) {
         default:
@@ -481,24 +488,43 @@ ApplicationWindow {
         })
     }
 
-    function startSpotify() {
-        if (!spotify.isLinked()) {
-            spotify.doO2Auth(Spotify._scope)
-        } else {
-            var now = new Date ()
-            console.log("Currently it is " + now.toDateString() + " " + now.toTimeString())
-            var tokenExpireTime = spotify.getExpires()
-            var tokenExpireDate = new Date(tokenExpireTime*1000)
-            console.log("Current token expires on: " + tokenExpireDate.toDateString() + " " + tokenExpireDate.toTimeString())
-            // do not set the 'global' hasValidToken since we will refresh anyway
-            // and that will interfere
-            var hasValidToken = tokenExpireDate > now
-            console.log("Token is " + (hasValidToken ? "still valid" : "expired"))
+    readonly property bool accountDisconnected: spotify.signedOut
 
-            // with Spotify's stupid short living tokens, we can totally assume
-            // it's already expired
-            spotify.refreshToken();
-        }
+    // Disconnecting is explicit and destructive only to app-local personal
+    // data, not to Spotify library items or the separately managed receiver.
+    function disconnectSpotifyAccount() {
+        spotify.disconnectAccount()
+        Spotify._accessToken = null
+        Spotify._username = null
+        id = ""
+        uri = ""
+        display_name = ""
+        product = ""
+        followers = ""
+        listening.clearStoredListeningData()
+        clearHistory()
+        history_store.sync()
+        spConnect.stopMDNSService()
+        search_history.value = []
+        search_history.sync()
+        genre_seeds.value = []
+        genre_seeds.sync()
+        deviceId.value = ""
+        deviceName.value = ""
+        deviceId.sync()
+        deviceName.sync()
+        controller.explicitlyLocal = false
+        controller.selectedSpokenEntry = null
+        controller.pendingLocalSeek = null
+        controller.playbackState.clearState(null)
+        // End the process to discard all in-memory page models and in-flight
+        // API replies. A separate receiver remains configured.
+        Qt.quit()
+    }
+
+    function startSpotify() {
+        if (accountDisconnected || !spotify.isLinked()) return
+        spotify.refreshToken()
 
         history = history_store.value
 
@@ -602,8 +628,6 @@ ApplicationWindow {
 
         onLinkingSucceeded: {
             console.log("Connections.onLinkingSucceeded")
-            //console.log("username: " + spotify.getUserName())
-            //console.log("token   : " + spotify.getToken())
             Spotify._accessToken = spotify.getToken()
             Spotify._username = spotify.getUserName()
             tokenExpireTime = spotify.getExpires()
@@ -611,6 +635,8 @@ ApplicationWindow {
             console.log("expires on: " + date.toDateString() + " " + date.toTimeString())
             app.connectionText = qsTr("Connected")
             app.hasValidToken = tokenExpireTime > Date.now() / 1000
+            if (enable_connect_discovery.value) spConnect.startMDNSService()
+            history = history_store.value
             loadUser()
         }
 
@@ -773,7 +799,9 @@ ApplicationWindow {
     property string followers: ""
 
     function loadUser() {
+        var requestedToken = Spotify._accessToken
         Spotify.getMe({}, function(error, data) {
+            if (accountDisconnected || !app.hasValidToken || requestedToken !== Spotify._accessToken) return
             if(data) {
                 try {
                     id = data.id
@@ -1153,11 +1181,11 @@ ApplicationWindow {
     Soloist {
         id: soloist
         onServiceAvailableChanged: {
-            if (serviceAvailable && app.useSoloist && start_stop_librespot.value && !serviceRunning && !busy)
+            if (!app.accountDisconnected && serviceAvailable && app.useSoloist && start_stop_librespot.value && !serviceRunning && !busy)
                 start()
         }
         onServiceRunningChanged: {
-            if (serviceRunning && app.useSoloist)
+            if (!app.accountDisconnected && serviceRunning && app.useSoloist)
                 soloistDeviceRefresh.restart()
         }
     }

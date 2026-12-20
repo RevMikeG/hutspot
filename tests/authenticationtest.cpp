@@ -7,11 +7,14 @@
 
 class AuthenticationTest : public QObject {
     Q_OBJECT
+    QTemporaryDir settingsDir;
 private slots:
     void initTestCase() {
         QCoreApplication::setOrganizationName("HutspotTests");
         QCoreApplication::setApplicationName("Auth");
         QStandardPaths::setTestModeEnabled(true);
+        QVERIFY(settingsDir.isValid());
+        QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, settingsDir.path());
     }
     void callbackAndState() {
         Spotify spotify;
@@ -59,6 +62,39 @@ private slots:
         QUrlQuery second(browser.takeFirst().at(0).toUrl());
         QVERIFY(second.queryItemValue("state") != query.queryItemValue("state"));
         spotify.cancelLogin();
+    }
+    void persistentDisconnection() {
+        // Isolate credentials and ensure no real Spotify request is needed.
+        QSettings settings;
+        settings.setValue("spotify-pkce/refreshToken", "test-only-refresh");
+        settings.remove("spotify-pkce/signedOut");
+        settings.sync();
+        {
+            Spotify spotify;
+            QVERIFY(spotify.isLinked());
+            QVERIFY(!spotify.signedOut());
+            QSignalSpy browser(&spotify, SIGNAL(openBrowser(QUrl)));
+            spotify.disconnectAccount();
+            QVERIFY(spotify.signedOut());
+            QVERIFY(!spotify.isLinked());
+            QVERIFY(spotify.getToken().isEmpty());
+            spotify.refreshToken();
+            QCOMPARE(browser.count(), 0);
+        }
+        {
+            Spotify reopened;
+            QVERIFY(reopened.signedOut());
+            QVERIFY(!reopened.isLinked());
+            QSignalSpy browser(&reopened, SIGNAL(openBrowser(QUrl)));
+            reopened.refreshToken();
+            QCOMPARE(browser.count(), 0);
+            reopened.doO2Auth("user-read-private");
+            QVERIFY(!reopened.signedOut());
+            QCOMPARE(browser.count(), 1);
+            reopened.cancelLogin();
+        }
+        settings.sync();
+        QVERIFY(!settings.contains("spotify-pkce/refreshToken"));
     }
     void invalidClientId() {
         Spotify spotify;

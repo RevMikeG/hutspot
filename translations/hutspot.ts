@@ -16,10 +16,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>License: MIT</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Contributors</source>
         <translation type="unfinished"></translation>
     </message>
@@ -46,6 +42,10 @@
     </message>
     <message>
         <source>Independent client for Spotify. Not an official Spotify application.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>MIT licence; third-party components retain their own licences.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -168,13 +168,6 @@
     </message>
 </context>
 <context>
-    <name>ConnectMDNSService</name>
-    <message>
-        <source>[%1] %2</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>ContinueListening</name>
     <message>
         <source>Chapter %1</source>
@@ -233,6 +226,10 @@
     </message>
     <message>
         <source>Hutspot Solo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Paused</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -419,6 +416,10 @@
     </message>
     <message>
         <source>Librespot service stopped. Playing is paused.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Legacy receiver credentials unavailable</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -920,6 +921,10 @@
         <source>Hutspot Solo</source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>No device</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>Playing</name>
@@ -1021,6 +1026,10 @@
     </message>
     <message>
         <source>+30s</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio output: %1</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -1683,10 +1692,6 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>If the original client ID no longer works, enter your own Spotify developer client ID. Register http://127.0.0.1:8888/ as the redirect URI. No client secret is needed.</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Save and sign in</source>
         <translation type="unfinished"></translation>
     </message>
@@ -1732,6 +1737,54 @@
     </message>
     <message>
         <source>About Hutspot Solo</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Native media controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>System media controls</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Allow lock screen, headset and system media controls for this phone.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Control remote Spotify devices</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Also expose the selected Spotify Connect device to system media controls.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause when headphones disconnect</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Pause local playback when wired or Bluetooth headphones switch to the phone speaker. Reconnecting never starts playback automatically.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio output: %1</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>For personal use, enter your own Spotify developer client ID. Register http://127.0.0.1:8888/ as the redirect URI. The original registration may be restricted to approved accounts. No client secret is needed.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disconnect Spotify account</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Disconnect and delete all app-local listening progress, queues, browsing and search history? Spotify playlists and the separately installed receiver are not changed. Hutspot Solo will close.</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Privacy information</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
@@ -2404,17 +2457,6 @@
     </message>
 </context>
 <context>
-    <name>WebAuth</name>
-    <message>
-        <source>Authorization</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Main menu</source>
-        <translation type="unfinished"></translation>
-    </message>
-</context>
-<context>
     <name>hutspot</name>
     <message>
         <source>connecting</source>
@@ -2522,6 +2564,26 @@
     </message>
     <message>
         <source>Could not remove saved track</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Phone speaker</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Wired headphones</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Bluetooth audio</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Audio output unknown</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Network disconnected. Soloist will remain running.</source>
         <translation type="unfinished"></translation>
     </message>
 </context>

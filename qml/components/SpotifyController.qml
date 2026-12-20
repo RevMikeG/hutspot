@@ -56,7 +56,7 @@ Item {
     property bool explicitlyLocal: false
     property var pendingLocalSeek: null
     property int localSeekSerial: 0
-    readonly property bool localSelected: Local.selectLocal(app.useSoloist, app.soloist.serviceRunning,
+    readonly property bool localSelected: !app.accountDisconnected && Local.selectLocal(app.useSoloist, app.soloist.serviceRunning,
         app.deviceName.value, playbackState.device ? playbackState.device.name : "", explicitlyLocal)
     readonly property bool localTransport: localSelected && (app.soloist.localControlReady || explicitlyLocal)
 
@@ -178,10 +178,10 @@ Item {
     Timer {
         interval: 2000
         repeat: true
-        running: app.useSoloist && app.soloist.serviceRunning && !app.deviceName.value &&
+        running: !app.accountDisconnected && app.useSoloist && app.soloist.serviceRunning && !app.deviceName.value &&
                  (Qt.application.active || cover.status === Cover.Active)
         onTriggered: app.soloist.refreshSnapshot(function(error, state) {
-            if (!error && state && state.is_active && !app.deviceName.value) {
+            if (!app.accountDisconnected && !error && state && state.is_active && !app.deviceName.value) {
                 selectLocalPlayback(null)
                 updateLocalState(state)
             }
@@ -553,6 +553,7 @@ Item {
     property bool _ignorePlaybackState: false
 
     function refreshPlaybackState(localOnly) {
+        if (app.accountDisconnected) return
         if (localSelected) {
             app.soloist.refreshSnapshot(function(error, state) {
                 if (!localSelected) return

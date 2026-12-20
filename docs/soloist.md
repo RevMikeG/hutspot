@@ -9,7 +9,7 @@ layout: default
 Soloist is Spotify's own headless Connect playback engine.
 
 Hutspot Solo manages a separately installed Soloist
-receiver and uses its official control interface.
+receiver and uses its official control interface. See [Spotify Soloist](https://developer.spotify.com/personal/documentation/soloist) for the official access and distribution requirements.
 
 No Spotify executable or personal API key is bundled
 with the application.
@@ -39,7 +39,7 @@ Do not replace the handset's glibc or kernel.
 7. Start Soloist.
 8. Pair using an official Spotify application if necessary.
 
-The receiver is downloaded directly from Spotify.
+The receiver is downloaded directly from Spotify. Use only official builds, and never share your personal Soloist API key or redistribute the executable.
 
 The Soloist key is separate from the Spotify Web API
 client ID used to authenticate Hutspot Solo.
@@ -176,33 +176,15 @@ is off by default, so another device does not take over your phone's headset
 buttons. The current output is shown in Settings and on the local Playing page.
 If the route manager has not yet reported a route, the label says it is unknown.
 
-Suggested on-device acceptance tests:
+While playback is active, minimise the app to see the item title, elapsed time
+and cover controls. If your headphones or Sailfish media controls support
+play, pause, previous and next, they can control the selected local receiver.
+Incoming calls and other audio-focus interruptions can pause local playback.
+Playback does not resume automatically after an interruption.
 
-1. Play a track, then a podcast and audiobook chapter. Minimise the app and
-   check the cover's title, creator/book, elapsed time, play/pause and next.
-   Check the same metadata and controls on supported system media surfaces.
-2. Pair Bluetooth headphones. Test play/pause, next/previous, and the phone's
-   hardware volume buttons. Check that audio follows Sailfish's selected
-   output. Disconnect the headphones while playing; local playback should
-   pause when the output switches back to speaker. Reconnect and verify that
-   playback stays paused until you explicitly resume. Repeat with wired
-   headphones where available.
-3. With an active local chapter or episode, test system seek where supported.
-   A stale track ID must never seek a new item, and the confirmed playhead
-   should agree with the full Playing page.
-4. Test an incoming call or another audio-focus interruption. Playback should
-   pause rather than automatically resume on release.
-5. Lock/minimise the phone, and test timed/end-of-item sleep, queue and
-   audiobook advancement while Hutspot Solo is running. Switch Wi-Fi to
-   cellular; the app should not exit or deliberately stop Soloist.
-   Audio can still interrupt if the receiver loses network connectivity.
-6. Select a remote Connect device. The app and its cover still control that
-   device; system media transport only targets it if the remote option is
-   enabled. Removing local headphones must not pause the selected remote device.
+If the network changes, Hutspot Solo leaves Soloist running instead of
+deliberately stopping it. Audio still needs an available network connection.
 
-Native media controls require `amber-qml-plugin-mpris`, included as an RPM
-runtime dependency. The separate Soloist systemd service can continue playing
-after Hutspot Solo exits; the app cover, media-session bridge, managed queue,
-sleep timer and chapter sequencing require the app process to be running.
-Actual system media surfaces, audio-focus and route signals depend on the
-Sailfish OS version and connected equipment.
+The managed listening queue, sleep timer, system media controls and automatic
+audiobook sequencing require Hutspot Solo to remain running. If the app is
+configured to manage the receiver, closing it can stop the receiver.

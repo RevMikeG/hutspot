@@ -64,6 +64,22 @@ Item {
         serial++
         transitioning = false
     }
+    // Explicit account disconnection removes all app-local listening data,
+    // including old accounts whose IDs may no longer be available.
+    function clearStoredListeningData() {
+        cancelSleep()
+        ++serial
+        transitioning = false
+        activeEntry = null
+        lastSample = null
+        resumeGuard = null
+        records = {}
+        pendingQueue = []
+        progressConfig.value = "{}"
+        progressConfig.sync()
+        queueConfig.value = "{}"
+        queueConfig.sync()
+    }
     onAccountChanged: loadAccount()
     Component.onCompleted: loadAccount()
 

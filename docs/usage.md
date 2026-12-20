@@ -157,5 +157,10 @@ Settings provides access to authentication, playback
 engine selection, Soloist maintenance, navigation
 preferences and application information.
 
-For local receiver configuration, see
-[Soloist setup and maintenance](soloist.md).
+Under Spotify authentication, you can change your client ID, sign in again,
+disconnect your account and read privacy information. Disconnecting removes
+local app listening progress, queues, browsing and search history; it does
+not delete anything in your Spotify library.
+
+For local receiver configuration, see [Soloist setup and maintenance](soloist.md).
+For account controls, see [privacy information](privacy.md).
