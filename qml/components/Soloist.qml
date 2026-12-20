@@ -175,6 +175,7 @@ Item {
         var state = null
         try { state = JSON.parse(output) } catch (e) {}
         if (!State.validSnapshot(state)) return null
+        state = State.withPositionAnchor(state, snapshot, Date.now())
         localControlReady = true
         snapshot = state
         return state

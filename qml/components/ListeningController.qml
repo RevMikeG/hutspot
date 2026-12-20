@@ -84,7 +84,12 @@ Item {
         activeEntry = null
         resumeGuard = null
     }
-    function userSeek() { resumeGuard = null }
+    function userSeek() {
+        resumeGuard = null
+        // Re-establish the sample only after the receiver confirms the seek.
+        // Do not suppress a genuinely finished chapter after a near-end seek.
+        lastSample = null
+    }
     function pauseRequested() {
         saveCurrent()
         userPaused = true
@@ -247,7 +252,13 @@ Item {
         if (!duration && app.controller.playbackState.item && app.controller.playbackState.item.uri === uri)
             duration = Number(app.controller.playbackState.item.duration_ms) || 0
         var sample = {uri: uri, status: state.is_active ? state.status : "idle",
-            duration: duration, position: Listen.position(state, duration, now), time: now}
+            duration: duration, position: Local.positionAt(state, duration, now), time: now}
+        var pending = app.controller.pendingLocalSeek
+        if (pending && pending.uri === uri &&
+                Local.reconcileSeek(pending, uri, sample.position, now, state.position).pending) {
+            lastSample = null
+            return
+        }
         var older = lastSample
         if (older && older.uri === sample.uri && older.status === "paused" && sample.status === "playing")
             userPaused = false

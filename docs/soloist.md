@@ -275,3 +275,13 @@ launcher artwork. Existing technical IDs stay the same for this release:
 `hutspot` RPM/executable/desktop entry, `/hutspot` configuration namespace,
 Qt's `wdehoog/hutspot` settings, and the `hutspot-soloist.service` user
 receiver. The upgrade does not copy, export or reset credentials or data.
+
+### Playback position (1.0.0-2)
+
+The Playing screen and mini-player derive elapsed time from the active
+Soloist snapshot's position, timestamp and speed. Paused or buffering
+playback does not advance. A separate touch target handles taps and drags
+on the progress bar, previews the target, and sends one seek for the same
+item on release. The requested position stays visible until the receiver
+confirms it or the command times out. Manual seeks do not count as natural
+chapter completions. Other Connect devices still use the Web API.

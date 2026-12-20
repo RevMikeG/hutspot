@@ -6,10 +6,9 @@ PanelBackground {
     id: panel
     implicitHeight: Theme.itemSizeLarge
     property string defaultImageSource: "image://theme/icon-l-music"
-    readonly property var playback: app.controller.playbackState
-    readonly property real duration: playback.item ? Number(playback.item.duration_ms) || 0 : 0
+    readonly property real duration: app.controller.currentItem ? Number(app.controller.currentItem.duration_ms) || 0 : 0
     readonly property real fraction: duration > 0 ?
-        Math.max(0, Math.min(1, (Number(playback.progress_ms) || 0) / duration)) : 0
+        Math.max(0, Math.min(1, (Number(app.controller.currentPosition) || 0) / duration)) : 0
     readonly property bool canControl: app.controller.localTransport || app.hasValidToken
 
     Rectangle {
@@ -53,7 +52,7 @@ PanelBackground {
             width: row.itemWidth
             height: row.height
             enabled: panel.canControl
-            icon.source: panel.playback.is_playing ?
+            icon.source: app.controller.currentPlaying ?
                          "image://theme/icon-l-pause" : "image://theme/icon-l-play"
             onClicked: app.controller.playPause()
         }

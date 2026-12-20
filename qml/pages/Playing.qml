@@ -19,10 +19,8 @@ Page {
     id: playingPage
     objectName: "PlayingPage"
 
-    readonly property var localMetadata: app.controller.localSelected && app.soloist.snapshot && app.soloist.snapshot.is_active
-        ? Local.convert(app.soloist.snapshot, app.controller.playbackState.device,
-                        app.controller.playbackState.item, app.controller.selectedSpokenEntry) : null
-    readonly property var displayedItem: localMetadata ? localMetadata.item : app.controller.playbackState.item
+    readonly property var localMetadata: app.controller.localMetadata
+    readonly property var displayedItem: app.controller.currentItem
     readonly property bool displayedSpoken: displayedItem && ["episode", "chapter", "audiobook"].indexOf(displayedItem.type) !== -1
 
     property string defaultImageSource : "image://theme/icon-l-music"
@@ -345,7 +343,9 @@ Page {
         anchors.bottom: parent.bottom
         width: parent.width
         height: col.height
+        z: 10
         opacity: app.dockedPanel.open ? 0.0 : 1.0
+        enabled: opacity > 0
 
         Column {
             id: col
@@ -358,33 +358,66 @@ Page {
                     id: progressLabel
                     font.pixelSize: Theme.fontSizeSmall
                     anchors.verticalCenter: parent.verticalCenter
-                    text: Util.getDurationString(app.controller.playbackState.progress_ms)
+                    width: Math.max(implicitWidth, durationLabel.implicitWidth)
+                    text: Util.getDurationString(progressSlider.scrubbing ?
+                        progressSlider.previewPosition : app.controller.currentPosition)
                 }
-                Slider {
+                Item {
                     id: progressSlider
-                    property bool isPressed: false
-                    //height: progressLabel.height * 1.5
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: parent.width - durationLabel.width - progressLabel.width
-                    minimumValue: 0
-                    maximumValue: displayedItem && displayedItem.duration_ms > 0
+                    property bool scrubbing: false
+                    property int previewPosition: 0
+                    property string scrubUri: ""
+                    readonly property real maximumValue: displayedItem && displayedItem.duration_ms > 0
                                   ? displayedItem.duration_ms : 1
-                    enabled: displayedItem && displayedItem.duration_ms > 0
-                    handleVisible: true
-                    value: app.controller.playbackState.progress_ms
-                    onPressed: isPressed = true
-                    onReleased: {
-                        isPressed = false
-                        app.controller.seek(Math.round(value))
+                    // Some Silica releases expose the actual track insets.
+                    // Fall back to theme padding on older releases.
+                    readonly property real leftTrackMargin: typeof visualSlider.leftMargin === "number" ?
+                        visualSlider.leftMargin : Theme.paddingLarge
+                    readonly property real rightTrackMargin: typeof visualSlider.rightMargin === "number" ?
+                        visualSlider.rightMargin : Theme.paddingLarge
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, parent.width - durationLabel.width - progressLabel.width)
+                    height: Theme.itemSizeMedium
+                    enabled: app.controller.canSeekCurrentItem
+                    onEnabledChanged: if (!enabled) scrubbing = false
+
+                    Slider {
+                        id: visualSlider
+                        anchors.fill: parent
+                        minimumValue: 0
+                        maximumValue: progressSlider.maximumValue
+                        handleVisible: true
+                        animateValue: false
+                        highlighted: progressSlider.scrubbing
+                        value: progressSlider.scrubbing ? progressSlider.previewPosition : app.controller.currentPosition
                     }
-                    Connections {
-                        target: app.controller.playbackState
-                        // cannot use 'value: playbackProgress' since press/drag
-                        // breaks the link between them
-                        onProgress_msChanged: {
-                            if(!progressSlider.isPressed)
-                                progressSlider.value = app.controller.playbackState.progress_ms
+
+                    // Separate, full-size touch target: both tap and drag,
+                    // without the native slider writing over the playhead binding.
+                    MouseArea {
+                        anchors.fill: parent
+                        z: 10
+                        preventStealing: true
+                        onPressed: {
+                            progressSlider.scrubUri = displayedItem ? displayedItem.uri : ""
+                            progressSlider.previewPosition = Local.positionForPoint(mouse.x, width,
+                                progressSlider.leftTrackMargin, progressSlider.rightTrackMargin, progressSlider.maximumValue)
+                            progressSlider.scrubbing = true
                         }
+                        onPositionChanged: {
+                            if (progressSlider.scrubbing)
+                                progressSlider.previewPosition = Local.positionForPoint(mouse.x, width,
+                                    progressSlider.leftTrackMargin, progressSlider.rightTrackMargin, progressSlider.maximumValue)
+                        }
+                        onReleased: {
+                            var target = Local.positionForPoint(mouse.x, width, progressSlider.leftMargin,
+                                progressSlider.rightMargin, progressSlider.maximumValue)
+                            var uri = progressSlider.scrubUri
+                            var valid = progressSlider.scrubbing && displayedItem && displayedItem.uri === uri
+                            progressSlider.scrubbing = false
+                            if (valid) app.controller.seek(target, uri)
+                        }
+                        onCanceled: progressSlider.scrubbing = false
                     }
                 }
                 Label {
@@ -424,7 +457,7 @@ Page {
                 }
                 IconButton {
                     width: buttonRow.itemWidth
-                    icon.source: app.controller.playbackState.is_playing
+                    icon.source: app.controller.currentPlaying
                                  ? "image://theme/icon-l-pause"
                                  : "image://theme/icon-l-play"
                     onClicked: app.controller.playPause()
@@ -1044,7 +1077,7 @@ Page {
 
     // The shared DockedPanel needs mouse events
     // and some ListView events
-    propagateComposedEvents: true
+    propagateComposedEvents: app.navigation_menu_type.value !== 3
     onStatusChanged: {
         switch (status) {
         case PageStatus.Activating:

@@ -62,7 +62,7 @@ Item {
     property bool shuffle_state: false
     property var context: undefined
     property var contextDetails: undefined
-    property int timestamp: 0
+    property double timestamp: 0
     property int progress_ms: 0
     property bool is_playing: false
     property var item: {

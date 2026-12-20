@@ -77,3 +77,56 @@ assert.match(menu, /objectName: "NavigationMenuDialog"/)
 assert.match(menu, /if \(closingMenu \|\| pageStack.currentPage !== menuDialog\) return/)
 assert.match(menu, /closingMenu = true/)
 console.log('PASS: page-local dock, independent full-height controls, central menu, duplicate-navigation guard and legacy panel isolation')
+
+
+// Run the actual controller seek function in a mock QML context. The
+// Web API model is intentionally stale; the active local chapter wins.
+const Local = vm.createContext({})
+vm.runInContext(read('qml/SoloistState.js').replace(/^\.pragma library\s*/m,''), Local)
+const controllerQml = read('qml/components/SpotifyController.qml')
+const seekSource = controllerQml.match(/^    function seek\(position, expectedUri\) \{[\s\S]*?^    \}/m)[0]
+const requests = [], errors = []
+const chapter = {uri:'spotify:episode:Chapter',duration_ms:120000}
+let now = 100000
+const seekCtx = vm.createContext({
+    Local, currentItem: chapter, canSeekCurrentItem:true, localSelected:true,
+    localSeekSerial:0, playheadNow:now, pendingLocalSeek:null,
+    localSnapshot:{type:'playback_state',item:{uri:chapter.uri}},
+    playbackState:{item:{uri:'spotify:track:Old',duration_ms:1000},progress_ms:0},
+    app:{listening:{userSeek(){}},showErrorMessage(_,error){errors.push(error)}},
+    Date:{now:()=>now}, qsTr:s=>s,
+    refreshPlaybackState(){}, updateLocalState(){},
+    runLocal(args,cb){requests.push({args:Array.from(args),cb})},
+    Spotify:{seek(value,options,cb){requests.push({args:['remote',value],cb})}},
+    playbackOptions:()=>({})
+})
+vm.runInContext(seekSource,seekCtx)
+seekCtx.seek(85000,chapter.uri)
+assert.deepEqual(requests[0].args,['seek','85000'])
+assert.equal(seekCtx.pendingLocalSeek.uri,chapter.uri)
+assert.equal(seekCtx.playbackState.progress_ms,85000)
+assert.equal(seekCtx.pendingLocalSeek.acknowledged,false)
+now+=500
+requests[0].cb(null)
+assert.equal(seekCtx.pendingLocalSeek.acknowledged,true)
+assert.equal(seekCtx.pendingLocalSeek.until,now+8000)
+seekCtx.seek(110000,'spotify:track:Old')
+assert.equal(requests.length,1,'do not seek after the item changed')
+seekCtx.seek(60000,chapter.uri)
+seekCtx.seek(35000,chapter.uri)
+requests[1].cb('stale error')
+assert.equal(seekCtx.pendingLocalSeek.position,35000)
+assert.equal(errors.length,0)
+requests[2].cb('seek failed')
+assert.equal(seekCtx.pendingLocalSeek,null)
+assert.deepEqual(errors,['seek failed'])
+seekCtx.localSelected=false
+seekCtx.seek(120000,chapter.uri)
+assert.deepEqual(requests[3].args,['remote',119999])
+const playing = read('qml/pages/Playing.qml')
+assert.match(playing,/preventStealing: true/)
+assert.match(playing,/onCanceled: progressSlider.scrubbing = false/)
+assert.match(playing,/if \(valid\) app.controller.seek\(target, uri\)/)
+assert.match(playing,/value: progressSlider.scrubbing \? progressSlider.previewPosition : app.controller.currentPosition/)
+assert.match(controllerQml,/if \(state && state.is_active\) \{[\s\S]*?updateLocalState\(state\)/)
+console.log('PASS: real seek handler uses active URI, retains pending target, rejects stale actions and supports remote seeking')

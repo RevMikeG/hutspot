@@ -165,6 +165,33 @@ assert.equal(played.length,count)
 assert.equal(ctx.transitioning,false)
 console.log('PASS: resume persistence, book continuation, natural chapter advancement, pause cancellation, and queue order')
 
+// Seeking to near the end must neither trigger early completion on a stale
+// snapshot nor prevent natural continuation once that seek is confirmed.
+now=70000
+ctx.userSelection()
+ctx.playSpoken(ch(0),false,err=>assert.equal(err,null))
+now=74000
+ctx.userSeek()
+app.controller.pendingLocalSeek={uri:ch(0).uri,position:59000,issuedAt:now,acknowledged:false,until:now+12000}
+let previousCount=played.length
+ctx.observe(state(ch(0),20000))
+assert.equal(ctx.lastSample,null)
+assert.equal(played.length,previousCount)
+now=74500
+app.controller.pendingLocalSeek={...app.controller.pendingLocalSeek,acknowledged:true}
+ctx.observe(state(ch(0),59000))
+assert.equal(ctx.lastSample.position,59000)
+app.controller.pendingLocalSeek=null
+Spotify.getSpokenChildren=(kind,id,options,cb)=>cb(null,{items:[{
+    id:'C1',type:'chapter',uri:'spotify:episode:C1',name:'Chapter 1',duration_ms:60000
+}],next:null})
+now=76000
+app.soloist.snapshot=state(null,0,'idle',false)
+ctx.observe(app.soloist.snapshot)
+assert.equal(played.at(-1).uri,ch(1).uri)
+console.log('PASS: confirmed near-end manual seek permits natural chapter advancement')
+
+
 ctx.userSelection()
 ctx.pendingQueue=[]
 ctx.enqueue(ep,false)

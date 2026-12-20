@@ -40,7 +40,7 @@ sfdk config target=SailfishOS-5.1.0.11-aarch64
 sfdk build
 ```
 
-Install `hutspot-1.0.0-1.aarch64.rpm`. For setup and maintenance of the
+Install `hutspot-1.0.0-2.aarch64.rpm`. For setup and maintenance of the
 receiver, follow [Soloist setup and updates](docs/soloist.md).
 
 The original developer credits remain in the About page and [MIT license](LICENSE).

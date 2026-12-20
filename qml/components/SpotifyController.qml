@@ -40,6 +40,47 @@ Item {
         app.deviceName.value, playbackState.device ? playbackState.device.name : "", explicitlyLocal)
     readonly property bool localTransport: localSelected && (app.soloist.localControlReady || explicitlyLocal)
 
+    // The playhead and selected item must have the same source. In particular,
+    // an active local chapter must never use stale Web API track progress.
+    readonly property var localSnapshot: localSelected && app.soloist.snapshot &&
+        app.soloist.snapshot.is_active ? app.soloist.snapshot : null
+    readonly property var localMetadata: localSnapshot ?
+        Local.convert(localSnapshot, playbackState.device, playbackState.item, selectedSpokenEntry) : null
+    readonly property var currentItem: localMetadata ? localMetadata.item : playbackState.item
+    readonly property bool currentPlaying: localSnapshot ?
+        (localSnapshot.status === "playing" || localSnapshot.status === "buffering") : playbackState.is_playing
+    property double playheadNow: Date.now()
+    readonly property int currentPosition: {
+        if (localSnapshot && currentItem) {
+            var pending = pendingLocalSeek
+            if (pending && pending.uri === currentItem.uri && playheadNow < pending.until)
+                return Local.clampPosition(pending.position, currentItem.duration_ms)
+            return Local.positionAt(localSnapshot, currentItem.duration_ms, playheadNow)
+        }
+        return Local.clampPosition(playbackState.progress_ms, currentItem ? currentItem.duration_ms : 0)
+    }
+    readonly property bool canSeekCurrentItem: !!currentItem && !!currentItem.uri &&
+        Number(currentItem.duration_ms) > 0 &&
+        (localSelected ? !!localSnapshot && localTransport && !app.soloist.spokenCallback :
+                         app.hasValidToken)
+
+    Timer {
+        interval: 250
+        repeat: true
+        running: !!localSnapshot && (Qt.application.active || currentPlaying ||
+                 !!pendingLocalSeek || cover.status === Cover.Active)
+        onTriggered: {
+            playheadNow = Date.now()
+            if (pendingLocalSeek && playheadNow >= pendingLocalSeek.until) {
+                pendingLocalSeek = null
+                app.showErrorMessage(null, qsTr("Soloist did not confirm the requested playback position."))
+            }
+            // The legacy progress consumer (cover, MPRIS and mini-player)
+            // receives the same anchor-based position, without double ticking.
+            if (localSnapshot) playbackState.progress_ms = currentPosition
+        }
+    }
+
     function selectLocalPlayback(entry) {
         selectedSpokenEntry = entry
         explicitlyLocal = true
@@ -62,12 +103,15 @@ Item {
         var known = playbackState.device
         for (var i = 0; i < devicesModel.count; ++i)
             if (devicesModel.get(i).name === Local.deviceName) { known = devicesModel.get(i); break }
-        var adapted = Local.convert(state, known, playbackState.item, selectedSpokenEntry)
+        playheadNow = Date.now()
+        var adapted = Local.convert(state, known, playbackState.item, selectedSpokenEntry, playheadNow)
         if (!adapted) return
         var reconciled = Local.reconcileSeek(pendingLocalSeek,
-            adapted.item && adapted.item.uri, adapted.progress_ms, Date.now())
+            adapted.item && adapted.item.uri, adapted.progress_ms, playheadNow, state.position)
         pendingLocalSeek = reconciled.pending
-        adapted.progress_ms = reconciled.position
+        if (reconciled.timedOut)
+            app.showErrorMessage(null, qsTr("Soloist did not confirm the requested playback position."))
+        adapted.progress_ms = Local.clampPosition(reconciled.position, adapted.item.duration_ms)
         var oldContextUri = playbackState.context && playbackState.context.uri
         playbackState.importState(adapted)
         var newContextUri = adapted.context && adapted.context.uri
@@ -147,17 +191,18 @@ Item {
         property int refreshCount: 0
         repeat: true
         onTriggered: {
-            // pretend progress (ms), refresh() will set the actual value
+            // Local playback has a timestamp anchor and its own playhead timer.
+            if (localSelected) return
+            // Estimate the Web API position between refreshes.
             if (playbackState.is_playing && playbackState.item) {
                 if (playbackState.progress_ms < playbackState.item.duration_ms) {
-                    playbackState.progress_ms += 1000
+                    playbackState.progress_ms = Math.min(playbackState.item.duration_ms, playbackState.progress_ms + 1000)
                 } else
                     playbackState.progress_ms = playbackState.item.duration_ms
             }
 
             // close to switching tracks so refresh every time
             // also reload playbackState if we haven't done it in a long time
-            if (localSelected) return
             if(playbackState.is_playing && playbackState.item
                && (playbackState.item.duration_ms - playbackState.progress_ms) < 3000) {
                 refreshPlaybackState()
@@ -211,27 +256,47 @@ Item {
         })
     }
 
-    function seek(position) {
-        var duration = playbackState.item ? Number(playbackState.item.duration_ms) : 0
-        var value = Math.max(0, Math.floor(Number(position) || 0))
-        if (duration > 0) value = Math.min(value, duration)
-        if (localTransport) {
-            app.listening.userSeek()
-            var sequence = ++localSeekSerial
-            pendingLocalSeek = {uri: playbackState.item && playbackState.item.uri,
-                                position: value, until: Date.now() + 8000}
-            runLocal(["seek", String(value)], function(error) {
-                if (sequence !== localSeekSerial) return
-                if (error) {
-                    pendingLocalSeek = null
-                    app.showErrorMessage(null, error)
-                }
-            }, function() { playbackState.progress_ms = value })
+    function seek(position, expectedUri) {
+        var item = currentItem
+        if (!canSeekCurrentItem || !item || (expectedUri && expectedUri !== item.uri)) {
+            refreshPlaybackState()
             return
         }
+        var value = Local.clampPosition(position, item.duration_ms)
+        var uri = item.uri
+        if (localSelected) {
+            // Use the active receiver's item/URI, not the old Web API state.
+            // Preserve the requested position immediately, then wait for a
+            // receiver snapshot to confirm it (including a seek while paused).
+            app.listening.userSeek()
+            var sequence = ++localSeekSerial
+            playheadNow = Date.now()
+            pendingLocalSeek = {uri: uri, position: value, issuedAt: playheadNow,
+                                acknowledged: false, until: playheadNow + 12000}
+            playbackState.progress_ms = value
+            runLocal(["seek", String(value)], function(error) {
+                if (sequence !== localSeekSerial || !pendingLocalSeek ||
+                        pendingLocalSeek.uri !== uri) return
+                if (error) {
+                    pendingLocalSeek = null
+                    if (localSnapshot) updateLocalState(localSnapshot)
+                    app.showErrorMessage(null, error)
+                } else {
+                    var now = Date.now()
+                    pendingLocalSeek = {uri: uri, position: value, issuedAt: pendingLocalSeek.issuedAt,
+                                        acknowledged: true, until: now + 8000}
+                    playheadNow = now
+                }
+            })
+            return
+        }
+        // The Web API must not seek to exactly the duration: that would skip
+        // into the next track. Clip only this remote route to the current item.
+        if (item.duration_ms > 0) value = Math.min(value, item.duration_ms - 1)
         Spotify.seek(value, playbackOptions(), function(error) {
-            if (!error) playbackState.progress_ms = value
-            else app.showErrorMessage(error, qsTr("Seek failed"))
+            if (!error && !localSelected && currentItem && currentItem.uri === uri)
+                playbackState.progress_ms = value
+            else if (error) app.showErrorMessage(error, qsTr("Seek failed"))
         })
     }
 
@@ -404,7 +469,7 @@ Item {
     }
 
     function playPause(callback) {
-        if (playbackState.is_playing)
+        if (currentPlaying)
             pause(callback);
         else
             play(callback);
@@ -448,7 +513,12 @@ Item {
         if (localSelected) {
             app.soloist.refreshSnapshot(function(error, state) {
                 if (!localSelected) return
-                if (state && state.is_active) return // snapshot signal already updated the UI
+                if (state && state.is_active) {
+                    // Also import the result explicitly; do not depend on a
+                    // snapshotChanged connection having run in the right order.
+                    updateLocalState(state)
+                    return
+                }
                 // Only use Web API state when the local receiver is inactive or the
                 // user has not enabled the optional local interface.
                 refreshWebPlaybackState()

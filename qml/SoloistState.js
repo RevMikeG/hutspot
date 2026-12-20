@@ -31,19 +31,78 @@ function selectLocal(backend, running, selectedName, activeName, explicitlyLocal
         (!selectedName && activeName === deviceName)))
 }
 
-// Keep a newly requested seek visible while the receiver applies it.  The
-// receiver's reported position is authoritative after confirmation or timeout.
-function reconcileSeek(pending, uri, reported, now) {
-    var position = Math.max(0, Number(reported) || 0)
+function clampPosition(value, duration) {
+    var n = Number(value)
+    n = isFinite(n) ? Math.max(0, Math.floor(n)) : 0
+    var length = Number(duration)
+    return isFinite(length) && length > 0 ? Math.min(n, length) : n
+}
+
+// Soloist reports a wall-clock position anchor, not a ticking counter.
+// Keep fractional playback speed and never extrapolate a paused/buffering item.
+function positionAt(state, duration, now) {
+    if (!state || !state.position) return 0
+    var p = state.position
+    var value = clampPosition(p.position_ms, 0)
+    var timestamp = Number(p.timestamp_ms)
+    var speed = Number(p.speed)
+    var elapsed = Number(now) - timestamp
+    if (state.status === "playing" && isFinite(speed) && speed > 0 &&
+            timestamp > 0 && elapsed >= 0 && elapsed < 86400000)
+        value += elapsed * speed
+    return clampPosition(value, duration)
+}
+
+// Older or incomplete snapshots can lack the timestamp. Use a local receipt
+// anchor only in that case, preserving it across identical polls.
+function withPositionAnchor(state, previous, now) {
+    if (!state || !state.position) return state
+    var p = state.position
+    var timestamp = Number(p.timestamp_ms)
+    if (timestamp > 0 && Math.abs(now - timestamp) < 86400000) {
+        if (typeof p.speed !== "number" || !isFinite(p.speed))
+            p.speed = state.status === "playing" ? 1 : 0
+        return state
+    }
+    var raw = clampPosition(p.position_ms, 0)
+    var speed = typeof p.speed === "number" && isFinite(p.speed) ?
+        p.speed : (state.status === "playing" ? 1 : 0)
+    var prior = previous && previous.position
+    var same = prior && previous._localPositionAnchor &&
+        previous.status === state.status &&
+        previous.item && state.item && previous.item.uri === state.item.uri &&
+        clampPosition(prior.position_ms, 0) === raw && prior.speed === speed
+    state.position = {position_ms: raw, timestamp_ms: same ? prior.timestamp_ms : now, speed: speed}
+    state._localPositionAnchor = true
+    return state
+}
+
+// Convert a tap or drag within a slider's actual track area into milliseconds.
+function positionForPoint(x, width, left, right, duration) {
+    var span = Math.max(1, width - left - right)
+    return clampPosition(Math.round(Math.max(0, Math.min(1, (x - left) / span)) * duration), duration)
+}
+
+// Keep a newly requested seek visible until a same-item receiver snapshot
+// confirms the new position. An acknowledgement alone is not confirmation.
+function reconcileSeek(pending, uri, reported, now, anchor) {
+    var position = clampPosition(reported, 0)
     if (!pending || !uri || pending.uri !== uri)
         return {position: position, pending: null}
-    if (Math.abs(position - pending.position) <= 2500 || now >= pending.until)
-        return {position: position, pending: null}
+    if (pending.acknowledged !== false) {
+        var rawMatch = anchor && Math.abs(Number(anchor.position_ms) - pending.position) <= 2500
+        var recentAnchor = !anchor || !pending.issuedAt ||
+            Number(anchor.timestamp_ms) >= pending.issuedAt - 1000
+        if ((rawMatch && recentAnchor) || (recentAnchor && Math.abs(position - pending.position) <= 2500))
+            return {position: position, pending: null}
+    }
+    if (now >= pending.until)
+        return {position: position, pending: null, timedOut: true}
     return {position: pending.position, pending: pending}
 }
 
 // Adapt the official local playback snapshot to the existing Hutspot UI model.
-function convert(state, knownDevice, previousItem, selectedEntry) {
+function convert(state, knownDevice, previousItem, selectedEntry, now) {
     if (!validSnapshot(state) || !state.is_active) return null
     var raw = state.item || {}
     var d = raw.decorations || {}
@@ -85,13 +144,12 @@ function convert(state, knownDevice, previousItem, selectedEntry) {
     device.is_restricted = false
     device.volume_percent = typeof state.volume === "number" ? boundedVolume(state.volume) :
         (typeof device.volume_percent === "number" ? device.volume_percent : 0)
-    var position = state.position || {}
-    var progress = Math.max(0, Math.floor(Number(position.position_ms) || 0))
-    if (item.duration_ms) progress = Math.min(progress, item.duration_ms)
+    var progress = positionAt(state, item.duration_ms, typeof now === "number" ? now : Date.now())
     var context = state.context && state.context.uri ?
         {uri: state.context.uri, type: state.context.entity_type || "", name: entityName(state.context)} : null
-    return {device: device, item: item, context: context, timestamp: 0,
+    return {device: device, item: item, context: context, timestamp: Number(state.position && state.position.timestamp_ms) || 0,
         progress_ms: progress, is_playing: state.status === "playing" || state.status === "buffering",
         repeat_state: state.options && state.options.repeat || "off",
         shuffle_state: !!(state.options && state.options.shuffle)}
 }
+
