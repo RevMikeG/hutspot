@@ -101,7 +101,7 @@ Page {
                         onClicked: app.selectPlaybackBackend("librespot")
                     }
                     MenuItem {
-                        text: qsTr("Spotify Soloist (experimental)")
+                        text: qsTr("Spotify Soloist")
                         onClicked: app.selectPlaybackBackend("soloist")
                     }
                 }

@@ -1668,7 +1668,7 @@
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Spotify Soloist (experimental)</source>
+        <source>Spotify Soloist</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
