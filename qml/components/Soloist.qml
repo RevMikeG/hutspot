@@ -27,86 +27,44 @@ Item {
         activeState === "failed" ? qsTr("Soloist failed to start. Check service logs privately and verify the installed build and API key.") :
         qsTr("Soloist stopped.")
 
-    // Build lifetime is based on Spotify's build timestamp, not install date.
-    property string buildVersion: ""
-    property int daysRemaining: -999
-    property bool apiKeyConfigured: false
-    property bool unitConfigured: false
-    property bool backupAvailable: false
-    property string maintenanceMessage: ""
-    property string maintenanceAction: ""
-    property string notifiedBuild: ""
-    readonly property bool maintenanceBusy: maintenanceAction !== "" || maintenance.state !== Processes.NotRunning
-    readonly property bool maintenanceChanging: maintenanceBusy && maintenanceAction !== "status"
-    readonly property bool maintenanceAllowed: !maintenanceBusy && !busy && !serviceRunning &&
+    // Status is checked directly by the C++ controller, independently of the
+    // playback CLI process and the separately packaged maintenance scripts.
+    readonly property string buildVersion: soloistMaintenance.buildVersion
+    readonly property int daysRemaining: soloistMaintenance.daysRemaining
+    readonly property bool apiKeyConfigured: soloistMaintenance.keyConfigured
+    readonly property bool unitConfigured: soloistMaintenance.unitConfigured
+    readonly property bool backupAvailable: soloistMaintenance.backupAvailable
+    readonly property bool helperAvailable: soloistMaintenance.helperAvailable
+    readonly property string maintenanceMessage: soloistMaintenance.message
+    readonly property bool maintenanceBusy: soloistMaintenance.busy
+    readonly property bool maintenanceChecking: soloistMaintenance.checking
+    readonly property bool maintenanceChanging: maintenanceBusy && !maintenanceChecking
+    readonly property bool maintenanceAllowed: helperAvailable && !maintenanceBusy && !busy && !serviceRunning &&
         (activeState === "inactive" || activeState === "failed" || !serviceAvailable)
+    property string notifiedBuild: ""
 
     function checkBuild() {
-        if (maintenanceBusy) return
-        runMaintenance("status", "", false)
+        soloistMaintenance.check()
     }
 
     function runMaintenance(action, secret, localControl) {
-        if (maintenanceBusy || (action !== "status" && !maintenanceAllowed)) return
-        maintenanceAction = action
-        maintenance.secret = secret || ""
-        if (action !== "status") maintenanceMessage = qsTr("Working…")
-        var args = ["/usr/share/hutspot/tools/maintain-soloist.sh", action]
-        if (action === "install") args.push(localControl ? "--local-control" : "--no-local-control")
-        maintenance.start("/bin/sh", args)
+        if (action === "status") checkBuild()
+        else if (maintenanceAllowed) soloistMaintenance.run(action, secret || "", !!localControl)
     }
 
-    function readBuildStatus(output) {
-        var lines = output.split(/\r?\n/)
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i]
-            if (line.indexOf("version=") === 0) buildVersion = line.slice(8)
-            else if (line.indexOf("key=") === 0) apiKeyConfigured = line === "key=present"
-            else if (line.indexOf("unit=") === 0) unitConfigured = line === "unit=present"
-            else if (line.indexOf("backup=") === 0) backupAvailable = line === "backup=present"
-        }
-        var match = / build ([0-9]{9,12}) /.exec(buildVersion)
-        daysRemaining = match ? Math.ceil((Number(match[1]) * 1000 + 90 * 86400000 - Date.now()) / 86400000) : -999
-        if (app.useSoloist && match && daysRemaining <= 30 && notifiedBuild !== buildVersion) {
-            notifiedBuild = buildVersion
-            app.showErrorMessage(null, daysRemaining <= 0 ? qsTr("Soloist build expired. Update in Settings.") :
-                qsTr("Soloist expires in %1 days. Update in Settings.").arg(daysRemaining))
-        }
-    }
-
-    Process {
-        id: maintenance
-        property string secret: ""
-        onStateChanged: {
-            if (state === Processes.Running) {
-                if (secret.length) write(secret + "\n")
-                secret = ""
-                closeWriteChannel()
+    Connections {
+        target: soloistMaintenance
+        onChanged: {
+            if (app.useSoloist && !root.maintenanceBusy && root.daysRemaining !== -999 &&
+                    root.daysRemaining <= 30 && root.notifiedBuild !== root.buildVersion) {
+                root.notifiedBuild = root.buildVersion
+                app.showErrorMessage(null, root.daysRemaining <= 0 ? qsTr("Soloist build expired. Update in Settings.") :
+                    qsTr("Soloist expires in %1 days. Update in Settings.").arg(root.daysRemaining))
             }
         }
-        onErrorChanged: {
-            if (error === Processes.FailedToStart) {
-                secret = ""
-                root.maintenanceAction = ""
-                root.maintenanceMessage = qsTr("Could not start Soloist maintenance.")
-            }
-        }
-        onFinished: {
-            var action = root.maintenanceAction
-            var output = readAllStandardOutput()
-            var err = readAllStandardError()
-            var ok = exitCode === 0 && exitStatus === Processes.NormalExit
-            secret = ""
-            root.maintenanceAction = ""
-            if (action === "status") {
-                if (ok) root.readBuildStatus(output)
-                else root.maintenanceMessage = qsTr("Could not check installed Soloist build.")
-            } else {
-                // Script only emits fixed messages and public download diagnostics.
-                root.maintenanceMessage = ok ? output.trim() : (err.trim() || qsTr("Soloist maintenance failed."))
-                root.refresh()
-                recheck.restart()
-            }
+        onOperationFinished: {
+            root.refresh()
+            recheck.restart()
         }
     }
 

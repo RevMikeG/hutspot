@@ -235,6 +235,10 @@ ApplicationWindow {
             pageStack.clear()
             page = pageStack.push(Qt.resolvedUrl("pages/NewAndFeatured.qml"))
             break;
+        case 'PlaylistsPage':
+            pageStack.clear()
+            page = pageStack.push(Qt.resolvedUrl("pages/Playlists.qml"))
+            break;
         case 'MyStuffPage':
             pageStack.clear()
             page = pageStack.push(Qt.resolvedUrl("pages/MyStuff.qml"))
@@ -288,6 +292,9 @@ ApplicationWindow {
         case "NewReleasePage":
             pageUrl = Qt.resolvedUrl("pages/NewAndFeatured.qml")
             break;
+        case "PlaylistsPage":
+            pageUrl = Qt.resolvedUrl("pages/Playlists.qml")
+            break;
         case "MyStuffPage":
             pageUrl = Qt.resolvedUrl("pages/MyStuff.qml")
             break;
@@ -333,6 +340,9 @@ ApplicationWindow {
             break
         case Util.HutspotMenuItem.ShowNewReleasePage:
             app.showPage('NewReleasePage')
+            break
+        case Util.HutspotMenuItem.ShowPlaylistsPage:
+            app.showPage('PlaylistsPage')
             break
         case Util.HutspotMenuItem.ShowMyStuffPage:
             app.showPage('MyStuffPage')

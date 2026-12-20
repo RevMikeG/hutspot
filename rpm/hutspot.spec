@@ -14,7 +14,7 @@ Name:       hutspot
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Spotify controller for SailfishOS
 Version:    0.8
-Release:    7
+Release:    8
 Group:      Applications/Multimedia
 License:    MIT
 URL:        https://github.com/RevMikeG/hutspot
@@ -58,6 +58,9 @@ rm -rf %{buildroot}
 %qmake5_install
 
 # >> install post
+# Ensure the helpers are present even if qmake's install rules were skipped.
+install -d %{buildroot}%{_datadir}/%{name}/tools
+install -m 644 scripts/maintain-soloist.sh scripts/setup-soloist.sh %{buildroot}%{_datadir}/%{name}/tools/
 # << install post
 
 desktop-file-install --delete-original       \

@@ -438,7 +438,8 @@ var HutspotMenuItem = {
     ShowHistoryPage: 9,
     ShowRecommendedPage: 10,
     ShowHelp: 11,
-    ShowSpokenAudioPage: 12
+    ShowSpokenAudioPage: 12,
+    ShowPlaylistsPage: 13
 }
 
 var HutspotPage = {
@@ -493,3 +494,4 @@ var NetworkState = {
     Connected: 2,
     Disconnected: 3
 }
+

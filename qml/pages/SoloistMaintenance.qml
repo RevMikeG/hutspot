@@ -38,7 +38,8 @@ Page {
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 font.pixelSize: Theme.fontSizeSmall
                 wrapMode: Text.Wrap
-                text: engine.buildVersion || qsTr("Checking installed build…")
+                text: engine.maintenanceChecking ? qsTr("Checking installed build…") :
+                    (engine.buildVersion || qsTr("Build not checked. Pull down to check."))
             }
             DetailItem {
                 label: qsTr("Build lifetime")
@@ -66,11 +67,19 @@ Page {
                 text: qsTr("Soloist builds are valid for 90 days. Hutspot checks the installed build daily while open. Updates come directly from Spotify. Stop Soloist before installing, updating or changing its key; this prevents playback being interrupted by maintenance.")
             }
             Button {
-                visible: engine.unitConfigured
+                visible: engine.unitConfigured || engine.serviceAvailable
                 anchors.horizontalCenter: parent.horizontalCenter
-                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured
+                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured && engine.unitConfigured
                 text: qsTr("Download and update")
                 onClicked: engine.runMaintenance("update", "", false)
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.highlightColor
+                visible: !engine.helperAvailable
+                text: qsTr("Maintenance helper not found in this package. Reinstall the latest Hutspot RPM. Your existing receiver and credentials are unchanged.")
             }
             Button {
                 visible: engine.backupAvailable
@@ -103,7 +112,7 @@ Page {
                 id: secret
                 width: parent.width
                 label: qsTr("Personal Soloist API key")
-                placeholderText: qsTr("Enter new key")
+                placeholderText: engine.apiKeyConfigured ? qsTr("Configured — enter only to replace") : qsTr("Enter personal key")
                 echoMode: TextInput.Password
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 enabled: engine.maintenanceAllowed
@@ -118,10 +127,10 @@ Page {
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 enabled: engine.maintenanceAllowed && (secret.text.trim().length > 0 ||
-                         (!engine.unitConfigured && engine.apiKeyConfigured))
-                text: engine.unitConfigured ? qsTr("Save new API key") : qsTr("Download and install")
+                         (!engine.serviceAvailable && !engine.unitConfigured && engine.apiKeyConfigured))
+                text: engine.unitConfigured || engine.serviceAvailable ? qsTr("Save new API key") : qsTr("Download and install")
                 onClicked: {
-                    engine.runMaintenance(engine.unitConfigured ? "key" : "install", secret.text.trim(), localControl.checked)
+                    engine.runMaintenance((engine.unitConfigured || engine.serviceAvailable) ? "key" : "install", secret.text.trim(), localControl.checked)
                     secret.text = ""
                 }
             }

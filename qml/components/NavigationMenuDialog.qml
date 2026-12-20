@@ -31,6 +31,10 @@ Dialog {
                           name: qsTr("New & Featured"),
                           icon: "image://theme/icon-m-health"
                          })
+        menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowPlaylistsPage,
+                          name: qsTr("My Playlists"),
+                          icon: "image://theme/icon-m-music"
+                         })
         menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowMyStuffPage,
                           name: qsTr("My Stuff"),
                           icon: "image://theme/icon-m-person" // -events
@@ -133,3 +137,4 @@ Dialog {
             app.dockedPanel.resetHidden()
     }
 }
+

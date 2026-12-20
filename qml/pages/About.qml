@@ -54,7 +54,7 @@ Page {
                     Label {
                         anchors.horizontalCenter: parent.horizontalCenter
                         font.pixelSize: Theme.fontSizeLarge
-                        text: "hutspot 0.8-6"
+                        text: "hutspot 0.8-8"
                     }
 
                     Label {
@@ -168,3 +168,4 @@ leszek: DevicePixelRatioHack"
             app.dockedPanel.resetHidden()
     }
 }
+

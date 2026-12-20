@@ -197,3 +197,13 @@ library endpoints. Some playlists, including Spotify-curated playlists,
 may remain inaccessible under Spotify's API rules. Removal acts on all
 occurrences of the selected URI, rather than claiming to remove just one
 duplicate; a confirmation explains this before the request is sent.
+
+### Version 0.8-8
+
+The installed binary and the presence (not contents) of its private key
+file are now detected by a separate Qt process controller. The version
+check times out rather than keeping the maintenance page busy forever.
+If the RPM's helper scripts are missing, the page reports that explicitly;
+normal playback is not affected. The key-entry field intentionally remains
+blank when a key is already configured. Do not enter it again unless you
+want to replace it. My Playlists is available directly from the main menu.

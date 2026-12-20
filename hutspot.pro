@@ -24,6 +24,7 @@ SOURCES += \
     src/o2/o2simplecrypt.cpp \
     src/spotify.cpp \
     src/hutspot.cpp \
+    src/soloistmaintenance.cpp \
     src/qdeclarativeprocess.cpp \
     src/qmdnsengine/abstractserver.cpp \
     src/qmdnsengine/bitmap.cpp \
@@ -57,6 +58,7 @@ DISTFILES += \
     qml/pages/MyStuff.qml \
     qml/pages/Album.qml \
     qml/pages/Playlist.qml \
+    qml/pages/Playlists.qml \
     qml/pages/SoloistMaintenance.qml \
     qml/pages/Artist.qml \
     icons/256x256/hutspot.png \
@@ -107,6 +109,7 @@ TRANSLATIONS += translations/hutspot.ts \
 
 HEADERS += \
     src/soloistaudioresource.h \
+    src/soloistmaintenance.h \
     src/o2/o0abstractstore.h \
     src/o2/o0baseauth.h \
     src/o2/o0export.h \
@@ -166,6 +169,6 @@ CONFIG += console c++11
 
 # Install maintenance scripts only; Spotify's binary is downloaded by the user.
 soloist_tools.files = scripts/setup-soloist.sh scripts/maintain-soloist.sh
-soloist_tools.path = /usr/share/hutspot/tools
+soloist_tools.path = /usr/share/$$TARGET/tools
 INSTALLS += soloist_tools
 DISTFILES += scripts/setup-soloist.sh scripts/maintain-soloist.sh

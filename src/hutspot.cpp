@@ -15,6 +15,7 @@
 #endif
 
 #include <sailfishapp.h>
+#include <QUrl>
 
 #include "IconProvider.h"
 #include "spotify.h"
@@ -23,6 +24,7 @@
 #include "qdeclarativeprocess.h"
 #include "systemutil.h"
 #include "soloistaudioresource.h"
+#include "soloistmaintenance.h"
 
 int main(int argc, char *argv[])
 {
@@ -62,8 +64,13 @@ int main(int argc, char *argv[])
     SoloistAudioResource soloistAudioResource;
     view->rootContext()->setContextProperty("soloistAudioResource", &soloistAudioResource);
 
+    const QUrl maintenanceUrl = SailfishApp::pathTo("tools/maintain-soloist.sh");
+    SoloistMaintenance soloistMaintenance(maintenanceUrl.isLocalFile() ? maintenanceUrl.toLocalFile() : maintenanceUrl.toString());
+    view->rootContext()->setContextProperty("soloistMaintenance", &soloistMaintenance);
+
     view->setSource(SailfishApp::pathTo("qml/hutspot.qml"));
     view->show();
 
     return app->exec();
 }
+
