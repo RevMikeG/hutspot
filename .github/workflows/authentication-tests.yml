@@ -1,34 +1,47 @@
-name: Authentication tests
+name: Regression tests
+
 on:
   push:
-    branches: [oauth-pkce, soloist-playback]
+    branches: [soloist-playback]
   pull_request:
+  workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
-  qt5:
+  regression:
     runs-on: ubuntu-24.04
+
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install Qt 5 and OpenSSL development dependencies
-        run: sudo apt-get update && sudo apt-get install -y qtbase5-dev qt5-qmake libssl-dev
-      - name: Compile and run authentication regressions
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qtbase5-dev qt5-qmake libssl-dev
+
+      - name: Authentication regressions
         working-directory: tests
         run: |
           qmake authenticationtest.pro
           make -j2
           ./authenticationtest
 
-      - name: Test spoken-audio data handling
-        run: node tests/spoken-audio.test.js
-      - name: Test Soloist installer with mocked executable and systemd
-        run: bash tests/soloist-setup.test.sh
+      - name: JavaScript regression tests
+        run: |
+          for test in tests/*.test.js; do
+            node "$test" || exit 1
+          done
 
-      - name: Test Soloist playback-state and target routing
-        run: node tests/soloist-state.test.js
+      - name: Python regression tests
+        run: |
+          for test in tests/*.test.py; do
+            python3 "$test" || exit 1
+          done
 
-      - name: Check page navigation menus
-        run: node tests/main-menu.test.js
-
-      - name: Test search category routing
-        run: node tests/search-category.test.js
+      - name: Shell regression tests
+        run: |
+          for test in tests/*.test.sh; do
+            bash "$test" || exit 1
+          done
