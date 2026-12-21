@@ -28,6 +28,10 @@ PlayerDockPage {
                               name: qsTr("Playing"),
                               icon: "image://theme/icon-m-music"
                              })*/
+        menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowHomePage,
+                          name: qsTr("Home"),
+                          icon: "image://theme/icon-m-home"
+                         })
         menuModel.append({hutspotMenuItem: Util.HutspotMenuItem.ShowNewReleasePage,
                           name: qsTr("New & Featured"),
                           icon: "image://theme/icon-m-health"

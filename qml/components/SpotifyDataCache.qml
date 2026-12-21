@@ -67,7 +67,7 @@ Item {
                 event.type === Util.SpotifyItemType.Playlist ? root.playlists : null
             if (target && event.id) target["id:"+event.id] = !!event.isFavorite
         }
-        onPlaylistEvent: Library.invalidate("playlists")
+        onPlaylistEvent: { Library.invalidate("playlists"); Spotify.clearCatalogCache() }
         onLibraryChanged: { Library.invalidate("show"); Library.invalidate("audiobook"); Library.invalidate("episodes"); Library.invalidate("savedEpisodes") }
     }
     Component.onCompleted: reset()

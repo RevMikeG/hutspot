@@ -36,10 +36,10 @@ Item {
 
             IconButton {
                 width: bar.itemWidth
-                icon.source: "image://theme/icon-m-health"
+                icon.source: "image://theme/icon-m-home"
                 onClicked: {
                     whenIconClicked()
-                    app.showPage('NewReleasePage')
+                    app.showPage('HomePage')
                 }
             }
             IconButton {

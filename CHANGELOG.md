@@ -1,5 +1,12 @@
 # What's new in Hutspot Solo
 
+## 1.6.2 — 21 December 2026
+
+- Home brings together recent music, liked songs, playlists and unfinished audiobooks and podcasts, with shortcuts to their full library sections.
+- Filter and sort loaded music search results without repeating network searches.
+- Reuse recently retrieved music catalogue metadata in memory and share appropriately sized artwork thumbnails.
+- Provide clearer discovery, category and recommendation feedback when Spotify denies access or requests fail, with explicit reload and pagination controls.
+
 ## 1.6.1 — 21 December 2026
 
 ### Maintenance update (1.6.1-5)

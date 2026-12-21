@@ -83,7 +83,7 @@ Page {
                 anchors.horizontalCenter: parent.horizontalCenter
                 enabled: app.hasValidToken && !app.accountDisconnected
                 text: qsTr("Finish setup")
-                onClicked: app.openMainMenu()
+                onClicked: app.showPage("HomePage")
             }
         }
         VerticalScrollDecorator {}

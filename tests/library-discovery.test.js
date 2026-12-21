@@ -71,6 +71,7 @@ function model() {
 const pending=[], calls=[]
 const app={id:'A',hasValidToken:true}
 let requests = {
+    discoveryError(error){return error && error.status === 429 ? 'Spotify is rate limiting requests.' : 'Could not load this library section.'},
     getMySavedTracks(options,cb){calls.push(['tracks',options]);pending.push(cb)},
     getFollowedArtists(options,cb){calls.push(['artists',options]);pending.push(cb)},
     getSavedSpoken(kind,options,cb){calls.push([kind,options]);pending.push(cb)},
@@ -136,13 +137,13 @@ console.log('PASS: live library controller pagination, stale replies, cache reus
 // offsets even when Spotify returns null items and uses the submitted query.
 const searchRequests=[]
 const searchModel=model()
-const search = vm.createContext({console,Util,Spotify:{
+const search = vm.createContext({console,Util,SearchCategory:Category,Spotify:{
     search(q,t,o,cb){searchRequests.push({q,t,o,cb})},
     containsLibraryIds(type,ids,cb){cb(null,ids.map(()=>true))}
 },app:{id:'A',hasValidToken:true,query_for_market:{value:false},spotifyDataCache:{
     isAlbumSaved(){return false},isArtistFollowed(){return false},isPlaylistFollowed(){return false}
 }},searchCategory:0,_itemClass:3,submittedMusicQuery:'',_loading:false,showBusy:false,searchModel,
-    moreAvailable:false,musicGeneration:0,nextOffset:0,searchError:'',favoriteRevision:0,qsTr:s=>s})
+    moreAvailable:false,musicGeneration:0,nextOffset:0,searchError:'',favoriteRevision:0,loadedRows:[],filterText:'',sortOrder:0,qsTr:s=>s})
 vm.runInContext(funcs('qml/pages/Search.qml'),search)
 search.refresh('first')
 search.refresh('second')
@@ -157,6 +158,7 @@ assert.equal(searchRequests[2].o.limit,10)
 assert.equal(searchRequests[2].q,'second*')
 searchRequests[2].cb(null,{tracks:{items:[],next:null}})
 assert.equal(search.moreAvailable,false)
-Util.setSavedInfo(3,['t1'],[false],searchModel)
-assert.equal(searchModel.get(0).saved,false)
+search.filterText='no match';search.rebuildResults();assert.equal(searchModel.count,0)
+search.applyFavoriteValues(3,['t1'],[false]);search.filterText='Fresh';search.rebuildResults()
+assert.equal(searchModel.count,1);assert.equal(searchModel.get(0).saved,false)
 console.log('PASS: real search handler stable submitted queries, API limits, raw offsets, favorites and stale responses')

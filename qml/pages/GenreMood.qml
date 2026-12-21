@@ -17,6 +17,10 @@ PlayerDockPage {
     objectName: "GenreMoodPage"
 
     property bool showBusy: false
+    property string loadError: ""
+    property int generation: 0
+    property int nextOffset: 0
+    property bool moreAvailable: true
 
     property int currentIndex: -1
 
@@ -32,6 +36,7 @@ PlayerDockPage {
                 text: qsTr("Main menu")
                 onClicked: app.openMainMenu()
             }
+            MenuItem { text: qsTr("Reload"); onClicked: refresh() }
         }
 
         id: listView
@@ -71,7 +76,7 @@ PlayerDockPage {
                 anchors.verticalCenter: parent.verticalCenter
                 asynchronous: true
                 fillMode: Image.PreserveAspectFit
-                source: category.icons[0].url
+                source: category.icons && category.icons.length ? category.icons[0].url : "image://theme/icon-m-music"
             }
 
             Label {
@@ -90,54 +95,56 @@ PlayerDockPage {
 
         VerticalScrollDecorator {}
 
+        footer: Column {
+            width: parent.width; spacing: Theme.paddingMedium
+            BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; running: showBusy; visible: running; size: BusyIndicatorSize.Medium }
+            Label {
+                x: Theme.horizontalPageMargin; width: parent.width-2*x
+                visible: loadError !== ""; text: loadError
+                wrapMode: Text.WordWrap; color: Theme.highlightColor
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: moreAvailable && !showBusy && app.hasValidToken
+                text: loadError ? qsTr("Retry") : qsTr("Load more")
+                onClicked: append()
+            }
+        }
         ViewPlaceholder {
-            enabled: listView.count === 0
+            enabled: listView.count === 0 && !showBusy && !loadError
             text: qsTr("No Genres or Moods found")
         }
-
-        onAtYEndChanged: {
-            if(listView.atYEnd && searchModel.count > 0)
-                append()
-        }
     }
-
     function refresh() {
-        //showBusy = true
+        ++generation
+        _loading=false;showBusy=false;loadError=""
+        nextOffset=0;moreAvailable=true
         searchModel.clear()
-        append()
+        if (app.hasValidToken) append()
     }
-
     property bool _loading: false
-
     function append() {
-        // if already at the end -> bail out
-        if(searchModel.count > 0 && searchModel.count >= cursorHelper.total)
-            return
-
-        // guard
-        if(_loading)
-            return
-        _loading = true
-
-        var i;
-        Spotify.getCategories({offset: searchModel.count, limit: cursorHelper.limit}, function(error, data) {
-            if(data) {
-                try {
-                    console.log("number of Categories: " + data.categories.items.length)
-                    cursorHelper.offset = data.categories.offset
-                    cursorHelper.total = data.categories.total
-                    for(i=0;i<data.categories.items.length;i++) {
-                        searchModel.append({category: data.categories.items[i]})
-                    }
-                } catch (err) {
-                    console.log(err)
-                }
-            } else {
-                console.log("No Data for getCategories")
+        if (_loading || !moreAvailable || !app.hasValidToken) return
+        _loading=true;showBusy=true;loadError=""
+        var g=generation,account=app.id
+        var options={offset:nextOffset,limit:cursorHelper.limit}
+        function received(error,data) {
+            if (g !== generation || account !== app.id) return
+            _loading=false;showBusy=false
+            var result=data && data.categories
+            if (error || !result || !Array.isArray(result.items)) {
+                loadError=Spotify.discoveryError(error,qsTr("Couldn't load discovery results. Try again."))
+                return
             }
-            _loading = false
-        })
-
+            for (var i=0;i<result.items.length;++i) {
+                var item=result.items[i]
+                if (!item || !item.id) continue
+                searchModel.append({category:item})
+            }
+            nextOffset=options.offset+result.items.length
+            moreAvailable=!!result.next && result.items.length>0
+        }
+        Spotify.getCategories(options,received)
     }
 
     property alias cursorHelper: cursorHelper
@@ -149,6 +156,7 @@ PlayerDockPage {
     Connections {
         target: app
         onHasValidTokenChanged: refresh()
+        onIdChanged: refresh()
     }
 
     Component.onCompleted: {

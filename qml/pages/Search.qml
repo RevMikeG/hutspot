@@ -28,6 +28,9 @@ PlayerDockPage {
     property string searchError: ""
     property bool ready: false
     property int favoriteRevision: 0
+    property var loadedRows: []
+    property string filterText: ""
+    property int sortOrder: 0
 
     property int currentIndex: -1
 
@@ -106,6 +109,7 @@ PlayerDockPage {
                     searchPage.musicGeneration++
                     searchPage._loading = false
                     searchPage.showBusy = false
+                    loadedRows = []
                     searchModel.clear()
                     submittedMusicQuery = ""
                     moreAvailable = false
@@ -198,10 +202,38 @@ PlayerDockPage {
                 onClicked: searchPage.performSearch(searchField.text)
             }
 
-            Rectangle {
+            SearchField {
+                id: filterField
                 width: parent.width
-                height: Theme.paddingMedium
-                opacity: 0
+                visible: searchCategory === 0 && submittedMusicQuery !== "" && loadedRows.length > 0
+                placeholderText: qsTr("Filter loaded results")
+                onTextChanged: {
+                    searchPage.filterText = text
+                    searchPage.rebuildResults()
+                }
+            }
+            ComboBox {
+                width: parent.width
+                visible: filterField.visible
+                label: qsTr("Sort results")
+                currentIndex: searchPage.sortOrder
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Spotify relevance") }
+                    MenuItem { text: qsTr("Name A–Z") }
+                    MenuItem { text: qsTr("Name Z–A") }
+                }
+                onCurrentIndexChanged: {
+                    if (currentIndex >= 0 && searchPage.sortOrder !== currentIndex) {
+                        searchPage.sortOrder = currentIndex
+                        searchPage.rebuildResults()
+                    }
+                }
+            }
+            Label {
+                x: Theme.horizontalPageMargin; width: parent.width - 2*x
+                visible: filterField.visible
+                font.pixelSize: Theme.fontSizeSmall; color: Theme.secondaryColor
+                text: qsTr("%1 of %2 loaded results").arg(searchModel.count).arg(loadedRows.length)
             }
         }
 
@@ -216,10 +248,7 @@ PlayerDockPage {
                 id: searchResultListItem
                 dataModel: model
                 onToggleFavorite: {
-                    if (model.type === Spotify.ItemType.Track) app.toggleSavedTrack(model)
-                    else if (model.type === Spotify.ItemType.Album) app.toggleSavedAlbum(model.item,model.saved,function(value){})
-                    else if (model.type === Spotify.ItemType.Artist) app.toggleFollowArtist(model.item,model.following,function(value){})
-                    else if (model.type === Spotify.ItemType.Playlist) app.toggleFollowPlaylist(model.item,model.following,function(value){})
+                    searchPage.toggleLoadedFavorite(model.type,model.item.id)
                 }
             }
 
@@ -261,13 +290,13 @@ PlayerDockPage {
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: searchCategory === 0 && moreAvailable && !showBusy
-                text: qsTr("Load more")
+                text: searchError ? qsTr("Retry") : qsTr("Load more")
                 onClicked: append()
             }
         }
         ViewPlaceholder {
             enabled: listView.count === 0 && !showBusy && searchError === ""
-            text: submittedMusicQuery ? qsTr("Nothing found") : qsTr("Enter a search and select Search")
+            text: submittedMusicQuery ? (loadedRows.length ? qsTr("No matching loaded results") : qsTr("Nothing found")) : qsTr("Enter a search and select Search")
         }
     }
 
@@ -283,6 +312,35 @@ PlayerDockPage {
         else refresh(query)
     }
 
+    function rebuildResults() {
+        var visibleRows = SearchCategory.filterMusicRows(loadedRows,filterText,sortOrder)
+        searchModel.clear()
+        for (var i=0;i<visibleRows.length;++i) searchModel.append(visibleRows[i])
+    }
+    function toggleLoadedFavorite(type,id) {
+        // Use an independent JS row, not a delegate that a filter change
+        // could destroy before Spotify confirms the write.
+        for (var i=0;i<loadedRows.length;++i) {
+            var row=loadedRows[i]
+            if (row.type !== type || row.item.id !== id) continue
+            var item=row.item
+            if (type === 3) { if (row.saved) app.unSaveTrack(item); else app.saveTrack(item) }
+            else if (type === 0) { if (row.saved) app.unSaveAlbum(item); else app.saveAlbum(item) }
+            else if (type === 1) { if (row.following) app.unfollowArtist(item); else app.followArtist(item) }
+            else if (type === 2) { if (row.following) app.unfollowPlaylist(item); else app.followPlaylist(item) }
+            return
+        }
+    }
+    function applyFavoriteValues(type,ids,values) {
+        if (!ids || !values || ids.length !== values.length) return
+        for (var i=0;i<loadedRows.length;++i) {
+            var row=loadedRows[i], index=ids.indexOf(row.item.id)
+            if (row.type !== type || index < 0) continue
+            if (type === 1 || type === 2) row.following=!!values[index]
+            else row.saved=!!values[index]
+        }
+        Util.setSavedInfo(type,ids,values,searchModel)
+    }
     function refresh(query) {
         if (searchCategory !== 0 || !query || !app.hasValidToken) return
         submittedMusicQuery = query
@@ -292,6 +350,7 @@ PlayerDockPage {
         nextOffset = 0
         moreAvailable = true
         searchError = ""
+        loadedRows = []
         searchModel.clear()
         append()
     }
@@ -312,26 +371,30 @@ PlayerDockPage {
             showBusy = false
             var result = data && data[type+"s"]
             if (error || !result || !Array.isArray(result.items)) {
-                searchError = qsTr("Search failed. Try again.") + (error && error.status ? " ("+error.status+")" : "")
+                searchError = Spotify.discoveryError(error, qsTr("Search failed. Try again."))
                 return
             }
-            var ids = []
+            var ids = [], nextRows=loadedRows.slice(), seen={}
+            for (var k=0;k<nextRows.length;++k) seen["id:"+nextRows[k].item.id]=true
             for (var i=0;i<result.items.length;++i) {
                 var item = result.items[i]
                 if (!item || !item.id) continue
-                if (Util.doesListModelContain(searchModel,category,item.id)>=0) continue
-                searchModel.append({type:category,name:item.name || qsTr("Untitled"),item:item,
+                if (seen["id:"+item.id]) continue
+                seen["id:"+item.id]=true
+                nextRows.push({type:category,name:item.name || qsTr("Untitled"),item:item,
                     following:category === 1 ? app.spotifyDataCache.isArtistFollowed(item.id) :
                         category === 2 ? app.spotifyDataCache.isPlaylistFollowed(item.id) : false,
                     saved:category === 0 ? app.spotifyDataCache.isAlbumSaved(item.id) : false})
                 ids.push(item.id)
             }
+            loadedRows=nextRows
+            rebuildResults()
             nextOffset = options.offset + result.items.length
             moreAvailable = !!result.next && result.items.length > 0 && nextOffset < 1000
             var revision = favoriteRevision
             if (ids.length) Spotify.containsLibraryIds(type,ids,function(err,values) {
                 if (!err && values && revision === favoriteRevision && requestGeneration === musicGeneration && account === app.id)
-                    Util.setSavedInfo(category,ids,values,searchModel)
+                    applyFavoriteValues(category,ids,values)
             })
             // Offer explicit Load more, including after a page of null results.
         })
@@ -339,14 +402,18 @@ PlayerDockPage {
 
     Connections {
         target: app
-        onFavoriteEvent: { ++favoriteRevision; Util.setSavedInfo(event.type,[event.id],[event.isFavorite],searchModel) }
+        onFavoriteEvent: { ++favoriteRevision; applyFavoriteValues(event.type,[event.id],[event.isFavorite]) }
         onIdChanged: {
             ++musicGeneration
+            loadedRows = []
+            filterField.text = ""
             searchModel.clear()
             _loading=false;showBusy=false;moreAvailable=false;submittedMusicQuery="";searchError=""
         }
         onHasValidTokenChanged: if (!app.hasValidToken) {
             ++musicGeneration
+            loadedRows = []
+            filterField.text = ""
             searchModel.clear()
             _loading=false;showBusy=false;moreAvailable=false;submittedMusicQuery="";searchError=""
         }

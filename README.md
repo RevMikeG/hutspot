@@ -8,7 +8,7 @@ or control playback on a Spotify Connect device.
 
 ## Release
 
-Hutspot Solo 1.6.1 improves audiobook chapter continuation, book progress and podcast browsing, adds configurable spoken-audio skip intervals and optional automatic podcast continuation, and separates local and remote volume controls. Install the RPM matching your device from the Releases tab. See the [installation guide](docs/installation.md) for architecture-specific requirements and the [release notes](CHANGELOG.md) for the full feature summary.
+Hutspot Solo 1.6.2 introduces Home with recent music, liked songs, playlists and unfinished audiobooks and podcasts, improves music search filtering and discovery feedback, and reduces repeated catalogue requests. Install the RPM matching your device from the Releases tab. See the [installation guide](docs/installation.md) for architecture-specific requirements and the [release notes](CHANGELOG.md) for the full feature summary.
 
 See the [development roadmap](docs/roadmap.md) for planned improvements in the 1.6 series.
 

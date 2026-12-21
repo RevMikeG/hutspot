@@ -433,7 +433,8 @@ var HutspotMenuItem = {
     ShowPlaylistsPage: 13,
     ShowContinueListeningPage: 14,
     ShowQueuePage: 15,
-    ShowSleepTimerPage: 16
+    ShowSleepTimerPage: 16,
+    ShowHomePage: 17
 }
 
 var HutspotPage = {

@@ -17,6 +17,10 @@ PlayerDockPage {
     objectName: "RecommendatedPage"
 
     property bool showBusy: false
+    property string loadError: ""
+    property string genreError: ""
+    property int generation: 0
+    property int seedGeneration: 0
 
     property int currentIndex: -1
     property var genreSeeds: []
@@ -49,7 +53,7 @@ PlayerDockPage {
             }
             MenuItem {
                 text: qsTr("Reload")
-                onClicked: refresh()
+                onClicked: { if (recommendationMode <= 1 && !genreSeeds.length) genresButton.loadItems(); refresh() }
             }
             MenuItem {
                 text: qsTr("Play as Playlist")
@@ -108,15 +112,16 @@ PlayerDockPage {
                 Component.onCompleted: genresButton.loadItems()
 
                 function loadItems() {
-                    if(searchModel.count > 0)
-                        return
-
                     value = qsTr("None")
                     indexes = []
 
+                    var g=++seedGeneration, account=app.id
+                    items.clear(); genreSeeds=[]; genreError=""
+                    if (!app.hasValidToken) return
                     // load possible choices
                     Spotify.getAvailableGenreSeeds(function(error, data) {
-                        if(data) {
+                        if (g !== seedGeneration || account !== app.id || !app.hasValidToken) return
+                        if (!error && data && Array.isArray(data.genres)) {
                             var i
 
                             // add selectables
@@ -138,16 +143,14 @@ PlayerDockPage {
                             }
 
                             refresh()
-                        } else
-                            console.log("getAvailableGenreSeeds returned no Genres")
+                        } else genreError=Spotify.discoveryError(error,qsTr("Could not load Spotify genres. Try again."))
                     })
 
 
                 }
 
                 onClicked: {
-                    if(items.count === 0)
-                        loadItems()
+                    if(items.count === 0) { loadItems(); return }
                     var ms = pageStack.push(Qt.resolvedUrl("../components/MultiItemPicker.qml"),
                                             { items: items, label: label, indexes: indexes } );
                     ms.accepted.connect(function() {
@@ -325,8 +328,17 @@ PlayerDockPage {
 
         VerticalScrollDecorator {}
 
+        footer: Column {
+            width: parent.width
+            BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; running: showBusy; visible: running; size: BusyIndicatorSize.Medium }
+            Label {
+                x: Theme.horizontalPageMargin; width: parent.width-2*x
+                visible: text !== ""; text: loadError || (recommendationMode <= 1 ? genreError : "")
+                wrapMode: Text.WordWrap; color: Theme.highlightColor
+            }
+        }
         ViewPlaceholder {
-            enabled: listView.count === 0
+            enabled: listView.count === 0 && !showBusy && !loadError && !(recommendationMode <= 1 && genreError)
             text: qsTr("No Recommendations found")
             hintText: qsTr("Enter Seeds/Attributes and Reload")
         }
@@ -343,9 +355,10 @@ PlayerDockPage {
     }
 
     function refresh() {
-        var i;
-        //showBusy = true
+        var i, g=++generation, account=app.id;
+        showBusy=false;loadError=""
         searchModel.clear()
+        if (!app.hasValidToken) return
 
         if(recommendationMode <= 1 && genreSeeds.length === 0)
             return
@@ -379,16 +392,18 @@ PlayerDockPage {
         options.limit = app.searchLimit.value
         if(app.query_for_market.value)
             options.market = "from_token"
+        showBusy=true
         Spotify.getRecommendations(options, function(error, data) {
-            if(data) {
+            if (g !== generation || account !== app.id || !app.hasValidToken) return
+            showBusy=false
+            if (!error && data && Array.isArray(data.tracks)) {
                 try {
                     //console.log("number of Recommendations: " + data.tracks.length)
                     app.loadTracksInModel(data, data.tracks.length, searchModel, function(data, i) {return data.tracks[i]})
                 } catch (err) {
                     console.log(err)
                 }
-            } else
-                console.log("No Data for getRecommendations")
+            } else loadError=Spotify.discoveryError(error,qsTr("Could not load recommendations. Try again."))
         })
 
     }
@@ -403,6 +418,7 @@ PlayerDockPage {
     Connections {
         target: app
         onHasValidTokenChanged: refresh()
+        onIdChanged: { genresButton.loadItems(); refresh() }
     }
 
     Component.onCompleted: {

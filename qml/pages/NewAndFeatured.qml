@@ -20,6 +20,11 @@ PlayerDockPage {
 
     property int currentIndex: -1
     property string featuredPlaylistsMessage: ""
+    property string loadError: ""
+    property int generation: 0
+    property int nextOffset: 0
+    property bool moreAvailable: true
+    property bool ready: false
 
     allowedOrientations: Orientation.All
 
@@ -33,6 +38,7 @@ PlayerDockPage {
                 text: qsTr("Main menu")
                 onClicked: app.openMainMenu()
             }
+            MenuItem { text: qsTr("Reload"); onClicked: { Spotify.clearCatalogCache(); refresh() } }
         }
 
         id: listView
@@ -61,10 +67,20 @@ PlayerDockPage {
                     }
                 }
                 MenuButton { z: 1} // set z so you can still click the button
-                MouseArea {
-                    anchors.fill: parent
-                    propagateComposedEvents: true
-                    onClicked: nextItemClass()
+            }
+            ComboBox {
+                label: qsTr("Browse")
+                width: parent.width
+                currentIndex: _itemClass
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("New Releases") }
+                    MenuItem { text: qsTr("Featured") }
+                }
+                onCurrentIndexChanged: {
+                    if (!ready || currentIndex < 0 || currentIndex > 1 || currentIndex === _itemClass) return
+                    _itemClass = currentIndex
+                    app.current_item_classes.featuredStuff = currentIndex
+                    refresh()
                 }
             }
 
@@ -103,114 +119,71 @@ PlayerDockPage {
 
         VerticalScrollDecorator {}
 
-        ViewPlaceholder {
-            enabled: listView.count === 0
-            text: qsTr("Nothing found")
+        footer: Column {
+            width: parent.width; spacing: Theme.paddingMedium
+            BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; running: showBusy; visible: running; size: BusyIndicatorSize.Medium }
+            Label {
+                x: Theme.horizontalPageMargin; width: parent.width-2*x
+                visible: loadError !== ""; text: loadError
+                wrapMode: Text.WordWrap; color: Theme.highlightColor
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: moreAvailable && !showBusy && app.hasValidToken
+                text: loadError ? qsTr("Retry") : qsTr("Load more")
+                onClicked: append()
+            }
         }
-
-        onAtYEndChanged: {
-            if(listView.atYEnd && searchModel.count > 0)
-                append()
+        ViewPlaceholder {
+            enabled: listView.count === 0 && !showBusy && !loadError
+            text: qsTr("Nothing found")
         }
     }
 
     property var topTracks
     property var topArtists
-    property int _itemClass: app.current_item_classes.featuredStuff
-
-    function nextItemClass() {
-        var i = _itemClass
-        i++
-        if(i > 1)
-            i = 0
-        _itemClass = i
-        app.current_item_classes.featuredStuff = i
-        refresh()
-    }
+    property int _itemClass: Math.max(0,Math.min(1,app.current_item_classes.featuredStuff))
 
     function refresh() {
-        showBusy = true
+        ++generation
+        _loading=false
+        showBusy=false
+        loadError=""
+        featuredPlaylistsMessage=""
+        nextOffset=0
+        moreAvailable=true
         searchModel.clear()
-        append()
+        if (app.hasValidToken) append()
     }
-
     property bool _loading: false
-
     function append() {
-        // if already at the end -> bail out
-        if(searchModel.count > 0 && searchModel.count >= cursorHelper.total)
-            return
-
-        // guard
-        if(_loading)
-            return
-        _loading = true
-
-        var i
-        var options
-        switch(_itemClass) {
-        case 0:
-            options = {offset: searchModel.count, limit: cursorHelper.limit}
-            Spotify.getNewReleases(options, function(error, data) {
-                try {
-                    if(data) {
-                        cursorHelper.offset = data.albums.offset
-                        cursorHelper.total = data.albums.total
-                        try {
-                            for(i=0;i<data.albums.items.length;i++) {
-                                searchModel.append({type: Util.SpotifyItemType.Album,
-                                                    name: data.albums.items[i].name,
-                                                    item: data.albums.items[i],
-                                                    following: false,
-                                                    saved: app.spotifyDataCache.isPlaylistFollowed(data.albums.items[i].id)})
-                            }
-                        } catch (err) {
-                            console.log(err)
-                        }
-                    } else {
-                        console.log("getNewReleases returned no results.")
-                    }
-                } catch(err) {
-                    console.log("getNewReleases exception: " + err)
-                } finally {
-                    showBusy = false
-                    _loading = false
-                }
-            })
-            break
-        case 1:
-            options = {offset: searchModel.count, limit: cursorHelper.limit}
-            options.timestamp = new Date().toISOString()
-            if(app.locale_config.country.length === 2)
-                options.country = app.locale_config.country
-            Spotify.getFeaturedPlaylists(options, function(error, data) {
-                try {
-                    if(data) {
-                        cursorHelper.offset = data.playlists.offset
-                        cursorHelper.total = data.playlists.total
-                        featuredPlaylistsMessage = data.message
-                        try {
-                            for(i=0;i<data.playlists.items.length;i++) {
-                                searchModel.append({type: Util.SpotifyItemType.Playlist,
-                                                    name: data.playlists.items[i].name,
-                                                    item: data.playlists.items[i],
-                                                    following: app.spotifyDataCache.isPlaylistFollowed(data.playlists.items[i].id),
-                                                    saved: false})
-                            }
-                        } catch (err) {
-                            console.log(err)
-                        }
-                    } else {
-                        console.log("getFeaturedPlaylists returned no results.")
-                    }
-                } catch(err) {
-                    console.log("getFeaturedPlaylists exception: " + err)
-                } finally {
-                    showBusy = false
-                    _loading = false
-                }
-            })
-            break
+        if (_loading || !moreAvailable || !app.hasValidToken) return
+        _loading=true; showBusy=true; loadError=""
+        var g=generation, account=app.id, mode=_itemClass
+        var options={offset:nextOffset,limit:cursorHelper.limit}
+        function received(error,data) {
+            if (g !== generation || account !== app.id || mode !== _itemClass) return
+            _loading=false; showBusy=false
+            var result=data && (mode === 0 ? data.albums : data.playlists)
+            if (error || !result || !Array.isArray(result.items)) {
+                loadError=Spotify.discoveryError(error,qsTr("Couldn't load discovery results. Try again."))
+                return
+            }
+            if (mode === 1) featuredPlaylistsMessage=data.message || ""
+            for (var i=0;i<result.items.length;++i) {
+                var item=result.items[i]
+                if (!item || !item.id || Util.doesListModelContain(searchModel,mode === 0 ? 0 : 2,item.id)>=0) continue
+                searchModel.append({type:mode === 0 ? 0 : 2,name:item.name || qsTr("Untitled"),item:item,
+                    following:mode === 1 && app.spotifyDataCache.isPlaylistFollowed(item.id),
+                    saved:mode === 0 && app.spotifyDataCache.isAlbumSaved(item.id)})
+            }
+            nextOffset=options.offset+result.items.length
+            moreAvailable=!!result.next && result.items.length>0
+        }
+        if (mode === 0) Spotify.getNewReleases(options,received)
+        else {
+            if(app.locale_config.country.length === 2) options.country=app.locale_config.country
+            Spotify.getFeaturedPlaylists(options,received)
         }
     }
 
@@ -223,6 +196,7 @@ PlayerDockPage {
     Connections {
         target: app
         onHasValidTokenChanged: refresh()
+        onIdChanged: refresh()
         onFavoriteEvent: {
             switch(event.type) {
             case Util.SpotifyItemType.Album:
@@ -236,6 +210,7 @@ PlayerDockPage {
     }
 
     Component.onCompleted: {
+        ready=true
         if(app.hasValidToken)
             refresh()
     }

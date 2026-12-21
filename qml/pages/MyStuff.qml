@@ -32,10 +32,7 @@ PlayerDockPage {
     ListModel { id: results }
 
     function errorText(error) {
-        if (error && error.status === 401) return qsTr("Sign in to Spotify again in Settings.")
-        if (error && error.status === 403) return qsTr("Spotify denied access to this library section.")
-        if (error && error.status === 429) return qsTr("Spotify is rate limiting requests. Please try again later.")
-        return qsTr("Couldn't load this library section. Pull down to reload.")
+        return Spotify.discoveryError(error,qsTr("Couldn't load this library section. Pull down to reload."))
     }
     function rebuild() {
         var visibleRows = Library.displayRows(rows, filterText, sortOrder, category === "episodes")

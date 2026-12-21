@@ -15,7 +15,7 @@ const events = []
 const cv = (value) => ({value, sync(){events.push('sync')}})
 const c = vm.createContext({
   spotify:{disconnectAccount(){events.push('disconnect')}},
-  Spotify:{_accessToken:'test',_username:'test'},
+  Spotify:{_accessToken:'test',_username:'test',setAccessToken(token){this._accessToken=token;events.push('clear-metadata-cache')}},
   id:'profile',uri:'spotify:user:profile',display_name:'name',product:'premium',followers:'2',
   listening:{clearStoredListeningData(){events.push('clear-listening')}},
   clearHistory(){events.push('clear-history')}, history_store:cv(['history']),
@@ -41,6 +41,7 @@ assert.equal(c.controller.pendingLocalSeek,null)
 assert.equal(events[0],'disconnect')
 assert.equal(events.at(-1),'quit')
 assert.ok(events.includes('clear-listening'))
+assert.ok(events.includes('clear-metadata-cache'))
 const data = vm.createContext({
   serial:5,transitioning:true,activeEntry:{},lastSample:{},resumeGuard:{},
   connectBook:{},connectLast:{},connectState:{},connectSeek:{},

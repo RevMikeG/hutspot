@@ -47,6 +47,7 @@ DISTFILES += \
     translations/*.ts \
     qml/pages/Search.qml \
     qml/pages/Terms.qml \
+    qml/pages/Home.qml \
     qml/pages/GuidedSetup.qml \
     qml/TermsGate.qml \
     qml/pages/SpokenAudio.qml \
@@ -100,6 +101,7 @@ DISTFILES += \
     qml/components/SpotifyController.qml \
     qml/components/PlaybackState.qml \
     qml/components/ControlPanel.qml \
+    qml/components/HomeRow.qml \
     qml/components/PlayerDockPage.qml \
     qml/components/GlassyBackground.qml \
     qml/components/NetworkConnection.qml \

@@ -10,6 +10,7 @@
 import Sailfish.Silica 1.0
 
 import "../Util.js" as Util
+import "../LibraryState.js" as Library
 
 Row {
     id: row
@@ -123,17 +124,7 @@ Row {
         default:
             return ""
         }
-        var url = ""
-        if(images) {
-            // ToDo look for the best image
-            if(images.length >= 2)
-                url = images[1].url
-            else if(images.length > 0)
-                url = images[0].url
-            else
-                 url = ""
-        }
-        return url
+        return Library.artworkUrl(images, 160)
     }
 
     function getMeta1String() {
@@ -160,13 +151,13 @@ Row {
             }
             break
         case Util.SpotifyItemType.Track:
-            if(dataModel.item.item)
+            if(dataModel.item.artists)
                 items = dataModel.item.artists
             else if(dataModel.item.album && dataModel.item.album.artists)
                 items = dataModel.item.album.artists
             sb.append(Util.createItemsString(items, qsTr("no artist known")))
             if(dataModel.item.album) {
-                if(dataModel.item.album.name.length === 0)
+                if(!dataModel.item.album.name)
                     sb.append(qsTr("album not specified")) // should not happen but it does
                 else
                     sb.append(dataModel.item.album.name)
@@ -184,7 +175,7 @@ Row {
                 sb.append(getNumTracksText(dataModel.item.tracks.total))
             else if(dataModel.item.total_tracks) // undocumented?
                 sb.append(getNumTracksText(dataModel.item.total_tracks))
-            sb.append(Util.getYearFromReleaseDate(dataModel.item.release_date))
+            if (dataModel.item.release_date) sb.append(Util.getYearFromReleaseDate(dataModel.item.release_date))
             break
         case Util.SpotifyItemType.Artist:
             if(typeof(dataModel.item.followers) !== 'undefined')

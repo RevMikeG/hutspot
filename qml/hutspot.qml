@@ -251,6 +251,10 @@ ApplicationWindow {
             else
                 pageStack.push(playingPage)
             break;
+        case 'HomePage':
+            pageStack.clear()
+            page = pageStack.push(Qt.resolvedUrl("pages/Home.qml"))
+            break;
         case 'NewReleasePage':
             pageStack.clear()
             page = pageStack.push(Qt.resolvedUrl("pages/NewAndFeatured.qml"))
@@ -307,6 +311,10 @@ ApplicationWindow {
         }
         var pageUrl = undefined
         switch(firstPage.value) {
+        case "":
+        case "HomePage":
+            pageUrl = Qt.resolvedUrl("pages/Home.qml")
+            break;
         default:
         case "PlayingPage":
             // when not having the Playing page as attached page
@@ -363,6 +371,9 @@ ApplicationWindow {
         switch(selectedIndex) {
         case Util.HutspotMenuItem.ShowPlayingPage:
             app.showPage('PlayingPage')
+            break
+        case Util.HutspotMenuItem.ShowHomePage:
+            app.showPage('HomePage')
             break
         case Util.HutspotMenuItem.ShowNewReleasePage:
             app.showPage('NewReleasePage')
@@ -520,7 +531,7 @@ ApplicationWindow {
     // data, not to Spotify library items or the separately managed receiver.
     function disconnectSpotifyAccount() {
         spotify.disconnectAccount()
-        Spotify._accessToken = null
+        Spotify.setAccessToken(null)
         Spotify._username = null
         id = ""
         uri = ""
@@ -642,7 +653,7 @@ ApplicationWindow {
             var diff = tokenExpireTime - (Date.now() / 1000)
             if (diff <= 0) {
                 hasValidToken = false
-                Spotify._accessToken = null
+                Spotify.setAccessToken(null)
             }
             if (spotifyNetworkAvailable && (!hasValidToken || diff < 10*60)) spotify.refreshToken()
         }
@@ -662,7 +673,7 @@ ApplicationWindow {
         onLinkingFailed: {
             console.log("Connections.onLinkingFailed")
             app.connectionText = qsTr("Disconnected")
-            Spotify._accessToken = null
+            Spotify.setAccessToken(null)
             app.hasValidToken = false
             app.tokenExpireTime = 0
         }
@@ -688,7 +699,7 @@ ApplicationWindow {
 
         onLinkedChanged: {
             if (!spotify.isLinked()) {
-                Spotify._accessToken = null
+                Spotify.setAccessToken(null)
                 app.hasValidToken = false
                 app.tokenExpireTime = 0
                 app.connectionText = qsTr("Disconnected")

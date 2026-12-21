@@ -29,6 +29,36 @@ function remember(account, category, state, now) {
 function names(artists) {
     return Array.isArray(artists) ? artists.map(function(a) { return a && a.name || "" }).filter(Boolean).join(", ") : ""
 }
+// Keep list artwork consistent across home, library and music search. Use the
+// smallest available image at least as wide as the thumbnail, or the largest
+// available image below that size. Spotify occasionally omits dimensions.
+function artworkUrl(images, target) {
+    if (!images) return ""
+    var count = typeof images.length === "number" ? images.length : Number(images.count || 0)
+    var best = null, fallback = null, first = ""
+    for (var i = 0; i < count; ++i) {
+        var image = typeof images.get === "function" ? images.get(i) : images[i]
+        if (!image || !image.url) continue
+        if (!first) first = image.url
+        var width = Number(image.width || image.height || 0)
+        if (width <= 0) continue
+        if (width >= target && (!best || width < best.width)) best = {url:image.url,width:width}
+        if (!fallback || width > fallback.width) fallback = {url:image.url,width:width}
+    }
+    return best ? best.url : fallback ? fallback.url : first
+}
+function previewRows(rows, limit) {
+    var result = [], seen = {}
+    for (var i = 0; i < rows.length && result.length < limit; ++i) {
+        var r = rows[i]
+        if (!r || !r.entry || !r.entry.id) continue
+        var key = r.kind + ":" + r.entry.id
+        if (seen[key]) continue
+        seen[key] = true
+        result.push(r)
+    }
+    return result
+}
 function musicRow(category, raw) {
     if (!raw) return null
     var item = category === "albums" ? raw.album : category === "tracks" || category === "recent" ? raw.track : raw
@@ -39,7 +69,7 @@ function musicRow(category, raw) {
         kind === "artist" ? "" : names(item.artists)
     return {key: kind + ":" + item.id + (category === "recent" ? ":" + (raw.played_at || "") : ""),
         kind:kind, entry:item, name:item.name || "", subtitle:subtitle,
-        artwork:images[0] && images[0].url || "", date:raw.played_at || raw.added_at || ""}
+        artwork:artworkUrl(images, 160), date:raw.played_at || raw.added_at || ""}
 }
 function spokenRow(entry, date) {
     if (!entry || !entry.itemId) return null

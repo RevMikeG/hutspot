@@ -15,6 +15,71 @@ var _authRequired = null;
 var _pendingChanged = null;
 var _pendingRequests = [];
 
+// Bounded, short-lived music catalogue cache. No account library, playback,
+// queue, spoken resume metadata, authentication or write requests are cached.
+// Store serialized snapshots so a caller cannot mutate the cached response.
+var _catalogCache = {};
+var _catalogKeys = [];
+var _catalogGeneration = 0;
+var _catalogToken = null;
+var _catalogTtl = 120000;
+var _catalogLimit = 48;
+
+function clearCatalogCache() {
+    _catalogCache = {};
+    _catalogKeys = [];
+    ++_catalogGeneration;
+    _catalogToken = _accessToken;
+}
+
+function catalogueKey(requestData) {
+    if ((requestData.type || 'GET') !== 'GET' || requestData.playbackCommand) return '';
+    var url = String(requestData.url || '');
+    if (url.indexOf(_baseUri + '/') !== 0) return '';
+    var path = url.slice(_baseUri.length);
+    var params = requestData.params || {};
+    var allowed = /^\/(?:albums(?:\/[A-Za-z0-9]+(?:\/tracks)?)?|artists(?:\/[A-Za-z0-9]+(?:\/(?:albums|top-tracks|related-artists))?)?|tracks(?:\/[A-Za-z0-9]+)?|browse\/new-releases)$/.test(path);
+    if (path === '/search') {
+        // Do not cache spoken searches (their resume fields may change).
+        allowed = /^(?:album|artist|playlist|track)(?:,(?:album|artist|playlist|track))*$/.test(String(params.type || ''));
+    }
+    if (!allowed) return '';
+    var ordered = Object.keys(params).sort().map(function(key) {
+        return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
+    });
+    return path + '?' + ordered.join('&');
+}
+
+function readCatalogue(key, now) {
+    var hit = key && _catalogCache[key];
+    if (!hit) return null;
+    var index = _catalogKeys.indexOf(key);
+    if (index !== -1) _catalogKeys.splice(index,1);
+    if (now >= hit.expires) { delete _catalogCache[key]; return null; }
+    _catalogKeys.push(key);
+    return JSON.parse(hit.body);
+}
+
+function rememberCatalogue(key, body, now, generation) {
+    if (!key || generation !== _catalogGeneration || !body || body.length > 250000) return;
+    var old = _catalogKeys.indexOf(key);
+    if (old !== -1) _catalogKeys.splice(old,1);
+    _catalogKeys.push(key);
+    _catalogCache[key] = {body:body,expires:now+_catalogTtl};
+    while (_catalogKeys.length > _catalogLimit) delete _catalogCache[_catalogKeys.shift()];
+}
+
+// Use clear, actionable messages for optional discovery/library requests.
+// Keep transport errors distinct; this never turns a failed request into success.
+function discoveryError(error, fallback) {
+    var status = error && Number(error.status);
+    if (status === 401) return qsTr("Spotify sign-in expired. Wait for reconnection or sign in again from Settings.");
+    if (status === 403 || status === 404) return qsTr("Spotify does not provide this feature or item to your account or developer application.");
+    if (status === 429) return qsTr("Spotify is rate limiting requests. Please try again later.");
+    if (error && status === 0) return qsTr("Could not reach Spotify. Check your connection and try again.");
+    return fallback || qsTr("Could not load Spotify results. Try again.");
+}
+
 function trackRequest(entry) {
     _pendingRequests.push(entry);
     if (_pendingChanged) _pendingChanged(true);
@@ -33,7 +98,9 @@ function expireRequests(now) {
 }
 
 function setAccessToken(token) {
+    var changed = _accessToken !== token;
     _accessToken = token;
+    if (changed || !token) clearCatalogCache();
     _rejectedToken = null;
 }
 
@@ -126,6 +193,10 @@ function _performRequest(requestData, callback) {
         cb({status: 401, message: qsTr("Spotify sign-in is unavailable or refreshing. Try again shortly.")});
         return;
     }
+    if (_catalogToken !== token) clearCatalogCache();
+    var cacheKey = catalogueKey(requestData), cacheGeneration = _catalogGeneration;
+    var cached = readCatalogue(cacheKey, now);
+    if (cached !== null) { cb(null,cached); return; }
     var req = new XMLHttpRequest();
     var type = requestData.type || 'GET';
     var finished = false;
@@ -191,6 +262,7 @@ function _performRequest(requestData, callback) {
                 return;
             }
             if (req.status >= 200 && req.status < 300) {
+                if (data && typeof data === "object") rememberCatalogue(cacheKey, body, Date.now(), cacheGeneration);
                 finish(null, data);
             } else {
                 var issue = {status: req.status, message: qsTr("Spotify request failed")};
@@ -1711,17 +1783,7 @@ function getAccessToken() {
   return _accessToken;
 };
 
-/**
- * Sets the access token to be used.
- * See [the Authorization Guide](https://developer.spotify.com/web-api/authorization-guide/) on
- * the Spotify Developer site for more information about obtaining an access token.
- *
- * @param {string} accessToken The access token
- * @return {void}
- */
-function setAccessToken(accessToken) {
-  _accessToken = accessToken;
-};
+// Access-token replacement and cache invalidation are handled by setAccessToken above.
 
 var ItemType = {
     Album: 0,

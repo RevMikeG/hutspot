@@ -22,7 +22,7 @@ The 1.6 series focuses on improving everyday listening, reliability and compatib
 - Refresh listening metadata across devices where Spotify supports it.
 - Optional automatic advancement of podcast episodes and configurable skip intervals.
 
-## 1.6.2 — Library and discovery
+## 1.6.2 — Library and discovery (implemented)
 
 - Personalised listening home and more accessible recent items and favourites.
 - Improved searching and filtering.

@@ -18,6 +18,14 @@ The full Playing page provides additional controls.
 
 About is available through Settings.
 
+## Home
+
+Home brings together recently played music, liked songs, playlists and unfinished audiobooks and podcasts from this phone. Select a track to play it on your selected receiver, open a playlist or spoken item, or select View all for the full library section.
+
+Pull down and choose Reload to retrieve updated results. Some sections depend on Spotify's available Web API features. An unavailable section does not prevent you from using the others.
+
+New installations open Home after setup. Existing installations keep their previous navigation preference; choose Home from the main menu to use it.
+
 ## Your Library
 
 Your Library provides access to:
@@ -50,7 +58,9 @@ Choose the appropriate content category:
 Music search supports albums, artists, playlists and tracks.
 Podcast search also supports individual episodes.
 
-Open a result to view its details and available actions.
+After a music search, filter the loaded results by words from the title, artist, album or playlist owner. Sort by Spotify relevance or name. Select Load more to include additional results; the filter applies only to items already loaded.
+
+Open a result to view its details and available actions. If a feature is not available to your Spotify account or developer application, the page explains the restriction rather than displaying an unexplained empty list.
 
 ## Playback
 
