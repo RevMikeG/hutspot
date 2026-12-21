@@ -297,13 +297,18 @@ function sameSpokenItem(a, b) {
 // A receiver can autoplay an unrelated item at the end of a chapter. Only
 // replace a newly started item if its transition fits the observed boundary.
 function automaticBoundary(previous, current, now, suppressed) {
-    if (!ended(previous, current, now, suppressed)) return false
-    if (sameSpokenItem(previous.uri, current.uri) || !current.uri ||
-            current.status === "idle" || current.status === "ended") return true
-    if (current.status !== "playing") return false
+    if (suppressed || !previous || !current || previous.status !== "playing" ||
+            !previous.uri || !(previous.duration > 0)) return false
     var age = now - previous.time
     var remaining = Math.max(0, previous.duration - previous.position)
-    return age >= remaining - 750 && current.position <= Math.max(3000, age - remaining + 1500)
+    if (age < 0 || age > 15000 || remaining > 12000 || current.status === "buffering") return false
+    if (sameSpokenItem(previous.uri, current.uri) || !current.uri ||
+            current.status === "idle" || current.status === "ended")
+        return ended(previous,current,now,suppressed)
+    if (current.status !== "playing") return false
+    // Receiver-queued podcasts can resume well into a saved item. Detect
+    // the actual end of the outgoing chapter, not the new item's playhead.
+    return age >= remaining - 2000 && age <= remaining + 10000
 }
 
 function connectSample(state, duration, now) {
@@ -322,5 +327,5 @@ function boundaryAllowsItem(boundary, uri, oldUri, position, now) {
             sameSpokenItem(uri,oldUri) || !uri) return true
     var terminal = !boundary.uri || sameSpokenItem(boundary.uri,oldUri)
     var age = now-boundary.time
-    return terminal && age >= 0 && age <= 10000 && position <= Math.min(5000,age+1500)
+    return terminal && age >= 0 && age <= 4000
 }

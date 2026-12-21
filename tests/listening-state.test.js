@@ -490,3 +490,34 @@ ctx.pauseRequested()
 nextReply()
 assert.equal(remoteStarts.length,4,'late lookup must not restart a paused receiver')
 console.log('PASS: receiver autoplay race and asynchronous pause cancellation')
+
+app.controller.localSelected=true
+Spotify.getSpokenChildren=fetchBefore
+ctx.userSelection()
+ctx.pendingQueue=[]
+ctx.enqueue(ep,false)
+ctx.playSpoken(ch(0),false,err=>assert.equal(err,null))
+now+=10000
+ctx.observe(state(ch(0),59000))
+now+=1500
+app.soloist.snapshot=state(ep,72000)
+ctx.observe(app.soloist.snapshot)
+assert.equal(played.at(-1).uri,ch(1).uri)
+assert.equal(ctx.pendingQueue.length,1)
+assert.equal(ctx.pendingQueue[0].uri,ep.uri)
+now+=10000
+ctx.observe(state(ch(1),59000))
+now+=1500
+app.soloist.snapshot=state(ep,72000)
+ctx.observe(app.soloist.snapshot)
+assert.equal(played.at(-1).uri,ch(2).uri)
+assert.equal(ctx.pendingQueue.length,1)
+now+=10000
+ctx.observe(state(ch(2),59000))
+now+=1500
+app.soloist.snapshot=state(ep,72000)
+ctx.observe(app.soloist.snapshot)
+assert.equal(ctx.pendingQueue.length,0,'queue advances at final chapter')
+assert.equal(played.at(-1).uri,ep.uri)
+assert.equal(ctx.records[ch(2).uri].entry.bookFinished,true)
+console.log('PASS: resumed Spotify podcast cannot interrupt book, managed queue preserved until final chapter')

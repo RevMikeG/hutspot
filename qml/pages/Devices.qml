@@ -330,6 +330,7 @@ PlayerDockPage {
     Connections {
         target: app.controller
         onDevicesReloaded: refreshDevices()
+        onLocalConnectAliasIdChanged: refreshDevices()
     }
 
     Connections {
@@ -364,9 +365,11 @@ PlayerDockPage {
         devArr.sort(function(a,b) {return a.device.name.localeCompare(b.device.name)})
         for(i=0;i<devArr.length;i++) {
             var item = devArr[i]
-            if (app.useSoloist && item.device.name === Local.deviceName) {
+            if (app.useSoloist && (item.device.name === Local.deviceName ||
+                    (app.controller.localConnectAliasId && item.device.id === app.controller.localConnectAliasId))) {
                 soloistRegistered = true
-                if (item.device.id && item.device.id !== "-1") localConnectId = item.device.id
+                if (item.device.id && item.device.id !== "-1" &&
+                        (!localConnectId || item.device.is_active)) localConnectId = item.device.id
                 continue
             }
             itemsModel.append({deviceId: item.device.id,
@@ -382,7 +385,8 @@ PlayerDockPage {
             devArr[i] = {device: app.foundDevices[i], deviceIndex: i}
         devArr.sort(function(a,b) {return a.device.remoteName.localeCompare(b.device.remoteName)})
         for(i=0;i<devArr.length;i++) {
-            if (app.useSoloist && devArr[i].device.remoteName === Local.deviceName) continue
+            if (app.useSoloist && (devArr[i].device.remoteName === Local.deviceName ||
+                    (app.controller.localConnectAliasId && devArr[i].device.deviceID === app.controller.localConnectAliasId))) continue
             var found = 0
             for(j=0;j<itemsModel.count;j++) {
                 if(itemsModel.get(j).name === devArr[i].device.remoteName) {

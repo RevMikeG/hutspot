@@ -196,9 +196,17 @@ function resolveDevice(devices, selectedId, selectedName) {
     return active.length === 1 ? active[0] : null
 }
 
+// Spotify may represent an audiobook chapter by either playable URI type.
+function matchesSoloistItem(state, uri) {
+    if (!state || state.type !== "playback_state" || !state.item || state.is_active !== true ||
+            !/^spotify:(episode|chapter):[A-Za-z0-9]+$/.test(uri || "")) return false
+    var actual = state.item.uri || ""
+    return actual === uri || (/^spotify:(episode|chapter):[A-Za-z0-9]+$/.test(actual) &&
+        actual.split(":").pop() === uri.split(":").pop())
+}
+
 // A Soloist play acknowledgement is not proof that the item has loaded.
 function isSoloistPlaying(state, uri) {
-    return !!(state && state.type === "playback_state" && state.item &&
-        state.item.uri === uri && state.status === "playing" && state.is_active === true)
+    return matchesSoloistItem(state,uri) && state.status === "playing"
 }
 

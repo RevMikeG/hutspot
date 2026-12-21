@@ -153,3 +153,19 @@ function convert(state, knownDevice, previousItem, selectedEntry, now) {
         shuffle_state: !!(state.options && state.options.shuffle)}
 }
 
+
+// Verify a differently named Connect identity by matching the actual active
+// playback session, not by its display name or device type.
+function matchingActiveReceiver(local, web, receivedAt, now) {
+    if (!validSnapshot(local) || !local.is_active || !web || !web.device ||
+            web.device.is_active !== true || !web.device.id || web.device.id === "-1" ||
+            !local.item || !web.item || !local.item.uri || !web.item.uri ||
+            receivedAt <= 0 || now-receivedAt < 0 || now-receivedAt > 6000) return false
+    var a = local.item.uri, b = web.item.uri
+    if (a !== b && !(/^spotify:(episode|chapter):/.test(a) && /^spotify:(episode|chapter):/.test(b) &&
+            a.split(":").pop() === b.split(":").pop())) return false
+    if (local.status !== "playing" && local.status !== "paused") return false
+    if ((local.status === "playing") !== !!web.is_playing ||
+            typeof web.progress_ms !== "number" || !local.position) return false
+    return Math.abs(positionAt(local,Number(web.item.duration_ms)||0,now)-web.progress_ms) <= 8000
+}

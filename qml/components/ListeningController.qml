@@ -461,7 +461,9 @@ Item {
         var uri = state.item && state.item.uri
         if (!uri || !/^spotify:(episode|chapter):/.test(uri)) return null
         if (activeEntry && Listen.sameSpokenItem(activeEntry.uri, uri) && activeEntry.parentId) return activeEntry
-        var saved = records[uri]
+        var otherUri = /^spotify:episode:/.test(uri) ? uri.replace("spotify:episode:","spotify:chapter:") :
+            uri.replace("spotify:chapter:","spotify:episode:")
+        var saved = records[uri] || records[otherUri]
         var selected = app.controller.selectedSpokenEntry
         if (selected && Listen.sameSpokenItem(selected.uri, uri) && Listen.isSpoken(selected) &&
                 (selected.parentId || !saved || !saved.entry)) return selected
@@ -515,6 +517,10 @@ Item {
         var bookBoundary = oldEntry && (oldEntry.kind === "chapter" || oldEntry.parentKind === "audiobook")
         var finished = bookBoundary ? Listen.automaticBoundary(older, sample, now, userPaused || now < suppressedUntil) :
             Listen.ended(older, sample, now, userPaused || now < suppressedUntil)
+        if (bookBoundary && older && (older.uri !== sample.uri || sample.status !== "playing" && (!prior || prior.status !== sample.status)))
+            console.log("Hutspot chapter: transition=" + sample.status + "; remaining-ms=" +
+                Math.max(0,older.duration-older.position) + "; sample-age-ms=" + (now-older.time) +
+                "; natural=" + !!finished + "; paused=" + userPaused)
         if (finished && oldEntry && older.uri === oldEntry.uri) save(oldEntry, older.duration, true, true)
         lastSample = sample
         activeEntry = entry
@@ -543,17 +549,18 @@ Item {
             }
             if (uri && uri !== sleepEndUri) cancelSleep()
         }
-        // If the receiver already started another audiobook chapter, never
-        // restart it. Only intervene for a natural transition and a pending
-        // Hutspot item, or when a stand-alone audiobook chapter ended.
+        // Complete the audiobook before consuming separately queued items.
+        if (finished && bookBoundary) {
+            lastSample = null
+            console.log("Hutspot chapter: natural boundary; queued items waiting=" + pendingQueue.length)
+            nextChapter(oldEntry, false, sample)
+            return
+        }
         if (finished && pendingQueue.length) {
             lastSample = null
             if (advanceQueue()) return
         }
-        if (finished && oldEntry && (oldEntry.kind === "chapter" || oldEntry.parentKind === "audiobook")) {
-            lastSample = null
-            nextChapter(oldEntry, false, sample)
-        } else if (finished && oldEntry && oldEntry.parentKind === "show" &&
+        if (finished && oldEntry && oldEntry.parentKind === "show" &&
                 app.podcastAutoNext && app.podcastAutoNext.value) {
             lastSample = null
             nextPodcastEpisode(oldEntry, sample)
@@ -686,6 +693,8 @@ Item {
                     var completed = Listen.copy(resolved || entry)
                     completed.bookFinished = true
                     save(completed, completed.duration, true, true)
+                    console.log("Hutspot chapter: final chapter complete")
+                    if (!userPaused && app.controller.localSelected && pendingQueue.length) advanceQueue()
                 } else app.showErrorMessage(null, qsTr("This is the final chapter."))
             }
         }

@@ -55,6 +55,10 @@ Item {
     property alias devices: devicesModel
     property var selectedSpokenEntry: null
     property bool explicitlyLocal: false
+    property string localConnectAliasId: ""
+    property string verifiedLocalDeviceId: ""
+    property bool remoteTransferPending: false
+    property double remoteTransferAt: 0
     property var pendingLocalSeek: null
     property int localSeekSerial: 0
     readonly property bool localSelected: !app.accountDisconnected && Local.selectLocal(app.useSoloist, app.soloist.serviceRunning,
@@ -147,8 +151,8 @@ Item {
         selectedSpokenEntry = entry
         explicitlyLocal = true
         app.deviceName.value = Local.deviceName
-        var id = ""
-        for (var i = 0; i < devicesModel.count; ++i) {
+        var id = verifiedLocalDeviceId
+        for (var i = 0; !id && i < devicesModel.count; ++i) {
             if (devicesModel.get(i).name === Local.deviceName) {
                 id = devicesModel.get(i).id
                 break
@@ -158,6 +162,26 @@ Item {
         app.deviceName.sync()
         app.deviceId.sync()
         if (app.soloist.snapshot) updateLocalState(app.soloist.snapshot)
+    }
+
+    // A freshly matched active local state is authoritative, even if the
+    // Spotify Web API uses a different display name for the same session.
+    function recognizeLocalReceiver(web) {
+        if (!app.useSoloist || !app.soloist.serviceRunning || app.accountDisconnected ||
+                remoteTransferPending || Date.now()-remoteTransferAt < 1500 ||
+                !Local.matchingActiveReceiver(app.soloist.snapshot,web,
+                    app.soloist.snapshotReceivedAt,Date.now())) return false
+        var device = web.device
+        if (!localSelected && app.deviceName.value &&
+                app.deviceName.value !== device.name && app.deviceId.value !== device.id) return false
+        verifiedLocalDeviceId = device.id
+        if (device.name !== Local.deviceName) localConnectAliasId = device.id
+        if (!localSelected) selectLocalPlayback(selectedSpokenEntry)
+        else if (app.deviceId.value !== device.id) {
+            app.deviceId.value = device.id
+            app.deviceId.sync()
+        }
+        return true
     }
 
     function updateLocalState(state) {
@@ -223,18 +247,36 @@ Item {
         onTriggered: refreshPlaybackState(!Qt.application.active && cover.status !== Cover.Active)
     }
 
-    // Discover a currently active local receiver only when no remote was selected.
+    // Check local state even when a stale Connect preference was saved.
     Timer {
         interval: 2000
         repeat: true
-        running: !app.accountDisconnected && app.useSoloist && app.soloist.serviceRunning && !app.deviceName.value &&
-                 (Qt.application.active || cover.status === Cover.Active)
+        running: !app.accountDisconnected && app.useSoloist && app.soloist.serviceRunning &&
+                 app.soloist.localControlConfigured && !localSelected && !remoteTransferPending &&
+                 (Qt.application.active || currentPlaying || cover.status === Cover.Active)
         onTriggered: app.soloist.refreshSnapshot(function(error, state) {
-            if (!app.accountDisconnected && !error && state && state.is_active && !app.deviceName.value) {
-                selectLocalPlayback(null)
+            if (app.accountDisconnected || error || !state || !state.is_active || remoteTransferPending) return
+            if (!app.deviceName.value) {
+                selectLocalPlayback(selectedSpokenEntry)
                 updateLocalState(state)
             }
+            refreshWebPlaybackState()
         })
+    }
+
+    Timer {
+        interval: 5000
+        repeat: true
+        running: localSelected && !!localSnapshot && app.webPlaybackAllowed &&
+                 Qt.application.active && !verifiedLocalDeviceId
+        onTriggered: refreshWebPlaybackState()
+    }
+    Connections {
+        target: app.soloist
+        onServiceRunningChanged: if (!app.soloist.serviceRunning) {
+            verifiedLocalDeviceId = ""
+            localConnectAliasId = ""
+        }
     }
 
     Timer {
@@ -608,12 +650,13 @@ Item {
                         // A receiver may have acquired a new Connect identifier.
                     // Rebind only a uniquely identified active saved receiver
                     // (or the known local Soloist); never transfer or start playback.
-                    var recovered = Native.recoveredReceiver(data.devices, app.deviceId.value, app.deviceName.value)
+                    var recovered = localSelected ? null : Native.recoveredReceiver(data.devices, app.deviceId.value, app.deviceName.value)
                     if (recovered && recovered.id !== app.deviceId.value) {
                         app.deviceId.value = recovered.id
                         app.deviceId.sync()
                     }
                     devicesReloaded()
+                    if (localSelected) refreshWebPlaybackState()
                     }
                 } catch (err) {
                     console.log("controller.checkForNewDevices: error: " + err)
@@ -636,6 +679,7 @@ Item {
                             playbackState.device = data.devices[i]
                     }
                     devicesReloaded()
+                    if (localSelected) refreshWebPlaybackState()
                 } catch (err) {
                     console.log("controller.reloadDevices: error: " + err)
                 }
@@ -784,7 +828,6 @@ Item {
             })
             return
         }
-        explicitlyLocal = false
         refreshWebPlaybackState()
     }
 
@@ -801,6 +844,7 @@ Item {
                 return
             }
 
+            if (!error && state && selection === app.listening.serial) recognizeLocalReceiver(state)
             if (localSelected && app.soloist.snapshot && app.soloist.snapshot.is_active) {
                 updateLocalState(app.soloist.snapshot)
                 return
@@ -847,6 +891,10 @@ Item {
 
     function playTrack(track) {
         app.listening.userSelection()
+        if (localTransport) {
+            runLocal(["play", track.uri], null, null)
+            return
+        }
         var receiver = getDeviceId()
         if (localSelected && !receiver) {
             app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting music."))
@@ -882,7 +930,7 @@ Item {
         if (!request) return
         if (request.selection !== app.listening.serial || app.accountDisconnected ||
                 request.local !== localSelected ||
-                (request.device && getDeviceId() !== request.device)) {
+                (!request.local && request.device && getDeviceId() !== request.device)) {
             pendingShuffle = null
             return
         }
@@ -917,12 +965,12 @@ Item {
         if (device) options.device_id = device
         // Never send a context command to an unrelated active device when
         // Soloist is selected but its Connect identifier has not been found.
-        if (local && !device) {
+        if (local && !device && !localTransport) {
             app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting a playlist."))
             reloadDevices()
             return
         }
-        Spotify.play(options, function(error, data) {
+        function started(error, data) {
             if (requestSerial !== shuffleRequestSerial || selection !== app.listening.serial || app.accountDisconnected) return
             if (!error) {
                 if (shuffled) pendingShuffle = {uri:context.uri, device:device, local:local,
@@ -930,15 +978,22 @@ Item {
                 refreshPlaybackState()
             } else
                 app.showErrorMessage(error, qsTr("Play Failed"))
-        })
+        }
+        if (localTransport) runLocal(["play", context.uri], started, null)
+        else Spotify.play(options, started)
     }
 
     function playTrackInContext(track, context, position) {
         app.listening.userSelection()
         // Do not use a different receiver as a fallback for Soloist.
         if (localSelected && !getDeviceId()) {
-            app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting music."))
-            reloadDevices()
+            if (localTransport) {
+                runLocal(["play", track.uri], null, null)
+                reloadDevices()
+            } else {
+                app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting music."))
+                reloadDevices()
+            }
             return
         }
         if (getDeviceId() || playbackState.device) {
@@ -967,6 +1022,7 @@ Item {
         if (localSelected) {
             // An active phone/remote Connect device is not a fallback for
             // the separately managed local Soloist receiver.
+            if (verifiedLocalDeviceId) return verifiedLocalDeviceId
             if (app.deviceName.value === Local.deviceName && selected && selected !== "-1") return selected
             for (var i = 0; i < devicesModel.count; ++i) {
                 var local = devicesModel.get(i)

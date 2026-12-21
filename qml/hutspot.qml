@@ -493,7 +493,11 @@ ApplicationWindow {
         }
         var newId = id
         var newName = name
+        controller.remoteTransferPending = true
+        controller.remoteTransferAt = Date.now()
         Spotify.transferMyPlayback([id],{}, function(error, data) {
+            controller.remoteTransferPending = false
+            controller.remoteTransferAt = Date.now()
             if(!error) {
                 deviceId.value = newId
                 deviceName.value = newName
@@ -536,6 +540,8 @@ ApplicationWindow {
         deviceId.sync()
         deviceName.sync()
         controller.explicitlyLocal = false
+        controller.localConnectAliasId = ""
+        controller.verifiedLocalDeviceId = ""
         controller.selectedSpokenEntry = null
         controller.pendingLocalSeek = null
         controller.playbackState.clearState(null)

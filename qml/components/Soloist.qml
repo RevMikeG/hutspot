@@ -149,6 +149,7 @@ Item {
     property bool spokenSeekIssued: false
     property int spokenSeekPolls: 0
     property var snapshot: null
+    property double snapshotReceivedAt: 0
     property bool localControlReady: false
     property var ctlQueue: []
     readonly property bool ctlBusy: ctl.callback !== null || ctlQueue.length > 0 || ctl.state !== Processes.NotRunning
@@ -194,6 +195,7 @@ Item {
         if (!State.validSnapshot(state)) return null
         state = State.withPositionAnchor(state, snapshot, Date.now())
         localControlReady = true
+        snapshotReceivedAt = Date.now()
         snapshot = state
         return state
     }
@@ -205,6 +207,7 @@ Item {
             var state = error ? null : rememberState(output)
             if (!state) {
                 localControlReady = false
+                snapshotReceivedAt = 0
                 snapshot = null
             }
             callback(error || (!state ? qsTr("Soloist playback state unavailable.") : ""), state)
@@ -327,10 +330,22 @@ Item {
         pollAttempts = 0
         spokenSeekIssued = false
         spokenSeekPolls = 0
-        runCtl(["play", uri], function(error) {
-            if (!spokenCallback) return
-            if (error) finishSpoken(error)
-            else spokenPoll.restart()
+        // Preserve a book context already established by Spotify itself:
+        // querying the actual item before restarting avoids replacing the
+        // receiver queue when simply resuming the current audiobook chapter.
+        runCtl(["now","--json"],function(readError, output) {
+            if (!spokenCallback || spokenUri !== uri) return
+            var current = readError ? null : rememberState(output)
+            var same = Spoken.matchesSoloistItem(current, uri)
+            if (same && current.status === "playing") {
+                spokenPoll.restart()
+                return
+            }
+            runCtl(same && current.status === "paused" ? ["play"] : ["play", uri], function(error) {
+                if (!spokenCallback || spokenUri !== uri) return
+                if (error) finishSpoken(error)
+                else spokenPoll.restart()
+            })
         })
     }
 
@@ -425,6 +440,7 @@ Item {
         function updateState() {
             root.activeState = path !== "" ? getProperty("ActiveState") || "unknown" : "unknown"
             if (!root.serviceRunning) {
+                root.snapshotReceivedAt = 0
                 root.snapshot = null
                 root.localControlReady = false
             }

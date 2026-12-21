@@ -6,7 +6,7 @@ const source = name => qml.match(new RegExp('^    function '+name+'\\([^\\n]*\\)
 let now=10000, commands=[], errors=[], refreshes=0
 const playlist={uri:'spotify:playlist:Playlist'}
 const controller=vm.createContext({
-    pendingShuffle:null,shuffleRequestSerial:0,localSelected:false,localTransport:false,localSnapshot:null,
+    pendingShuffle:null,shuffleRequestSerial:0,verifiedLocalDeviceId:'',localSelected:false,localTransport:false,localSnapshot:null,
     currentPlaying:true,currentItem:{uri:'spotify:episode:Podcast'},
     playbackState:{device:{id:'phone',name:'Phone',is_active:true},context:{uri:'spotify:show:Show'}},
     devicesModel:{count:0,get(){}},Local:{deviceName:'Jolla (Soloist)'},
@@ -14,6 +14,7 @@ const controller=vm.createContext({
         serial:0,userSelection(){this.serial++}},
         showErrorMessage(err,msg){errors.push({err,msg})}},
     Spotify:{play(options,cb){commands.push({type:'play',options,cb})}},
+    runLocal(args,cb){commands.push({type:'local',args:Array.from(args),cb})},
     setShuffle(value,cb){commands.push({type:'shuffle',value,cb})},
     refreshPlaybackState(){refreshes++},reloadDevices(){refreshes++},
     qsTr:s=>s,Date:{now:()=>now}
@@ -79,3 +80,26 @@ assert.equal(commands.at(-1).type,'shuffle')
 assert.match(fs.readFileSync('qml/pages/Playlist.qml','utf8'),/playContext\(playlist, true\)/)
 assert.match(fs.readFileSync('qml/pages/Playlists.qml','utf8'),/playContext\(item, true\)/)
 console.log('PASS: start playlist before shuffle, confirm track and receiver, respect cancellation and restrictions')
+
+controller.localTransport=true
+controller.app.deviceId.value=''
+controller.devicesModel={count:0,get(){}}
+controller.playContext(playlist,true)
+assert.deepEqual(commands.at(-1).args,['play',playlist.uri])
+commands.at(-1).cb(null)
+controller.verifiedLocalDeviceId='alias'
+controller.checkPendingShuffle()
+assert.equal(commands.at(-1).type,'shuffle','learning local identity must not cancel local shuffle')
+for(const name of ['playTrack','playTrackInContext'])
+    vm.runInContext(source(name),controller)
+controller.playTrack({uri:'spotify:track:Music'})
+assert.deepEqual(commands.at(-1).args,['play','spotify:track:Music'])
+controller.playTrackInContext({uri:'spotify:track:Music'},playlist,2)
+assert.equal(commands.at(-1).options.device_id,'alias')
+assert.equal(commands.at(-1).options.offset.position,2)
+controller.localSelected=false
+controller.localTransport=false
+controller.app.deviceId.value='speaker'
+controller.playTrack({uri:'spotify:track:Music'})
+assert.equal(commands.at(-1).options.device_id,'speaker')
+console.log('PASS: direct local music, verified context offset, remote routing')

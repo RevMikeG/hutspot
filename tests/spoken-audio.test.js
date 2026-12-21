@@ -162,3 +162,7 @@ uiRequests.at(-1).cb(null,{items:[alias],next:null,total:1})
 assert.equal(uiRows.length,1)
 assert.equal(JSON.parse(uiRows[0].payload).kind,'audiobook')
 console.log('PASS: real category page switches between book and podcast without losing aliased books')
+
+assert.equal(spoken.matchesSoloistItem({type:'playback_state',is_active:true,item:{uri:'spotify:chapter:ChapterId'}},'spotify:episode:ChapterId'),true)
+assert.equal(spoken.matchesSoloistItem({type:'playback_state',is_active:true,item:{uri:'spotify:track:ChapterId'}},'spotify:episode:ChapterId'),false)
+assert.equal(spoken.isSoloistPlaying({type:'playback_state',is_active:true,status:'playing',item:{uri:'spotify:chapter:ChapterId'}},'spotify:episode:ChapterId'),true)

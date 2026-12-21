@@ -118,3 +118,56 @@ list.app.useSoloist=false
 list.refreshDevices()
 assert.equal(rows.filter(r=>r.name==='Jolla (Soloist)').length,1)
 console.log('PASS: local receiver shown once; distinct Connect receivers remain selectable')
+
+list.app.useSoloist=true
+list.app.controller.localConnectAliasId='phone'
+list.refreshDevices()
+assert.equal(rows.filter(r=>r.deviceId==='phone').length,0)
+assert.equal(rows.filter(r=>r.deviceId==='other').length,1,'different ID must remain even with same name')
+const controllerSource=fs.readFileSync('qml/components/SpotifyController.qml','utf8')
+let chosenLocal=0, updated=0
+const identity=vm.createContext({Local:State,localSelected:false,remoteTransferPending:false,remoteTransferAt:0,
+    verifiedLocalDeviceId:'',localConnectAliasId:'',selectedSpokenEntry:{kind:'chapter'},
+    app:{useSoloist:true,accountDisconnected:false,deviceId:{value:'phone',sync(){updated++}},
+        deviceName:{value:'Jolla Phone (2026)'},soloist:{serviceRunning:true,snapshotReceivedAt:10000,
+            snapshot:{type:'playback_state',status:'playing',is_active:true,item:{uri:'spotify:episode:chapter'},
+                position:{position_ms:2000,timestamp_ms:10000,speed:1}}}},
+    Date:{now:()=>10000},selectLocalPlayback(entry){assert.equal(entry.kind,'chapter');chosenLocal++}})
+vm.runInContext(method(controllerSource,'recognizeLocalReceiver'),identity)
+const web={device:{id:'phone',name:'Jolla Phone (2026)',is_active:true},item:{uri:'spotify:episode:chapter'},progress_ms:2000,is_playing:true}
+identity.remoteTransferPending=true
+assert.equal(identity.recognizeLocalReceiver(web),false)
+identity.remoteTransferPending=false
+assert.equal(identity.recognizeLocalReceiver(web),true)
+assert.equal(identity.verifiedLocalDeviceId,'phone')
+assert.equal(identity.localConnectAliasId,'phone')
+assert.equal(chosenLocal,1)
+identity.app.deviceId.value='speaker'
+identity.app.deviceName.value='Living room'
+assert.equal(identity.recognizeLocalReceiver(web),false)
+console.log('PASS: matching active identity restores local selection, remote intent and different IDs isolated')
+
+const spokenLib=vm.createContext({})
+vm.runInContext(fs.readFileSync('qml/SpokenAudio.js','utf8').replace(/^\.pragma library\s*/m,''),spokenLib)
+const spokenCalls=[]
+let verifyPolls=0
+const resume=vm.createContext({Spoken:spokenLib,serviceRunning:true,spokenCallback:null,spokenUri:'',
+    spokenPosition:0,pollAttempts:0,spokenSeekIssued:false,spokenSeekPolls:0,qsTr:s=>s,
+    runCtl(args,cb){spokenCalls.push({args:Array.from(args),cb})},
+    spokenPoll:{restart(){verifyPolls++}},rememberState:output=>JSON.parse(output),finishSpoken(){}})
+vm.runInContext(method(soloist,'playSpoken'),resume)
+const chapterURI='spotify:episode:ChapterId'
+resume.playSpoken(chapterURI,42000,()=>{})
+assert.deepEqual(spokenCalls.at(-1).args,['now','--json'])
+spokenCalls.at(-1).cb(null,JSON.stringify({type:'playback_state',item:{uri:'spotify:chapter:ChapterId'},is_active:true,status:'playing'}))
+assert.equal(spokenCalls.length,1)
+assert.equal(verifyPolls,1)
+resume.spokenCallback=null
+resume.playSpoken(chapterURI,42000,()=>{})
+spokenCalls.at(-1).cb(null,JSON.stringify({type:'playback_state',item:{uri:chapterURI},is_active:true,status:'paused'}))
+assert.deepEqual(spokenCalls.at(-1).args,['play'])
+resume.spokenCallback=null
+resume.playSpoken(chapterURI,42000,()=>{})
+spokenCalls.at(-1).cb(null,JSON.stringify({type:'playback_state',item:{uri:'spotify:episode:Other'},is_active:true,status:'playing'}))
+assert.deepEqual(spokenCalls.at(-1).args,['play',chapterURI])
+console.log('PASS: preserve native audiobook context, resume paused item and start distinct items')

@@ -80,3 +80,14 @@ assert.ok(local.reconcileSeek(accepted,seek.uri,90000,now+5000,{position_ms:2200
 assert.equal(local.reconcileSeek(accepted,seek.uri,92000,now+5000,{position_ms:90000,timestamp_ms:now+4100}).pending,null);
 assert.equal(local.reconcileSeek(accepted,seek.uri,22000,now+15000,{position_ms:22000,timestamp_ms:now}).timedOut,true);
 console.log('PASS: timestamp-anchored progress, paused state, missing timestamps, touch mapping, and actual seek confirmation');
+
+const fresh={...state,position:{position_ms:22000,timestamp_ms:now,speed:1}}
+const web={device:{id:'alias',name:'Jolla Phone (2026)',is_active:true},item:{uri:fresh.item.uri,duration_ms:180000},progress_ms:22000,is_playing:true}
+assert.equal(local.matchingActiveReceiver(fresh,web,now,now),true)
+assert.equal(local.matchingActiveReceiver({...fresh,is_active:false},web,now,now),false)
+assert.equal(local.matchingActiveReceiver(fresh,{...web,item:{uri:'spotify:track:Different'}},now,now),false)
+assert.equal(local.matchingActiveReceiver(fresh,{...web,progress_ms:50000},now,now),false)
+assert.equal(local.matchingActiveReceiver(fresh,web,now-7000,now),false)
+assert.equal(local.matchingActiveReceiver(fresh,{...web,is_playing:false},now,now),false)
+assert.equal(local.matchingActiveReceiver(fresh,{...web,item:{...web.item,uri:'spotify:chapter:abc12'}},now,now),true)
+console.log('PASS: fresh same-item active state verifies local Connect alias without name guesses')

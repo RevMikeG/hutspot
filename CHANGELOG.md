@@ -2,6 +2,12 @@
 
 ## 1.6.1 — 21 December 2026
 
+### Maintenance update (1.6.1-4)
+
+- Preserve an existing Spotify audiobook context when resuming a chapter and finish the book before consuming the Hutspot Solo queue.
+- Handle Spotify's automatic transition to a previously listened-to item at an audiobook chapter boundary.
+- Recognise a confirmed alternate Connect identity for the same local Soloist playback and keep music and volume controls local.
+
 ### Maintenance update (1.6.1-3)
 
 - Follow audiobook chapters on compatible selected Connect receivers as well as Soloist, including when a receiver starts unrelated audio at the chapter boundary.
