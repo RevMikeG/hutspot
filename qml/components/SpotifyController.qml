@@ -692,6 +692,7 @@ Item {
                 playbackState.is_playing = true;
                 if(_waitForPlaybackState)
                     _ignorePlaybackState = true
+                delayedRefreshPlaybackState()
             }
             if (callback)
                 callback(error, data)
@@ -701,6 +702,8 @@ Item {
     }
 
     function pause(callback) {
+        ++shuffleRequestSerial
+        pendingShuffle = null
         if (localTransport) app.listening.pauseRequested()
         if (localTransport) {
             runLocal(["pause"], callback, function() { playbackState.is_playing = false })
@@ -711,6 +714,7 @@ Item {
                 playbackState.is_playing = false;
                 if(_waitForPlaybackState)
                     _ignorePlaybackState = true
+                delayedRefreshPlaybackState()
             }
             if (callback)
                 callback(error, data)
@@ -838,8 +842,14 @@ Item {
 
     function playTrack(track) {
         app.listening.userSelection()
+        var receiver = getDeviceId()
+        if (localSelected && !receiver) {
+            app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting music."))
+            reloadDevices()
+            return
+        }
         Spotify.play({
-            'device_id': getDeviceId(),
+            'device_id': receiver,
             'uris': [track.uri]
         }, function(error, data) {
             if(!error) {
@@ -850,15 +860,69 @@ Item {
         })
     }
 
-    function playContext(context) {
+    property var pendingShuffle: null
+    property int shuffleRequestSerial: 0
+
+    // Shuffle is rejected while a spoken-audio context is active. Start the
+    // requested music context first, then wait for the selected receiver to
+    // actually report that context and a track before enabling shuffle.
+    Timer {
+        interval: 650
+        repeat: true
+        running: pendingShuffle !== null
+        onTriggered: checkPendingShuffle()
+    }
+    function checkPendingShuffle() {
+        var request = pendingShuffle
+        if (!request) return
+        if (request.selection !== app.listening.serial || app.accountDisconnected ||
+                request.local !== localSelected ||
+                (request.device && getDeviceId() !== request.device)) {
+            pendingShuffle = null
+            return
+        }
+        var selectedReceiver = request.local ? !!localSnapshot && localSnapshot.status === "playing" && localTransport :
+            !!playbackState.device && playbackState.device.is_active &&
+            (!request.device || playbackState.device.id === request.device)
+        if (selectedReceiver && currentPlaying && currentItem &&
+                /^spotify:track:/.test(currentItem.uri || "") &&
+                playbackState.context && playbackState.context.uri === request.uri) {
+            pendingShuffle = null
+            // Match the verified target; a genuinely restricted receiver
+            // may still reject shuffle, but the music should keep playing.
+            setShuffle(true, function(error) {
+                if (error && request.selection === app.listening.serial)
+                    app.showErrorMessage(error, qsTr("Playlist started, but shuffle is unavailable"))
+            })
+        } else if (Date.now() >= request.deadline) {
+            pendingShuffle = null
+            app.showErrorMessage(null, qsTr("Could not confirm the new playlist. Shuffle was not changed."))
+        } else refreshPlaybackState()
+    }
+
+    function playContext(context, shuffled) {
+        if (!context || !context.uri) return
+        pendingShuffle = null
+        var requestSerial = ++shuffleRequestSerial
         app.listening.userSelection()
-        var options = {
-            'device_id': getDeviceId(),
-            'context_uri': context.uri
+        var selection = app.listening.serial
+        var device = getDeviceId()
+        var local = localSelected
+        var options = {context_uri: context.uri}
+        if (device) options.device_id = device
+        // Never send a context command to an unrelated active device when
+        // Soloist is selected but its Connect identifier has not been found.
+        if (local && !device) {
+            app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting a playlist."))
+            reloadDevices()
+            return
         }
         Spotify.play(options, function(error, data) {
+            if (requestSerial !== shuffleRequestSerial || selection !== app.listening.serial || app.accountDisconnected) return
             if (!error) {
-              refreshPlaybackState();
+                if (shuffled) pendingShuffle = {uri:context.uri, device:device, local:local,
+                    selection:selection, deadline:Date.now()+12000}
+                refreshPlaybackState()
             } else
                 app.showErrorMessage(error, qsTr("Play Failed"))
         })
@@ -866,7 +930,12 @@ Item {
 
     function playTrackInContext(track, context, position) {
         app.listening.userSelection()
-        // does not work for some tracks.
+        // Do not use a different receiver as a fallback for Soloist.
+        if (localSelected && !getDeviceId()) {
+            app.showErrorMessage(null, qsTr("Reload Devices to find Jolla (Soloist) before starting music."))
+            reloadDevices()
+            return
+        }
         if (getDeviceId() || playbackState.device) {
             Spotify.play({
                 "device_id": getDeviceId(),
@@ -890,6 +959,17 @@ Item {
 
     function getDeviceId() {
         var selected = app.deviceId.value
+        if (localSelected) {
+            // An active phone/remote Connect device is not a fallback for
+            // the separately managed local Soloist receiver.
+            if (app.deviceName.value === Local.deviceName && selected && selected !== "-1") return selected
+            for (var i = 0; i < devicesModel.count; ++i) {
+                var local = devicesModel.get(i)
+                if (local.name === Local.deviceName && local.id && local.id !== "-1") return local.id
+            }
+            var d = playbackState.device
+            return d && d.name === Local.deviceName && d.id && d.id !== "-1" ? d.id : ""
+        }
         if (selected && selected !== "-1") return selected
         return playbackState.device && playbackState.device.id !== "-1" ? playbackState.device.id : ""
     }

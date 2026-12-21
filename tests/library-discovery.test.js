@@ -109,8 +109,13 @@ assert.equal(calls.at(-1)[1].after,'artist')
 pending.shift()(null,{artists:{items:[],next:null}})
 page.category='episodes'
 page.reload(true)
+assert.equal(calls.at(-1)[0],'audiobook','build the book index before showing episodes')
+pending.shift()(null,{items:[{id:'bookAlias',type:'show',name:'Book',uri:'spotify:show:bookAlias'}],next:null})
 assert.equal(calls.at(-1)[1].limit,5)
-pending.shift()(null,{items:[{show:{id:'show1',type:'show',name:'Show',uri:'spotify:show:show1'}}],next:'next',offset:0})
+pending.shift()(null,{items:[
+    {show:{id:'bookAlias',type:'show',name:'Book',uri:'spotify:show:bookAlias'}},
+    {show:{id:'show1',type:'show',name:'Show',uri:'spotify:show:show1'}}
+],next:'next',offset:0})
 assert.equal(calls.at(-1)[1],'show1')
 assert.equal(calls.at(-1)[2].limit,10)
 pending.shift()(null,{items:[
@@ -118,12 +123,12 @@ pending.shift()(null,{items:[
     {id:'ep2',type:'episode',name:'Old ep',uri:'spotify:episode:ep2',release_date:'2026-10-22',release_date_precision:'day'}]})
 assert.equal(page.results.count,1)
 assert.equal(JSON.parse(page.results.get(0).payload).entry.parentId,'show1')
-assert.equal(page.pagination.offset,1)
+assert.equal(page.pagination.offset,2)
 page.append()
-pending.shift()(null,{items:[{show:{id:'show2',type:'show',name:'Show 2',uri:'spotify:show:show2'}}],next:'more',offset:1})
+pending.shift()(null,{items:[{show:{id:'show2',type:'show',name:'Show 2',uri:'spotify:show:show2'}}],next:'more',offset:2})
 pending.shift()({status:429})
 assert.equal(page.loading,false)
-assert.equal(page.pagination.offset,1)
+assert.equal(page.pagination.offset,2)
 assert.match(page.feedback,/rate limiting/)
 console.log('PASS: live library controller pagination, stale replies, cache reuse, isolated account, episode batches and retry on rate limit')
 

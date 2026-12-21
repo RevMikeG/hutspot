@@ -96,3 +96,69 @@ assert.ok(strict.forCategory({show:{...podcast,id:'B123',uri:'spotify:show:B123'
 assert.equal(strict.forCategory({id:'C1',type:'episode',uri:'spotify:episode:C1',chapter_number:1},'episode','user2'),null)
 assert.equal(strict.forCategory({id:'C1',type:'episode',uri:'spotify:episode:C1',chapter_number:1},'chapter','user2').kind,'chapter')
 console.log('PASS: mixed books and podcasts, per-account book identity, chapter URI compatibility')
+
+// A book returned from the book endpoint may be represented internally as
+// a show. It must remain in the book list and the same alias must not leak
+// into the podcast list, even if the podcast page is opened first.
+const alias={id:'BookAlias',type:'show',uri:'spotify:show:BookAlias',name:'Saved audiobook'}
+let aliasBook=strict.forCategory({show:alias},'audiobook','aliasUser')
+assert.equal(aliasBook.kind,'audiobook')
+assert.equal(aliasBook.uri,'spotify:audiobook:BookAlias')
+assert.equal(strict.forCategory({show:alias},'show','aliasUser'),null)
+const mismatched={id:'BookTwo',type:'audiobook',uri:'spotify:show:InternalBookTwo'}
+assert.equal(strict.forCategory(mismatched,'audiobook','aliasUser').uri,'spotify:audiobook:BookTwo')
+assert.equal(strict.forCategory({show:{id:'InternalBookTwo',type:'show',uri:'spotify:show:InternalBookTwo'}},'show','aliasUser'),null)
+assert.equal(strict.forCategory({id:'Song',type:'track',uri:'spotify:track:Song'},'audiobook','aliasUser'),null)
+assert.equal(strict.forCategory({show:alias},'show','anotherUser').kind,'show')
+let indexCalls=[], indexFinished=0
+strict.indexSavedBooks('newUser',(opts,cb)=>{
+    indexCalls.push(opts.offset)
+    cb(null,opts.offset===0?{items:[alias],next:'next'}:{items:[mismatched],next:null})
+},()=>true,()=>indexFinished++)
+assert.deepEqual(indexCalls,[0,1])
+assert.equal(indexFinished,1)
+assert.equal(strict.forCategory({show:alias},'show','newUser'),null)
+assert.ok(strict.forCategory(podcast,'show','newUser'))
+strict.indexSavedBooks('newUser',()=>assert.fail('fresh completed index should be reused'),()=>true,()=>indexFinished++)
+assert.equal(indexFinished,2)
+strict.invalidateBookIndex()
+strict.indexSavedBooks('newUser',(opts,cb)=>cb({status:429}),()=>true,err=>assert.equal(err.status,429))
+assert.ok(strict.forCategory(alias,'audiobook','newUser'))
+console.log('PASS: audiobook endpoint identity, legacy show aliases, canonical book URIs and paginated account-scoped index')
+
+// Exercise the actual category-page functions, not just the normalizer.
+const uiRows=[]
+const uiRequests=[]
+const categoryPage=vm.createContext({console,Spoken:strict,Listen:{},qsTr:s=>s,
+    app:{id:'pageUser',hasValidToken:true,listening:{resumeEntry:r=>r,records:{}}},
+    detail:false,isCollection:false,bookDetail:false,episodeList:false,kind:'audiobook',
+    savedMode:true,submittedQuery:'',loadedEntries:[],generation:0,busy:false,offset:0,
+    more:false,feedback:'',remainingPages:0,catalogueTotal:0,catalogueComplete:false,
+    results:{clear(){uiRows.length=0},append(r){uiRows.push(r)},get count(){return uiRows.length}},
+    Spotify:{getSavedSpoken(kind,opts,cb){uiRequests.push({kind,opts,cb})}}
+})
+const pageSource=fs.readFileSync('qml/pages/SpokenAudio.qml','utf8')
+for (const name of ['resetList','loadMore','rebuildRows','errorMessage']) {
+    const re=new RegExp('^    function '+name+'\\([^\\n]*\\) \\{[\\s\\S]*?^    \\}','m')
+    vm.runInContext(pageSource.match(re)[0],categoryPage)
+}
+categoryPage.resetList()
+assert.equal(uiRequests.at(-1).kind,'audiobook')
+uiRequests.at(-1).cb(null,{items:[alias],next:null,total:1})
+assert.equal(uiRows.length,1)
+assert.equal(JSON.parse(uiRows[0].payload).kind,'audiobook')
+categoryPage.kind='show'
+categoryPage.resetList()
+assert.equal(uiRows.length,0)
+assert.equal(uiRequests.at(-1).kind,'audiobook')
+uiRequests.at(-1).cb(null,{items:[alias],next:null,total:1})
+assert.equal(uiRequests.at(-1).kind,'show')
+uiRequests.at(-1).cb(null,{items:[{show:alias},{show:podcast}],next:null,total:2})
+assert.equal(uiRows.length,1)
+assert.equal(JSON.parse(uiRows[0].payload).itemId,podcast.id)
+categoryPage.kind='audiobook'
+categoryPage.resetList()
+uiRequests.at(-1).cb(null,{items:[alias],next:null,total:1})
+assert.equal(uiRows.length,1)
+assert.equal(JSON.parse(uiRows[0].payload).kind,'audiobook')
+console.log('PASS: real category page switches between book and podcast without losing aliased books')

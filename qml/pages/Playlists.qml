@@ -57,13 +57,7 @@ PlayerDockPage {
                 }
                 MenuItem {
                     text: qsTr("Shuffle play")
-                    onClicked: {
-                        var entry = item
-                        app.controller.setShuffle(true, function(error) {
-                            if (error) app.showErrorMessage(error, qsTr("Could not enable shuffle"))
-                            else app.controller.playContext(entry)
-                        })
-                    }
+                    onClicked: app.controller.playContext(item, true)
                 }
                 MenuItem {
                     text: qsTr("Edit details")

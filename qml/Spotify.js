@@ -176,8 +176,16 @@ function _performRequest(requestData, callback) {
                 fail({status: 0, message: qsTr("Could not reach Spotify. Check your connection.")});
                 return;
             }
+            // Playback commands do not return a JSON resource. A successful
+            // HTTP acknowledgement may have an empty, whitespace-only or
+            // plain-text body. Only opt-in command endpoints may ignore it.
+            if (requestData.playbackCommand && req.status >= 200 && req.status < 300) {
+                finish(null, '');
+                return;
+            }
             var data = null;
-            try { data = req.responseText ? JSON.parse(req.responseText) : ''; }
+            var body = String(req.responseText || '').trim();
+            try { data = body ? JSON.parse(body) : ''; }
             catch (e) {
                 fail({status: req.status, message: qsTr("Spotify returned an unreadable response.")});
                 return;
@@ -1482,6 +1490,7 @@ function transferMyPlayback(deviceIds, options, callback) {
   postData.device_ids = deviceIds;
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player',
     postData: postData
   };
@@ -1508,6 +1517,7 @@ function play(options, callback) {
   });
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player/play',
     contentType: 'application/json',
     params: params,
@@ -1533,6 +1543,7 @@ function pause(options, callback) {
   var params = 'device_id' in options ? {device_id: options.device_id} : null;
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player/pause',
     params: params
   };
@@ -1553,6 +1564,7 @@ function skipToNext(options, callback) {
   var params = 'device_id' in options ? {device_id: options.device_id} : null;
   var requestData = {
     type: 'POST',
+    playbackCommand: true,
     url: _baseUri + '/me/player/next',
     params: params
   };
@@ -1575,6 +1587,7 @@ function skipToPrevious(options, callback) {
   var params = 'device_id' in options ? {device_id: options.device_id} : null;
   var requestData = {
     type: 'POST',
+    playbackCommand: true,
     url: _baseUri + '/me/player/previous',
     params: params
   };
@@ -1601,6 +1614,7 @@ function seek(position_ms, options, callback) {
   }
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player/seek',
     params: params
   };
@@ -1627,6 +1641,7 @@ function setRepeat(state, options, callback) {
   }
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player/repeat',
     params: params
   };
@@ -1653,6 +1668,7 @@ function setVolume(volume_percent, options, callback) {
   }
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player/volume',
     params: params
   };
@@ -1679,6 +1695,7 @@ function setShuffle(state, options, callback) {
   }
   var requestData = {
     type: 'PUT',
+    playbackCommand: true,
     url: _baseUri + '/me/player/shuffle',
     params: params
   };

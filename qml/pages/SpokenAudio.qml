@@ -38,8 +38,6 @@ PlayerDockPage {
     property int catalogueTotal: 0
     property bool catalogueComplete: false
     property int remainingPages: 0
-    property string indexedBookAccount: ""
-    property bool indexedSavedBooks: false
     property string episodeQuery: ""
     property int episodeFilter: 0
     property int episodeOrder: 0
@@ -102,25 +100,24 @@ PlayerDockPage {
             feedback = qsTr("Enter a title, author or podcast name.")
             return
         }
-        if (!detail && savedMode && kind === "show" && (!indexedSavedBooks || indexedBookAccount !== app.id)) {
-            // The service can present an audiobook as a show. Cross-check
-            // its ID against the saved audiobook library before listing podcasts.
+        if (!detail && (kind === "show" || kind === "episode")) {
+            // Use the book endpoint to recognise audiobook aliases even when
+            // the user opens podcasts before the audiobook page.
             var account = app.id, token = generation
             busy = true
-            function indexAt(bookOffset, pages) {
-                Spotify.getSavedSpoken("audiobook", {limit:50, offset:bookOffset}, function(error, data) {
-                    if (token !== generation || account !== app.id) return
-                    if (!error && data && Array.isArray(data.items)) {
-                        for (var i=0; i<data.items.length; i++) Spoken.forCategory(data.items[i],"audiobook",account)
-                        if (data.next && data.items.length && pages < 10) { indexAt(bookOffset + data.items.length,pages+1); return }
-                        indexedSavedBooks = !data.next
-                        indexedBookAccount = account
-                    }
-                    busy = false
-                    loadMore()
-                })
-            }
-            indexAt(0,1)
+            Spoken.indexSavedBooks(account, function(options, callback) {
+                Spotify.getSavedSpoken("audiobook", options, callback)
+            }, function() {
+                return token === generation && account === app.id
+            }, function(error) {
+                if (token !== generation || account !== app.id) return
+                busy = false
+                if (error && (error.status === 401 || error.status === 429)) {
+                    feedback = errorMessage(error)
+                    return
+                }
+                loadMore()
+            })
         } else loadMore()
     }
 
@@ -176,7 +173,7 @@ PlayerDockPage {
                 console.log("Spoken resume: " + entry.kind + ", " + resumeMetadataStatus +
                     ", permission: " + spotify.playbackPositionPermission)
             }
-            var updated = !error && data ? Spoken.normalize(data, entry.kind) : null
+            var updated = !error && data ? (isCollection ? Spoken.forCategory(data, entry.kind, app.id) : Spoken.normalize(data, entry.kind)) : null
             if (updated) entry = app.listening.resumeEntry(Listen.refreshed(entry, updated))
         })
         if (canSave) {
@@ -299,7 +296,7 @@ PlayerDockPage {
 
     Connections {
         target: app
-        onLibraryChanged: { indexedSavedBooks = false; if (ready && !detail && savedMode) resetList() }
+        onLibraryChanged: { Spoken.invalidateBookIndex(); if (ready && !detail && savedMode) resetList() }
         onHasValidTokenChanged: {
             if (!ready) return
             resetList()

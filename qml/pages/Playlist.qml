@@ -63,10 +63,7 @@ PlayerDockPage {
             MenuItem {
                 text: qsTr("Shuffle play")
                 enabled: !!playlist
-                onClicked: app.controller.setShuffle(true, function(error) {
-                    if (error) app.showErrorMessage(error, qsTr("Could not enable shuffle"))
-                    else app.controller.playContext(playlist)
-                })
+                onClicked: app.controller.playContext(playlist, true)
             }
             MenuItem {
                 text: qsTr("Edit playlist details")

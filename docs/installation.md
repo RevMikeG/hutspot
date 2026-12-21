@@ -47,7 +47,7 @@ Open the downloaded RPM from the file manager to install it, or use the
 terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.6.1-1.aarch64.rpm
+devel-su pkcon install-local hutspot-1.6.1-2.aarch64.rpm
 ```
 
 Use the actual filename of your downloaded package. If installation is blocked

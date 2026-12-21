@@ -50,28 +50,57 @@ function normalize(raw, fallbackKind) {
     }
 }
 
-// Filter collections by the requested category rather than trusting a mixed
-// saved-library response. Spotify chapter URIs may use the episode prefix.
+// The audiobook-specific endpoints establish the catalogue kind. Some
+// audiobook objects use a show type or show URI in their underlying metadata.
+// A verified book must remain a book in both the library and detail pages.
 var bookAccount = ""
 var knownBooks = {}
+var bookIndexExpires = 0
 function resetBookIndex(account) {
-    if (account !== bookAccount) { bookAccount = account; knownBooks = {} }
+    if (account !== bookAccount) {
+        bookAccount = account
+        knownBooks = {}
+        bookIndexExpires = 0
+    }
 }
+function invalidateBookIndex() { bookIndexExpires = 0 }
+
 function bookEvidence(item) {
     if (!item) return false
     var media = String(item.media_type || "").toLowerCase().replace(/[^a-z]/g, "")
+    var url = item.external_urls && item.external_urls.spotify || ""
     return item.type === "audiobook" || item.type === "chapter" ||
         /^spotify:(audiobook|chapter):/.test(item.uri || "") ||
+        /^https:\/\/open\.spotify\.com\/audiobook\//.test(url) ||
+        /\/audiobooks\//.test(item.href || "") ||
         media === "audiobook" || media === "book" || !!item.audiobook ||
         typeof item.total_chapters === "number" || typeof item.chapter_number === "number" ||
-        Array.isArray(item.authors) || Array.isArray(item.narrators)
+        (Array.isArray(item.authors) && item.authors.length > 0) ||
+        (Array.isArray(item.narrators) && item.narrators.length > 0)
 }
+
 function forCategory(raw, kind, account) {
     if (!raw) return null
     resetBookIndex(account || "")
     var item = raw.id ? raw : raw.audiobook || raw.show || raw.episode || raw.chapter || raw
     var row = normalize(raw, kind)
     if (!row) return null
+    if (kind === "audiobook") {
+        // Only callers reading the audiobook catalogue/library/details use
+        // this category. Do not discard legitimate books over show aliases.
+        // Reject unrelated playable items even if the fallback kind is a book.
+        if (item.type && item.type !== "audiobook" && item.type !== "show") return null
+        if (item.uri && !/^spotify:(audiobook|show):[A-Za-z0-9]+$/.test(item.uri)) return null
+        row.kind = "audiobook"
+        row.uri = "spotify:audiobook:" + row.itemId
+        row.externalUrl = "https://open.spotify.com/audiobook/" + row.itemId
+        if (account) {
+            knownBooks["book:" + row.itemId] = true
+            if (/^spotify:(audiobook|show):[A-Za-z0-9]+$/.test(item.uri || ""))
+                knownBooks["book:" + item.uri.split(":").pop()] = true
+        }
+        return row
+    }
     if (kind === "chapter") {
         // Only callers reading the audiobook chapter endpoint pass "chapter".
         if (row.kind !== "chapter" && row.kind !== "episode") return null
@@ -81,10 +110,33 @@ function forCategory(raw, kind, account) {
         if (row.kind !== kind || (row.uri && row.uri.split(":")[1] !== kind)) return null
         if ((kind === "show" || kind === "episode") &&
                 (bookEvidence(item) || bookEvidence(item.show) || !!raw.audiobook ||
-                 knownBooks["book:" + row.itemId] || (row.parentId && knownBooks["book:" + row.parentId]))) return null
+                 knownBooks["book:" + row.itemId] ||
+                 (row.uri && knownBooks["book:" + row.uri.split(":").pop()]) ||
+                 (row.parentId && knownBooks["book:" + row.parentId]))) return null
     }
-    if (kind === "audiobook" && account && row.itemId) knownBooks["book:" + row.itemId] = true
     return row
+}
+
+// Use the same verified ID index for all library pages. Requests remain
+// serial, cancellable and bounded; an incomplete index is never cached as
+// complete. Preserve known book identities even if an index refresh fails.
+function indexSavedBooks(account, fetch, current, done) {
+    resetBookIndex(account || "")
+    if (!account || Date.now() < bookIndexExpires) { done(); return }
+    function page(offset, count) {
+        fetch({limit:10, offset:offset}, function(error, data) {
+            if (!current() || account !== bookAccount) return
+            if (error || !data || !Array.isArray(data.items)) { done(error || null); return }
+            for (var i = 0; i < data.items.length; ++i) forCategory(data.items[i], "audiobook", account)
+            if (data.next && data.items.length && count < 50) {
+                page(offset + data.items.length, count + 1)
+            } else {
+                if (!data.next) bookIndexExpires = Date.now() + 300000
+                done()
+            }
+        })
+    }
+    page(0, 1)
 }
 function skipSeconds(value, fallback) {
     var choices = [5, 10, 15, 30, 45, 60]

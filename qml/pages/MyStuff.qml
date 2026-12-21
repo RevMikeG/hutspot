@@ -112,19 +112,39 @@ PlayerDockPage {
             }
             finish(data, incoming, g, account)
         }
-        if (section === "albums") Spotify.getMySavedAlbums(options, received)
-        else if (section === "tracks") Spotify.getMySavedTracks(options, received)
-        else if (section === "playlists") Spotify.getUserPlaylists(options, received)
-        else if (section === "artists") {
-            var artistOptions = {limit:50}
-            if (pagination.cursor) artistOptions.after = pagination.cursor
-            Spotify.getFollowedArtists(artistOptions, received)
-        } else if (section === "recent") {
-            var recentOptions = {limit:50}
-            if (pagination.cursor) recentOptions.before = pagination.cursor
-            Spotify.getMyRecentlyPlayedTracks(recentOptions, received)
-        } else if (section === "episodes") loadEpisodes(g, account)
-        else Spotify.getSavedSpoken(section === "savedEpisodes" ? "episode" : section, options, received)
+        // Establish verified book identities before fetching any saved shows
+        // or their episodes, whether or not the audiobook page was visited.
+        if (pagination.offset === 0 && (section === "show" || section === "episodes" || section === "savedEpisodes")) {
+            Spoken.indexSavedBooks(account, function(opts, callback) {
+                Spotify.getSavedSpoken("audiobook", opts, callback)
+            }, function() {
+                return activeRequest(g, account)
+            }, function(error) {
+                if (!activeRequest(g, account)) return
+                if (error && (error.status === 401 || error.status === 429)) {
+                    loading = false
+                    feedback = errorText(error)
+                    return
+                }
+                requestSection()
+            })
+        } else requestSection()
+        function requestSection() {
+            if (!activeRequest(g, account)) return
+            if (section === "albums") Spotify.getMySavedAlbums(options, received)
+            else if (section === "tracks") Spotify.getMySavedTracks(options, received)
+            else if (section === "playlists") Spotify.getUserPlaylists(options, received)
+            else if (section === "artists") {
+                var artistOptions = {limit:50}
+                if (pagination.cursor) artistOptions.after = pagination.cursor
+                Spotify.getFollowedArtists(artistOptions, received)
+            } else if (section === "recent") {
+                var recentOptions = {limit:50}
+                if (pagination.cursor) recentOptions.before = pagination.cursor
+                Spotify.getMyRecentlyPlayedTracks(recentOptions, received)
+            } else if (section === "episodes") loadEpisodes(g, account)
+            else Spotify.getSavedSpoken(section === "savedEpisodes" ? "episode" : section, options, received)
+        }
     }
 
     // Fetch five followed shows per explicit page, then at most ten episodes
@@ -349,7 +369,7 @@ PlayerDockPage {
         onHasValidTokenChanged: if (ready) reload(!app.hasValidToken)
         onFavoriteEvent: changed()
         onPlaylistEvent: changed()
-        onLibraryChanged: changed()
+        onLibraryChanged: { Spoken.invalidateBookIndex(); changed() }
     }
     Component.onCompleted: { ready = true; reload(false) }
     onStatusChanged: {

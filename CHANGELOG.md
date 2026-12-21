@@ -2,6 +2,15 @@
 
 ## 1.6.1 — 21 December 2026
 
+### Maintenance update (1.6.1-2)
+
+- Restore audiobook listings when Spotify represents a book as a show, and exclude verified book identities from podcast listings.
+- Recognise successful playback commands even when the acknowledgement has no JSON body.
+- Start a requested playlist before enabling shuffle, and wait for the selected receiver to confirm music playback.
+- Prevent music commands from falling back to a different active device when the local receiver has no known Connect identifier.
+
+### Original features
+
 - Separate audiobooks from podcasts, including mixed library results.
 - Improve natural chapter completion and find the next chapter when a chapter's position in the book is missing.
 - Show book-level progress, filter and order loaded podcast episodes, and check a bounded selection of saved content for Spotify resume positions.
