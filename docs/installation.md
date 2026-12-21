@@ -16,9 +16,7 @@ You need a compatible Sailfish OS phone, an internet connection, a Spotify
 Premium account and appropriate Spotify Web API access. To play on the phone,
 you will also need a compatible Soloist receiver and personal Soloist API key.
 
-Hutspot Solo uses Sailfish's Amber MPRIS media integration and curl. The RPM
-declares these dependencies. Available packages and receiver compatibility
-can vary by Sailfish OS version and architecture.
+Hutspot Solo uses Sailfish's Amber MPRIS media integration, curl and the libatomic runtime required by Soloist. The RPM declares these dependencies. Available packages and receiver compatibility can vary by Sailfish OS version and architecture.
 
 ## Install an RPM
 
@@ -45,7 +43,7 @@ Open the downloaded RPM from the file manager to install it, or use the
 terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.5.1-1.aarch64.rpm
+devel-su pkcon install-local hutspot-1.5.2-1.aarch64.rpm
 ```
 
 Use the actual filename of your downloaded package. If installation is blocked

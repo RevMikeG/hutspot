@@ -37,7 +37,7 @@ Do not replace the handset's glibc or kernel.
 5. Download and install the official receiver.
 6. Enable local control if you accept its limitations.
 7. Start Soloist.
-8. Pair using an official Spotify application if necessary.
+8. For first-time setup, pair using an official Spotify application on the same Wi-Fi network and start playing a track.
 
 The receiver is downloaded directly from Spotify. Use only official builds, and never share your personal Soloist API key or redistribute the executable.
 
@@ -46,14 +46,11 @@ client ID used to authenticate Hutspot Solo.
 
 ## Pairing and playback
 
-Select Jolla (Soloist) in an official Spotify application
-on the same local network and begin playback.
+Keep Soloist running and select Jolla (Soloist) in an official Spotify application on another device on the same local network, signed into the same Spotify account used in Hutspot Solo. Start playing a track to establish the Connect session.
 
-In Hutspot Solo, select the Soloist playback engine.
+In Hutspot Solo, select the Soloist playback engine. Open Devices and pull down to reload. A receiver visible only through network discovery has not necessarily registered with Spotify. If local controls are enabled, use **Activate local Soloist** to select the receiver directly; Hutspot Solo confirms activation before changing the current device. Alternatively, long-press the Spotify-registered device and select **Set as Current**.
 
-Open Devices and reload the device list if necessary.
-
-Select Jolla (Soloist) as the current receiver.
+Pairing is normally needed only once. The saved Connect session is retained across normal restarts and compatible updates.
 
 The Manage local playback option allows Hutspot Solo
 to manage the selected local playback service.
@@ -71,7 +68,7 @@ The official Soloist local interface does not authenticate
 local clients. Other local processes may therefore
 be able to control playback.
 
-Enable this feature only if you accept that limitation.
+Enable this feature only if you accept that limitation. You can change this preference after installation under Settings → Soloist setup and updates. Stop the receiver before applying the change, then start it again. This retains your existing key and pairing data.
 
 ## Updates and expiry
 
@@ -140,6 +137,14 @@ systemctl --user start hutspot-soloist.service
 systemctl --user is-active hutspot-soloist.service
 systemctl --user stop hutspot-soloist.service
 ```
+
+For detailed receiver status while it is running, specify Hutspot Solo's managed data directory:
+
+```sh
+"$HOME/.local/bin/soloist" ctl status --data-dir "$HOME/.local/share/hutspot-soloist"
+```
+
+Without `--data-dir`, Soloist's CLI checks its own default directory rather than the one used by Hutspot Solo. Status can show whether the receiver is logged in and active. Remove personal account details before sharing diagnostic output. Never share API keys.
 
 The managed Soloist and Librespot services should not
 run concurrently.

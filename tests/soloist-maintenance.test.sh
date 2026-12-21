@@ -48,6 +48,17 @@ sh "$script" update | grep -q 'No newer'
 make_archive "$((now - 91*86400))"
 if sh "$script" update; then echo 'Expired update accepted'; exit 1; fi
 "$HOME/.local/bin/soloist" --version | grep -q "$((now - 86400))"
+# A downloaded build can fail to start on a clean device without libatomic.
+printf '#!/bin/sh\necho "soloist: error while loading shared libraries: libatomic.so.1: cannot open shared object file" >&2\nexit 127\n' > "$root/archive/soloist"
+tar -czf "$root/soloist.tar.gz" -C "$root/archive" soloist
+current_hash=$(sha256sum "$HOME/.local/bin/soloist")
+backup_hash=$(sha256sum "$HOME/.local/bin/soloist.previous")
+if sh "$script" update > "$root/diagnostic" 2>&1; then
+    echo 'Incompatible build accepted'; exit 1
+fi
+grep -q 'pkcon install libatomic' "$root/diagnostic"
+[ "$current_hash" = "$(sha256sum "$HOME/.local/bin/soloist")" ]
+[ "$backup_hash" = "$(sha256sum "$HOME/.local/bin/soloist.previous")" ]
 # A failed or invalid download must leave the current binary and fallback intact.
 current_hash=$(sha256sum "$HOME/.local/bin/soloist")
 backup_hash=$(sha256sum "$HOME/.local/bin/soloist.previous")
@@ -67,4 +78,16 @@ if sh "$script" rollback; then echo 'Expired backup accepted'; exit 1; fi
 printf 'new_fake_test_key\n' | sh "$script" key
 grep -q '^SOLOIST_API_KEY=new_fake_test_key$' "$HOME/.config/hutspot-soloist/soloist.env"
 test "$(stat -c %a "$HOME/.config/hutspot-soloist/soloist.env")" = 600
+# Existing installations can change the local-control preference only when stopped.
+mkdir -p "$HOME/.local/share/hutspot-soloist"
+printf 'stored pairing\n' > "$HOME/.local/share/hutspot-soloist/pairing-test"
+printf 'active\n' > "$root/state"
+if sh "$script" control --local-control; then echo 'Changed running service'; exit 1; fi
+printf 'inactive\n' > "$root/state"
+sh "$script" control --local-control
+grep -Fq -- '--ws 127.0.0.1:0' "$HOME/.config/systemd/user/hutspot-soloist.service"
+sh "$script" control --no-local-control
+if grep -q -- '--ws' "$HOME/.config/systemd/user/hutspot-soloist.service"; then echo 'Control was not disabled'; exit 1; fi
+grep -Fxq 'SOLOIST_API_KEY=new_fake_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
+grep -Fxq 'stored pairing' "$HOME/.local/share/hutspot-soloist/pairing-test"
 echo 'Soloist maintenance regression checks passed'

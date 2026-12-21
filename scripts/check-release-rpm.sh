@@ -39,7 +39,7 @@ for pkg in "$@"; do
         fail "Contains an unexpected receiver executable, credential file or obsolete browser component"
     fi
     requires=$(rpm -qp --requires "$pkg") || fail "Could not query dependencies"
-    for required in curl amber-qml-plugin-mpris; do
+    for required in curl amber-qml-plugin-mpris libatomic; do
         printf '%s\n' "$requires" | grep -Eq "^$required([[:space:]]|$)" || fail "Missing dependency $required"
     done
     # The RPM header can claim a different architecture from a stale binary.

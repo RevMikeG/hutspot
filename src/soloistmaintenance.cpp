@@ -1,6 +1,7 @@
 #include "soloistmaintenance.h"
 #include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
 #include <QRegularExpression>
 #include <cmath>
@@ -48,7 +49,12 @@ void SoloistMaintenance::refreshFiles()
     const QFileInfo key(home + QStringLiteral("/.config/hutspot-soloist/soloist.env"));
     // Do not read the secret. Only report whether its private file exists.
     m_keyConfigured = key.isFile() && key.size() > 0;
-    m_unitConfigured = QFileInfo(home + QStringLiteral("/.config/systemd/user/hutspot-soloist.service")).isFile();
+    QFile unit(home + QStringLiteral("/.config/systemd/user/hutspot-soloist.service"));
+    m_unitConfigured = QFileInfo(unit.fileName()).isFile();
+    // Only read the managed service unit, never the separate API key file.
+    m_localControlConfigured = false;
+    if (m_unitConfigured && unit.open(QIODevice::ReadOnly))
+        m_localControlConfigured = unit.read(65536).contains(" --ws 127.0.0.1:0");
     m_binaryPresent = QFileInfo(m_binary).isFile() && QFileInfo(m_binary).isExecutable();
     m_backupAvailable = QFileInfo(m_binary + QStringLiteral(".previous")).isExecutable();
     const QFileInfo helper(m_helperPath);
@@ -87,7 +93,8 @@ void SoloistMaintenance::run(const QString &action, const QString &key, bool loc
         return;
     refreshFiles();
     if (action != QStringLiteral("install") && action != QStringLiteral("update") &&
-        action != QStringLiteral("rollback") && action != QStringLiteral("key"))
+        action != QStringLiteral("rollback") && action != QStringLiteral("key") &&
+        action != QStringLiteral("control"))
         return;
     if (!m_helperAvailable) {
         m_message = tr("Soloist maintenance scripts missing from the installed package.");
@@ -99,7 +106,7 @@ void SoloistMaintenance::run(const QString &action, const QString &key, bool loc
     m_pendingKey = key.isEmpty() ? QByteArray() : key.toUtf8() + '\n';
     QStringList args;
     args << m_helperPath << action;
-    if (action == QStringLiteral("install"))
+    if (action == QStringLiteral("install") || action == QStringLiteral("control"))
         args << (localControl ? QStringLiteral("--local-control") : QStringLiteral("--no-local-control"));
     m_message = tr("Working…");
     start(action, QStringLiteral("/bin/sh"), args);
@@ -144,7 +151,11 @@ void SoloistMaintenance::complete(int code, bool normalExit)
                 if (!match.hasMatch()) m_version = tr("Installed Soloist build has expired");
             } else if (m_version.isEmpty()) m_version = tr("Version output was empty");
         } else {
-            m_version = m_timedOut ? tr("Version check timed out") : tr("Could not read installed version");
+            if (!m_timedOut && (err.contains(QStringLiteral("libatomic.so.1")) ||
+                                err.contains(QStringLiteral("libatomic.1.so"))))
+                m_version = tr("Soloist requires libatomic. Install it from the Sailfish OS repositories, then retry.");
+            else
+                m_version = m_timedOut ? tr("Version check timed out") : tr("Could not read installed version");
         }
     } else {
         m_message = m_timedOut ? tr("Soloist maintenance timed out") :

@@ -23,7 +23,8 @@ Item {
     readonly property string statusText: lastError !== "" ? lastError :
         !serviceAvailable ? qsTr("Soloist service not found. Follow the setup instructions.") :
         busy ? qsTr("Changing Soloist service state…") :
-        serviceRunning ? qsTr("Soloist running. Pair using the official Spotify app, then reload Devices.") :
+        serviceRunning ? (snapshot && snapshot.is_active ? qsTr("Soloist running and active.") :
+            qsTr("Soloist running. For first-time pairing use the official Spotify app, then reload Devices.")) :
         activeState === "failed" ? qsTr("Soloist failed to start. Check service logs privately and verify the installed build and API key.") :
         qsTr("Soloist stopped.")
 
@@ -33,6 +34,7 @@ Item {
     readonly property int daysRemaining: soloistMaintenance.daysRemaining
     readonly property bool apiKeyConfigured: soloistMaintenance.keyConfigured
     readonly property bool unitConfigured: soloistMaintenance.unitConfigured
+    readonly property bool localControlConfigured: soloistMaintenance.localControlConfigured
     readonly property bool backupAvailable: soloistMaintenance.backupAvailable
     readonly property bool helperAvailable: soloistMaintenance.helperAvailable
     readonly property string maintenanceMessage: soloistMaintenance.message
@@ -198,7 +200,7 @@ Item {
 
     // Periodic state reads must not queue up in front of user commands.
     function refreshSnapshot(callback) {
-        if (!serviceRunning || ctlBusy || spokenCallback) return false
+        if (!serviceRunning || ctlBusy || spokenCallback || activationBusy) return false
         runCtl(["now", "--json"], function(error, output) {
             var state = error ? null : rememberState(output)
             if (!state) {
@@ -239,6 +241,64 @@ Item {
                 ctl.kill()
             root.finishCtl(qsTr("Soloist control command timed out."), "")
         }
+    }
+
+    // Explicit user-requested activation uses the local receiver, even when
+    // Spotify's device list is incomplete. Never select it on an ACK alone.
+    property var activationCallback: null
+    property int activationGeneration: 0
+    property int activationAttempts: 0
+    readonly property bool activationBusy: activationCallback !== null
+
+    function activateReceiver(callback) {
+        if (!serviceRunning || !app.useSoloist || app.accountDisconnected ||
+                busy || activationBusy || spokenCallback) {
+            callback(qsTr("Soloist is unavailable or busy."))
+            return
+        }
+        activationCallback = callback
+        var generation = ++activationGeneration
+        activationAttempts = 0
+        runCtl(["activate"], function(error) {
+            if (!activationCallback || generation !== activationGeneration) return
+            if (error) finishActivation(error)
+            else activationPoll.restart()
+        })
+    }
+
+    Timer {
+        id: activationPoll
+        interval: 650
+        onTriggered: root.verifyActivation(root.activationGeneration)
+    }
+
+    function verifyActivation(generation) {
+        if (!activationCallback || generation !== activationGeneration) return
+        if (!serviceRunning || !app.useSoloist || app.accountDisconnected) {
+            finishActivation(qsTr("Soloist is no longer available."))
+            return
+        }
+        runCtl(["now", "--json"], function(error, output) {
+            if (!activationCallback || generation !== activationGeneration) return
+            var state = error ? null : rememberState(output)
+            if (state && state.is_active) finishActivation("", state)
+            else if (error || ++activationAttempts >= 6)
+                finishActivation(qsTr("Soloist did not confirm activation. Pair it using the official Spotify app, then try again."))
+            else activationPoll.restart()
+        })
+    }
+
+    function finishActivation(error, state) {
+        activationPoll.stop()
+        var callback = activationCallback
+        activationCallback = null
+        ++activationGeneration
+        if (callback) callback(error, state)
+    }
+
+    onServiceRunningChanged: {
+        if (!serviceRunning && activationBusy)
+            finishActivation(qsTr("Soloist stopped before activation completed."))
     }
 
     function finishSpoken(error) {

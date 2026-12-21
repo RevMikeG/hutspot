@@ -13,7 +13,7 @@ case "$1" in
         case "$2" in
             --qf) filename=${4##*/}; arch=${filename%.rpm}; arch=${arch##*.}
                 printf 'hutspot %s %s %s' "$TEST_VERSION" "$TEST_RELEASE" "$arch" ;;
-            --requires) printf '%s\n' curl amber-qml-plugin-mpris
+            --requires) printf '%s\n' curl amber-qml-plugin-mpris libatomic
                 if [ "${TEST_64BIT_DEPS:-0}" = 1 ]; then
                     printf '%s\n' 'libc.so.6()(64bit)'
                 fi ;;

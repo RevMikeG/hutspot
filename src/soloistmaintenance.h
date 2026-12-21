@@ -15,6 +15,7 @@ class SoloistMaintenance : public QObject
     Q_PROPERTY(bool checking READ checking NOTIFY changed)
     Q_PROPERTY(bool keyConfigured READ keyConfigured NOTIFY changed)
     Q_PROPERTY(bool unitConfigured READ unitConfigured NOTIFY changed)
+    Q_PROPERTY(bool localControlConfigured READ localControlConfigured NOTIFY changed)
     Q_PROPERTY(bool binaryPresent READ binaryPresent NOTIFY changed)
     Q_PROPERTY(bool backupAvailable READ backupAvailable NOTIFY changed)
     Q_PROPERTY(bool helperAvailable READ helperAvailable NOTIFY changed)
@@ -27,6 +28,7 @@ public:
     bool checking() const { return m_action == QStringLiteral("status"); }
     bool keyConfigured() const { return m_keyConfigured; }
     bool unitConfigured() const { return m_unitConfigured; }
+    bool localControlConfigured() const { return m_localControlConfigured; }
     bool binaryPresent() const { return m_binaryPresent; }
     bool backupAvailable() const { return m_backupAvailable; }
     bool helperAvailable() const { return m_helperAvailable; }
@@ -56,6 +58,7 @@ private:
     int m_daysRemaining = -999;
     bool m_keyConfigured = false;
     bool m_unitConfigured = false;
+    bool m_localControlConfigured = false;
     bool m_binaryPresent = false;
     bool m_backupAvailable = false;
     bool m_helperAvailable = false;

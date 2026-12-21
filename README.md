@@ -8,7 +8,7 @@ or control playback on a Spotify Connect device.
 
 ## Release
 
-Hutspot Solo 1.5.0 is the first full release of the standalone application. Install the RPM matching your device from the Releases tab when available. See the [installation guide](docs/installation.md) for architecture-specific requirements and the [release notes](CHANGELOG.md) for the full feature summary.
+Hutspot Solo 1.5.2 improves first-time Soloist installation, pairing and device activation. Install the RPM matching your device from the Releases tab. See the [installation guide](docs/installation.md) for architecture-specific requirements and the [release notes](CHANGELOG.md) for the full feature summary.
 
 ## Screenshots
 

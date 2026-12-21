@@ -1,5 +1,13 @@
 # What's new in Hutspot Solo
 
+## 1.5.2 — 21 December 2026
+
+- Install the GCC atomic runtime library required by compatible Soloist builds, and provide a clear error if it is missing.
+- Distinguish a network-discovered receiver from one registered with Spotify. Explain how to pair through the official Spotify app.
+- Activate the local receiver directly when local control is enabled. Confirm activation before changing the selected receiver.
+- Allow enabling or disabling optional local controls after setup, while retaining the API key and pairing data.
+- Document the correct command for checking the managed receiver's status.
+
 ## 1.5.1 — 20 December 2026
 
 - Clarified the Spotify-specific terms of use, including users' account and access responsibilities, and made the independent software's own-risk and liability disclaimer explicit. The application remains under the MIT licence.

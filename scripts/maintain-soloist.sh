@@ -19,7 +19,17 @@ fresh() {
     [ "$b" -le "$n" ] && [ "$((b + 7776000))" -gt "$n" ]
 }
 validated() {
-    v=$("$1" --version 2>&1) || fail "Soloist build cannot run or has expired. Existing installation was not changed."
+    if v=$("$1" --version 2>&1); then
+        :
+    else
+        case "$v" in
+            *libatomic.so.1*|*libatomic.1.so*)
+                fail "Soloist requires libatomic.so.1. Install the libatomic package from your Sailfish OS repositories (devel-su pkcon install libatomic), then retry. Existing installation was not changed.";;
+            *"error while loading shared libraries"*|*"GLIBC_"*"not found"*)
+                fail "Soloist needs compatible system libraries. Check your Sailfish OS version and architecture. Existing installation was not changed.";;
+            *) fail "Soloist build cannot run or has expired. Existing installation was not changed.";;
+        esac
+    fi
     fresh "$v" || fail "Cannot verify a non-expired Soloist build. Existing installation was not changed."
     printf '%s\n' "$v"
 }
@@ -43,7 +53,7 @@ status)
     if [ -x "$bin.previous" ]; then printf 'backup=present\n'; else printf 'backup=missing\n'; fi
     exit 0
     ;;
-install|update|rollback|key) ;;
+install|update|rollback|key|control) ;;
 *) fail "Unknown maintenance operation.";;
 esac
 stopped
@@ -63,6 +73,18 @@ trap 'exit 129' HUP
 work=$(mktemp -d "$HOME/.local/bin/.soloist-maintenance.XXXXXX")
 # use the current key only if already configured
 case "$action" in
+control)
+    [ -s "$keyfile" ] && [ -f "$unitfile" ] && [ -x "$bin" ] || fail "Complete Soloist setup first."
+    opt=${2:-}
+    case "$opt" in --local-control|--no-local-control) ;; *) fail "Invalid control option.";; esac
+    validated "$bin" >/dev/null
+    stopped
+    here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+    sh "$here/setup-soloist.sh" "$bin" "$opt" </dev/null >/dev/null 2>&1 ||
+        fail "Could not reconfigure the managed Soloist service."
+    printf 'Local control preference saved. Start Soloist when ready.\n'
+    exit 0
+    ;;
 key)
     [ -f "$unitfile" ] || fail "Install Soloist before changing its key."
     key=

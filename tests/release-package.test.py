@@ -14,7 +14,7 @@ for key in ("Name", "Summary", "Version", "Release", "Group", "URL", "License"):
 assert fields(spec,"Name") == ["hutspot"]
 version = fields(spec,"Version")[0] + "-" + fields(spec,"Release")[0]
 assert "Hutspot Solo " + version in Path("qml/pages/About.qml").read_text()
-for dep in ("curl","amber-qml-plugin-mpris"):
+for dep in ("curl","amber-qml-plugin-mpris","libatomic"):
     assert f"Requires:   {dep}" in spec
     assert f"- {dep}" in yaml
 assert "install -m 644 LICENSE THIRD_PARTY_NOTICES.txt %{buildroot}%{_datadir}/%{name}/licenses/" in spec

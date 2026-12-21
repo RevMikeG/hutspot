@@ -51,8 +51,13 @@ Check:
 - Whether the executable is compatible with Sailfish OS.
 - Whether the receiver service is running.
 
-Do not replace system libraries to run an incompatible
-Soloist build.
+If Soloist reports a missing `libatomic.so.1` library, install the matching package from your Sailfish OS repositories:
+
+```sh
+devel-su pkcon install libatomic
+```
+
+Then retry installation. Hutspot Solo 1.5.2 and newer declare this dependency in the RPM. Do not replace system libraries or the kernel to run an incompatible Soloist build.
 
 See [Soloist setup and maintenance](soloist.md).
 
@@ -65,8 +70,15 @@ on the same network and the same Spotify account.
 
 Reload the device list in Hutspot Solo.
 
-Network discovery alone does not guarantee that Spotify
-has registered a receiver as an available Connect device.
+Network discovery alone does not guarantee that Spotify has registered a receiver as an available Connect device. Start playback on the Jolla from the official Spotify app during initial pairing. Once paired and with local control enabled, use Activate local Soloist in Devices; alternatively long-press a Spotify-registered receiver and choose Set as Current.
+
+If activation still fails, while Soloist is running check its managed status with:
+
+```sh
+"$HOME/.local/bin/soloist" ctl status --data-dir "$HOME/.local/share/hutspot-soloist"
+```
+
+Check the login and active-device status. Do not share private account information or credentials.
 
 ## Playback controls do not respond
 

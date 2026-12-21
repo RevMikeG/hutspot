@@ -16,7 +16,25 @@ PlayerDockPage {
     id: devicesPage
 
     allowedOrientations: Orientation.All
-    property bool isBusy: waitForInSpotifyList.running
+    property bool isBusy: waitForInSpotifyList.running || app.soloist.activationBusy
+    property bool soloistRegistered: false
+
+    function activateLocal() {
+        // Only an explicit user action may switch the receiver.
+        app.soloist.activateReceiver(function(error, state) {
+            if (error) {
+                app.showErrorMessage(null, error)
+                return
+            }
+            if (!app.useSoloist || app.accountDisconnected || !app.soloist.serviceRunning || !state || !state.is_active)
+                return
+            app.listening.userSelection()
+            app.controller.pendingLocalSeek = null
+            app.controller.selectLocalPlayback(null)
+            app.controller.updateLocalState(state)
+            app.controller.reloadDevices()
+        })
+    }
 
     SilicaListView {
         id: listView
@@ -82,14 +100,47 @@ PlayerDockPage {
             }
         }
 
-        header: PageHeader {
-            id: pHeader
-            width: parent.width
-            title: qsTr("Devices")
-            BusyIndicator {
-                parent: pHeader.extraContent
-                running: isBusy
-                visible: running
+        header: Column {
+            width: listView.width
+            spacing: Theme.paddingSmall
+            PageHeader {
+                id: pHeader
+                width: parent.width
+                title: qsTr("Devices")
+                BusyIndicator {
+                    parent: pHeader.extraContent
+                    running: isBusy
+                    visible: running
+                }
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                visible: app.useSoloist && app.soloist.serviceRunning
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: app.soloist.snapshot && app.soloist.snapshot.is_active ?
+                    qsTr("Local Soloist is active.") :
+                    devicesPage.soloistRegistered ?
+                    qsTr("Soloist is registered with Spotify. Long-press its device to select it, or activate it locally.") :
+                    qsTr("First-time pairing: on another device on the same Wi-Fi network, open the official Spotify app using the same account, select Jolla (Soloist), start a track, then reload Devices here.")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: app.useSoloist && app.soloist.serviceRunning && app.soloist.localControlConfigured
+                enabled: !app.soloist.busy && !app.soloist.activationBusy && !app.soloist.spokenCallback
+                text: app.soloist.activationBusy ? qsTr("Activating Soloist…") : qsTr("Activate local Soloist")
+                onClicked: devicesPage.activateLocal()
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                visible: app.useSoloist && app.soloist.serviceRunning && !app.soloist.localControlConfigured
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: qsTr("For direct activation and local playback controls, enable local controls in Soloist setup and updates.")
             }
         }
 
@@ -128,7 +179,7 @@ PlayerDockPage {
                 id: contextMenu
                 ContextMenu {
                     MenuItem {
-                        enabled: sp == 1
+                        enabled: sp == 1 && !app.soloist.activationBusy
                         text: qsTr("Set as Current")
                         onClicked: {
                             var page = devicesPage
@@ -219,8 +270,9 @@ PlayerDockPage {
                     ? qsTr("restricted") : qsTr("unrestricted")
             return str
         } else {
-            str = (app.foundDevices[deviceIndex].activeUser || "").length > 0
-                    ? qsTr("inactive") : qsTr("inactive")
+            var discovered = app.foundDevices[deviceIndex]
+            str = app.useSoloist && discovered.remoteName === "Jolla (Soloist)" ?
+                    qsTr("Discovered — pair or reload") : qsTr("inactive")
         }
         return str
     }
@@ -253,6 +305,7 @@ PlayerDockPage {
         var j
 
         itemsModel.clear()
+        soloistRegistered = false
 
         var devArr = []
         for(i=0;i<app.controller.devices.count;i++)
@@ -260,6 +313,7 @@ PlayerDockPage {
         devArr.sort(function(a,b) {return a.device.name.localeCompare(b.device.name)})
         for(i=0;i<devArr.length;i++) {
             var item = devArr[i]
+            if (item.device.name === "Jolla (Soloist)") soloistRegistered = true
             itemsModel.append({deviceId: item.device.id,
                                name: item.device.name,
                                deviceIndex: item.deviceIndex,

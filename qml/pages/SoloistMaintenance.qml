@@ -102,6 +102,28 @@ Page {
                 text: engine.maintenanceMessage
             }
 
+            SectionHeader { text: qsTr("Local playback controls") }
+            DetailItem {
+                label: qsTr("Managed local controls")
+                value: engine.localControlConfigured ? qsTr("Enabled") : qsTr("Disabled")
+                visible: engine.unitConfigured
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                color: Theme.secondaryColor
+                wrapMode: Text.WordWrap
+                visible: engine.unitConfigured
+                text: qsTr("Stop Soloist before changing this preference. Enabling local controls allows direct playback and device activation, but other processes on this phone could also access the unauthenticated loopback-only interface.")
+            }
+            Button {
+                visible: engine.unitConfigured
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured
+                text: engine.localControlConfigured ? qsTr("Disable local controls") : qsTr("Enable local controls")
+                onClicked: engine.runMaintenance("control", "", !engine.localControlConfigured)
+            }
+
             SectionHeader { text: qsTr("Personal API key") }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -139,7 +161,7 @@ Page {
                 width: parent.width - 2 * Theme.horizontalPageMargin
                 color: Theme.secondaryColor
                 wrapMode: Text.WordWrap
-                text: qsTr("After installing or replacing a key, start Soloist and select Jolla (Soloist) from an official Spotify app on the same network if pairing is needed. Existing pairing data is kept during updates.")
+                text: qsTr("For first-time pairing, start Soloist, open an official Spotify app on another device on the same network, select Jolla (Soloist) and start a track. Use the same Spotify account in both apps. Existing pairing data is kept during updates.")
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
