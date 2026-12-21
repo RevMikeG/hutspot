@@ -34,6 +34,8 @@ Item {
     readonly property int daysRemaining: soloistMaintenance.daysRemaining
     readonly property bool apiKeyConfigured: soloistMaintenance.keyConfigured
     readonly property bool unitConfigured: soloistMaintenance.unitConfigured
+    readonly property bool binaryPresent: soloistMaintenance.binaryPresent
+    readonly property bool installationComplete: unitConfigured && binaryPresent
     readonly property bool localControlConfigured: soloistMaintenance.localControlConfigured
     readonly property bool backupAvailable: soloistMaintenance.backupAvailable
     readonly property bool helperAvailable: soloistMaintenance.helperAvailable

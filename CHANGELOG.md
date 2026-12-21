@@ -2,6 +2,11 @@
 
 ## 1.6.1 — 21 December 2026
 
+### Maintenance update (1.6.1-5)
+
+- Save the personal Soloist API key before installing, independently of the systemd service.
+- Offer installation or repair when the receiver executable or managed service file is missing, retaining saved credentials and pairing data.
+
 ### Maintenance update (1.6.1-4)
 
 - Preserve an existing Spotify audiobook context when resuming a chapter and finish the book before consuming the Hutspot Solo queue.

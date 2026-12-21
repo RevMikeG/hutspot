@@ -22,4 +22,13 @@ assert 'setContextProperty("soloistMaintenance", &soloistMaintenance)' in source
 assert "soloistMaintenance.check()" in source("qml/components/Soloist.qml")
 assert "m_process.start(program, args)" in source("src/soloistmaintenance.cpp")
 assert "m_timeout.start" in source("src/soloistmaintenance.cpp")
+engine = source("qml/components/Soloist.qml")
+page = source("qml/pages/SoloistMaintenance.qml")
+assert "binaryPresent: soloistMaintenance.binaryPresent" in engine
+assert "installationComplete: unitConfigured && binaryPresent" in engine
+assert 'engine.runMaintenance("key", secret.text.trim(), false)' in page
+assert 'engine.installationComplete ? "update" : "install"' in page
+assert 'engine.installationComplete ? qsTr("Download and update") : qsTr("Download and install")' in page
+assert "app.soloist.installationComplete" in source("qml/pages/GuidedSetup.qml")
+assert 'engine.unitConfigured || engine.serviceAvailable' not in page
 print("Maintenance and playlist navigation wiring checks passed")

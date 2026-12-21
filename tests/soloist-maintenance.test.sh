@@ -8,7 +8,19 @@ mkdir -p "$HOME/.local/bin" "$HOME/.config/hutspot-soloist" "$HOME/.config/syste
 export MOCK_ROOT="$root"
 cat > "$root/mock/systemctl" <<'EOF'
 #!/bin/sh
-case "$*" in *ActiveState*) cat "$MOCK_ROOT/state";; *) exit 0;; esac
+case "$*" in
+    *ActiveState*)
+        [ ! -f "$MOCK_ROOT/bus-fails" ] || exit 1
+        cat "$MOCK_ROOT/state"
+        [ ! -f "$MOCK_ROOT/not-found" ] || exit 1
+        ;;
+    *LoadState*)
+        [ ! -f "$MOCK_ROOT/bus-fails" ] || exit 1
+        if [ -f "$MOCK_ROOT/not-found" ]; then echo not-found; exit 1; fi
+        echo loaded
+        ;;
+    *) exit 0;;
+esac
 EOF
 cat > "$root/mock/curl" <<'EOF'
 #!/bin/sh
@@ -90,4 +102,43 @@ sh "$script" control --no-local-control
 if grep -q -- '--ws' "$HOME/.config/systemd/user/hutspot-soloist.service"; then echo 'Control was not disabled'; exit 1; fi
 grep -Fxq 'SOLOIST_API_KEY=new_fake_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
 grep -Fxq 'stored pairing' "$HOME/.local/share/hutspot-soloist/pairing-test"
+# First installation with no binary, service file or saved key.
+# systemd can still report a stale inactive service; do not rely on that for installation.
+export HOME="$root/fresh-home"
+mkdir -p "$HOME"
+touch "$root/bus-fails"
+if printf 'first_install_test_key\n' | sh "$script" key; then echo 'Key changed without a service-state check'; exit 1; fi
+rm "$root/bus-fails"
+touch "$root/not-found"
+if printf 'bad key\n' | sh "$script" key; then echo 'Invalid key accepted'; exit 1; fi
+test ! -e "$HOME/.config/hutspot-soloist/soloist.env"
+printf 'first_install_test_key\n' | sh "$script" key | grep -q 'Download and install'
+test ! -e "$HOME/.config/systemd/user/hutspot-soloist.service"
+test ! -e "$HOME/.local/bin/soloist"
+grep -Fxq 'SOLOIST_API_KEY=first_install_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
+test "$(stat -c %a "$HOME/.config/hutspot-soloist/soloist.env")" = 600
+touch "$root/download-fails"
+if sh "$script" install --local-control </dev/null; then echo 'Failed download accepted'; exit 1; fi
+rm "$root/download-fails"
+grep -Fxq 'SOLOIST_API_KEY=first_install_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
+make_archive "$((now - 86400))"
+sh "$script" install --local-control </dev/null
+rm "$root/not-found"
+test -x "$HOME/.local/bin/soloist"
+grep -Fq -- '--ws 127.0.0.1:0' "$HOME/.config/systemd/user/hutspot-soloist.service"
+grep -Fxq 'SOLOIST_API_KEY=first_install_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
+# Incomplete installation: unit remains, executable is missing.
+mkdir -p "$HOME/.local/share/hutspot-soloist"
+printf 'stored pairing\n' > "$HOME/.local/share/hutspot-soloist/pairing-test"
+rm "$HOME/.local/bin/soloist"
+sh "$script" install --local-control </dev/null
+test -x "$HOME/.local/bin/soloist"
+grep -Fxq 'SOLOIST_API_KEY=first_install_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
+grep -Fxq 'stored pairing' "$HOME/.local/share/hutspot-soloist/pairing-test"
+# Incomplete installation: executable remains, unit is missing.
+rm "$HOME/.config/systemd/user/hutspot-soloist.service"
+sh "$script" install --no-local-control </dev/null
+test -f "$HOME/.config/systemd/user/hutspot-soloist.service"
+grep -Fxq 'SOLOIST_API_KEY=first_install_test_key' "$HOME/.config/hutspot-soloist/soloist.env"
+if sh "$script" install --local-control </dev/null; then echo 'Complete installation incorrectly replaced'; exit 1; fi
 echo 'Soloist maintenance regression checks passed'

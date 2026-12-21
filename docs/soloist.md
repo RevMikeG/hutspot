@@ -33,9 +33,9 @@ Do not replace the handset's glibc or kernel.
    [Spotify developer dashboard](https://developer.spotify.com/dashboard).
 2. Open Hutspot Solo.
 3. Open Settings, then Soloist setup and updates.
-4. Enter your personal Soloist key.
-5. Download and install the official receiver.
-6. Enable local control if you accept its limitations.
+4. Enter your personal Soloist key and select **Save API key**.
+5. Enable local playback controls if you accept their limitations.
+6. Choose **Download and install**. Your saved key is retained if the download fails, so you can retry without re-entering it.
 7. Start Soloist.
 8. For first-time setup, pair using an official Spotify application on the same Wi-Fi network and start playing a track.
 

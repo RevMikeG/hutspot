@@ -6,6 +6,7 @@ Page {
     id: page
     allowedOrientations: Orientation.All
     property var engine: app.soloist
+    property bool savingKey: false
 
     SilicaFlickable {
         anchors.fill: parent
@@ -31,6 +32,7 @@ Page {
             DetailItem {
                 label: qsTr("Service")
                 value: engine.serviceRunning ? qsTr("Running") :
+                    !engine.installationComplete ? qsTr("Not installed") :
                     engine.activeState === "failed" ? qsTr("Failed") : qsTr("Stopped")
             }
             Label {
@@ -53,75 +55,10 @@ Page {
 
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                enabled: engine.serviceAvailable && !engine.busy && !engine.maintenanceBusy
+                enabled: engine.serviceAvailable && !engine.busy && !engine.maintenanceBusy &&
+                    (engine.serviceRunning || (engine.installationComplete && engine.apiKeyConfigured))
                 text: engine.serviceRunning ? qsTr("Stop Soloist") : qsTr("Start Soloist")
                 onClicked: if (engine.serviceRunning) engine.stop(); else engine.start()
-            }
-
-            SectionHeader { text: qsTr("Installation and updates") }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                wrapMode: Text.WordWrap
-                color: Theme.secondaryColor
-                text: qsTr("Soloist builds are valid for 90 days. Hutspot Solo checks the installed build daily while open. Updates come directly from Spotify. Stop Soloist before installing, updating or changing its key; this prevents playback being interrupted by maintenance.")
-            }
-            Button {
-                visible: engine.unitConfigured || engine.serviceAvailable
-                anchors.horizontalCenter: parent.horizontalCenter
-                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured && engine.unitConfigured
-                text: qsTr("Download and update")
-                onClicked: engine.runMaintenance("update", "", false)
-            }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                wrapMode: Text.WordWrap
-                color: Theme.highlightColor
-                visible: !engine.helperAvailable
-                text: qsTr("Maintenance helper not found in this package. Reinstall the latest Hutspot Solo RPM. Your existing receiver and credentials are unchanged.")
-            }
-            Button {
-                visible: engine.backupAvailable
-                anchors.horizontalCenter: parent.horizontalCenter
-                enabled: engine.maintenanceAllowed
-                text: qsTr("Restore previous build")
-                onClicked: engine.runMaintenance("rollback", "", false)
-            }
-            BusyIndicator {
-                anchors.horizontalCenter: parent.horizontalCenter
-                running: engine.maintenanceBusy
-                size: BusyIndicatorSize.Medium
-                visible: running
-            }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                wrapMode: Text.WordWrap
-                visible: engine.maintenanceMessage.length > 0
-                text: engine.maintenanceMessage
-            }
-
-            SectionHeader { text: qsTr("Local playback controls") }
-            DetailItem {
-                label: qsTr("Managed local controls")
-                value: engine.localControlConfigured ? qsTr("Enabled") : qsTr("Disabled")
-                visible: engine.unitConfigured
-            }
-            Label {
-                x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                color: Theme.secondaryColor
-                wrapMode: Text.WordWrap
-                visible: engine.unitConfigured
-                text: qsTr("Stop Soloist before changing this preference. Enabling local controls allows direct playback and device activation, but other processes on this phone could also access the unauthenticated loopback-only interface.")
-            }
-            Button {
-                visible: engine.unitConfigured
-                anchors.horizontalCenter: parent.horizontalCenter
-                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured
-                text: engine.localControlConfigured ? qsTr("Disable local controls") : qsTr("Enable local controls")
-                onClicked: engine.runMaintenance("control", "", !engine.localControlConfigured)
             }
 
             SectionHeader { text: qsTr("Personal API key") }
@@ -139,23 +76,115 @@ Page {
                 inputMethodHints: Qt.ImhHiddenText | Qt.ImhNoPredictiveText | Qt.ImhNoAutoUppercase
                 enabled: engine.maintenanceAllowed
             }
-            TextSwitch {
-                id: localControl
-                visible: !engine.unitConfigured
-                checked: false
-                text: qsTr("Enable local playback controls")
-                description: qsTr("Required for local podcast and audiobook control. Other processes on your phone could also access the unauthenticated loopback-only interface.")
-            }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter
-                enabled: engine.maintenanceAllowed && (secret.text.trim().length > 0 ||
-                         (!engine.serviceAvailable && !engine.unitConfigured && engine.apiKeyConfigured))
-                text: engine.unitConfigured || engine.serviceAvailable ? qsTr("Save new API key") : qsTr("Download and install")
+                enabled: engine.maintenanceAllowed && secret.text.trim().length > 0
+                text: qsTr("Save API key")
                 onClicked: {
-                    engine.runMaintenance((engine.unitConfigured || engine.serviceAvailable) ? "key" : "install", secret.text.trim(), localControl.checked)
+                    page.savingKey = true
+                    engine.runMaintenance("key", secret.text.trim(), false)
                     secret.text = ""
                 }
             }
+
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                visible: page.savingKey && engine.maintenanceMessage.length > 0
+                text: engine.maintenanceMessage
+            }
+
+            SectionHeader { text: qsTr("Installation and updates") }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                text: qsTr("Soloist builds are valid for 90 days. Hutspot Solo checks the installed build daily while open. Updates come directly from Spotify. Stop Soloist before installing, updating or changing its key; this prevents playback being interrupted by maintenance.")
+            }
+            TextSwitch {
+                id: localControl
+                visible: !engine.installationComplete
+                checked: engine.localControlConfigured
+                text: qsTr("Enable local playback controls")
+                enabled: engine.maintenanceAllowed
+                description: qsTr("Required for local podcast and audiobook control. Other processes on your phone could also access the unauthenticated loopback-only interface.")
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                visible: !engine.apiKeyConfigured
+                text: qsTr("Save your personal Soloist API key above before downloading the receiver.")
+            }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured
+                text: engine.installationComplete ? qsTr("Download and update") : qsTr("Download and install")
+                onClicked: {
+                    page.savingKey = false
+                    engine.runMaintenance(engine.installationComplete ? "update" : "install", "", localControl.checked)
+                }
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                color: Theme.highlightColor
+                visible: !engine.helperAvailable
+                text: qsTr("Maintenance helper not found in this package. Reinstall the latest Hutspot Solo RPM. Your existing receiver and credentials are unchanged.")
+            }
+            Button {
+                visible: engine.backupAvailable
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: engine.maintenanceAllowed
+                text: qsTr("Restore previous build")
+                onClicked: {
+                    page.savingKey = false
+                    engine.runMaintenance("rollback", "", false)
+                }
+            }
+            BusyIndicator {
+                anchors.horizontalCenter: parent.horizontalCenter
+                running: engine.maintenanceBusy
+                size: BusyIndicatorSize.Medium
+                visible: running
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                wrapMode: Text.WordWrap
+                visible: !page.savingKey && engine.maintenanceMessage.length > 0
+                text: engine.maintenanceMessage
+            }
+
+            SectionHeader { text: qsTr("Local playback controls") }
+            DetailItem {
+                label: qsTr("Managed local controls")
+                value: engine.localControlConfigured ? qsTr("Enabled") : qsTr("Disabled")
+                visible: engine.installationComplete
+            }
+            Label {
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2 * Theme.horizontalPageMargin
+                color: Theme.secondaryColor
+                wrapMode: Text.WordWrap
+                visible: engine.installationComplete
+                text: qsTr("Stop Soloist before changing this preference. Enabling local controls allows direct playback and device activation, but other processes on this phone could also access the unauthenticated loopback-only interface.")
+            }
+            Button {
+                visible: engine.installationComplete
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: engine.maintenanceAllowed && engine.apiKeyConfigured
+                text: engine.localControlConfigured ? qsTr("Disable local controls") : qsTr("Enable local controls")
+                onClicked: {
+                    page.savingKey = false
+                    engine.runMaintenance("control", "", !engine.localControlConfigured)
+                }
+            }
+
             Label {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin

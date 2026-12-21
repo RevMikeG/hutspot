@@ -57,7 +57,7 @@ Page {
             DetailItem {
                 label: qsTr("Soloist")
                 value: app.soloist.serviceRunning ? qsTr("Running") :
-                    app.soloist.serviceAvailable ? qsTr("Installed") : qsTr("Not installed")
+                    app.soloist.installationComplete ? qsTr("Installed") : qsTr("Not installed")
             }
             Button {
                 anchors.horizontalCenter: parent.horizontalCenter

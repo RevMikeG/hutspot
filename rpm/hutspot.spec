@@ -14,7 +14,7 @@ Name:       hutspot
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
 Version:    1.6.1
-Release:    4
+Release:    5
 Group:      Applications/Multimedia
 License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
 URL:        https://github.com/RevMikeG/hutspot
@@ -93,6 +93,9 @@ desktop-file-install --delete-original       \
 # << files
 
 %changelog
+* Mon Dec 21 2026 Hutspot Solo contributors - 1.6.1-5
+- Fix first-time Soloist installation and repair incomplete receiver setup.
+
 * Mon Dec 21 2026 Hutspot Solo contributors - 1.6.1-4
 - Preserve existing native audiobook context and continue chapters before the managed queue.
 - Confirm actual local receiver identity and retain its volume and transport controls.

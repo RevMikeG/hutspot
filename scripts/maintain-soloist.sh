@@ -35,7 +35,14 @@ validated() {
 }
 stopped() {
     # Refuse to change binaries if systemd cannot prove this receiver is stopped.
-    state=$(systemctl --user show "$unit" --property=ActiveState --value 2>/dev/null) || fail "Cannot check Soloist service state."
+    if ! state=$(systemctl --user show "$unit" --property=ActiveState --value 2>/dev/null); then
+        # Some systemd versions return failure for a missing unit even when
+        # they explicitly report not-found and inactive. Never treat a bus
+        # error or an unknown/running service as safe.
+        load=$(systemctl --user show "$unit" --property=LoadState --value 2>/dev/null) || :
+        [ "$state" = inactive ] && [ "$load" = not-found ] ||
+            fail "Cannot check Soloist service state."
+    fi
     case "$state" in inactive|failed) ;; *) fail "Stop Soloist in Settings before maintenance.";; esac
 }
 if [ "$(id -u)" = 0 ]; then fail "Run Soloist maintenance as the ordinary user."; fi
@@ -86,7 +93,7 @@ control)
     exit 0
     ;;
 key)
-    [ -f "$unitfile" ] || fail "Install Soloist before changing its key."
+    # A key can be saved before any receiver files exist.
     key=
     IFS= read -r key || fail "No API key entered."
     case $key in ''|*[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._~+/=-]*) fail "Invalid API key format.";; esac
@@ -95,7 +102,11 @@ key)
     printf 'SOLOIST_API_KEY=%s\n' "$key" > "$keytmp"
     unset key
     mv -f "$keytmp" "$keyfile"
-    printf 'API key saved. Start Soloist and pair again if needed.\n'
+    if [ -f "$unitfile" ] && [ -x "$bin" ]; then
+        printf 'API key saved. Start Soloist and pair again if needed.\n'
+    else
+        printf 'API key saved. Select Download and install.\n'
+    fi
     exit 0
     ;;
 rollback)
@@ -111,7 +122,10 @@ update)
     [ -s "$keyfile" ] && [ -f "$unitfile" ] || fail "Complete Soloist setup first."
     ;;
 install)
-    [ ! -f "$unitfile" ] || fail "Soloist is already configured. Use Update or Change API key."
+    # A stale unit alone is not an installation. Repair missing receiver files.
+    if [ -f "$unitfile" ] && [ -x "$bin" ]; then
+        fail "Soloist is already configured. Use Download and update or Save API key."
+    fi
     ;;
 esac
 case "$(uname -m)" in
