@@ -61,7 +61,7 @@ Item {
                 metaData.duration: root.nativeInfo.duration
 
                 volume: root.nativeAvailable && root.device ?
-                    Math.max(0, Math.min(1, Number(root.device.volume_percent) / 100 || 0)) : 1.0
+                    app.controller.playbackVolume / 100 : 1.0
                 // These capabilities are immutable for an exported MPRIS session.
                 // Shuffle and repeat remain available in the full music player.
                 hasLoopStatus: false
@@ -100,7 +100,7 @@ Item {
         var parent = current.show || current.audiobook || current.album || {}
         artistsString = (current.type === "episode" || current.type === "chapter" || current.type === "audiobook") ? (parent.name || parent.publisher || qsTr("Spoken audio")) : Util.createItemsString(current.artists || [], qsTr("no artist known"))
         var images = current.images && current.images.length ? current.images : parent.images || []
-        coverArtUrl = images.length ? images[0].url : ""
+        coverArtUrl = Native.bestArtwork(images) || Native.bestArtwork(parent.images)
 
 
     }

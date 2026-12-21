@@ -14,6 +14,7 @@ import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 import "../SoloistState.js" as Local
+import "../NativePlayback.js" as Native
 
 Page {
     id: playingPage
@@ -123,8 +124,8 @@ Page {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: parent.width * 0.75
                         height: sourceSize.width > 0 ? sourceSize.height * (width / sourceSize.width) : width
-                        source: localMetadata && displayedItem && displayedItem.images && displayedItem.images.length
-                            ? displayedItem.images[0].url : app.controller.getCoverArt(defaultImageSource, showTrackInfo)
+                        source: localMetadata ? (Native.metadata(displayedItem).art || defaultImageSource) :
+                            app.controller.getCoverArt(defaultImageSource, showTrackInfo)
                         fillMode: Image.PreserveAspectFit
                         onPaintedHeightChanged: parent.height = Math.min(parent.parent.width, paintedHeight)
                         MouseArea {

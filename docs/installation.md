@@ -18,6 +18,10 @@ you will also need a compatible Soloist receiver and personal Soloist API key.
 
 Hutspot Solo uses Sailfish's Amber MPRIS media integration, curl and the libatomic runtime required by Soloist. The RPM declares these dependencies. Available packages and receiver compatibility can vary by Sailfish OS version and architecture.
 
+## Guided setup
+
+On a new installation, follow the guided setup to sign in, optionally install Soloist, and choose a listening device. You can reopen it in Settings. Existing signed-in installations retain their settings, and a local receiver is not required for remote Spotify Connect control.
+
 ## Install an RPM
 
 When an RPM for your device is available, download it from the repository's
@@ -43,7 +47,7 @@ Open the downloaded RPM from the file manager to install it, or use the
 terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.5.2-1.aarch64.rpm
+devel-su pkcon install-local hutspot-1.6.0-1.aarch64.rpm
 ```
 
 Use the actual filename of your downloaded package. If installation is blocked

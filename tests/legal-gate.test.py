@@ -4,7 +4,7 @@ from pathlib import Path
 source = Path('src/hutspot.cpp').read_text()
 load, main = source.split('int main(', 1)
 assert 'if (!userTerms.accepted()) return;' in load
-for service in ('Spotify', 'SPMDNS', 'SPConnect', 'SoloistAudioResource', 'SoloistMaintenance'):
+for service in ('Spotify', 'SPMDNS', 'SPConnect', 'SoloistAudioResource', 'SoloistMaintenance', 'PhoneVolume'):
     assert f'new {service}(' in load and f'new {service}(' not in main
 assert main.index('if (userTerms.accepted())') < main.index('loadClient(view, userTerms)')
 assert 'QTimer::singleShot(0, view' in main

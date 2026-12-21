@@ -90,6 +90,12 @@ Page {
                 }
             }
 
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: qsTr("Guided setup")
+                onClicked: pageStack.push(Qt.resolvedUrl("GuidedSetup.qml"))
+            }
+
             SectionHeader { text: qsTr("Local playback") }
 
             ComboBox {

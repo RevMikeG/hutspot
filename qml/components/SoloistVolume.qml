@@ -4,12 +4,14 @@ import Sailfish.Silica 1.0
 Column {
     id: root
     width: parent ? parent.width : 0
-    visible: app.useSoloist && app.soloist.serviceRunning
+    visible: app.controller.phoneVolumeTarget
     height: visible ? implicitHeight : 0
-    property bool changing: false
     Label {
         x: Theme.horizontalPageMargin
-        text: qsTr("Jolla playback volume")
+        width: parent.width - 2*x
+        wrapMode: Text.WordWrap
+        text: app.controller.volumeBlocked ? qsTr("Media volume unavailable during a call") :
+            app.controller.systemVolumeAvailable ? qsTr("Phone media volume") : qsTr("Receiver volume (phone media volume unavailable)")
         color: Theme.secondaryColor
         font.pixelSize: Theme.fontSizeSmall
     }
@@ -19,23 +21,48 @@ Column {
         minimumValue: 0
         maximumValue: 100
         stepSize: 1
-        value: app.soloist.snapshot && typeof app.soloist.snapshot.volume === "number" ?
-                   app.soloist.snapshot.volume : 0
-        valueText: root.changing || app.soloist.snapshot ? Math.round(value) + "%" : qsTr("Set volume")
-        onPressed: root.changing = true
+        enabled: !app.controller.volumeBlocked
+        property bool changing: false
+        value: app.controller.playbackVolume
+        valueText: Math.round(value) + "%"
+        onPressed: changing = true
         onReleased: {
-            root.changing = false
-            app.soloist.control(["volume", String(Math.round(value))], function(error) {
-                if (error) app.showErrorMessage(null, error)
-            })
+            changing = false
+            app.controller.setVolume(Math.round(value))
+            value = app.controller.playbackVolume
         }
         Connections {
-            target: app.soloist
-            onSnapshotChanged: {
-                if (!root.changing && app.soloist.snapshot &&
-                        typeof app.soloist.snapshot.volume === "number")
-                    volume.value = app.soloist.snapshot.volume
-            }
+            target: app.controller
+            onPlaybackVolumeChanged: if (!volume.changing) volume.value = app.controller.playbackVolume
+        }
+    }
+    // Keep the independent Spotify gain available without changing it on
+    // startup or when the phone's hardware keys are pressed.
+    Label {
+        visible: app.controller.systemVolumeAvailable
+        x: Theme.horizontalPageMargin
+        text: qsTr("Spotify receiver level")
+        color: Theme.secondaryColor
+        font.pixelSize: Theme.fontSizeSmall
+    }
+    Slider {
+        id: gain
+        visible: app.controller.systemVolumeAvailable
+        width: parent.width
+        minimumValue: 0
+        maximumValue: 100
+        stepSize: 1
+        property bool changing: false
+        value: app.controller.playbackState.device.volume_percent
+        valueText: Math.round(value) + "%"
+        onPressed: changing = true
+        onReleased: {
+            changing = false
+            app.controller.setReceiverVolume(Math.round(value))
+        }
+        Connections {
+            target: app.controller.playbackState
+            onDeviceChanged: if (!gain.changing) gain.value = app.controller.playbackState.device.volume_percent
         }
     }
 }

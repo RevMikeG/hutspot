@@ -13,13 +13,14 @@
 TARGET = hutspot
 
 CONFIG += sailfishapp
-QT += network
+QT += network dbus
 
 SOURCES += \
     src/spotify.cpp \
     src/userterms.cpp \
     src/hutspot.cpp \
     src/soloistmaintenance.cpp \
+    src/phonevolume.cpp \
     src/qdeclarativeprocess.cpp \
     src/qmdnsengine/abstractserver.cpp \
     src/qmdnsengine/bitmap.cpp \
@@ -46,6 +47,7 @@ DISTFILES += \
     translations/*.ts \
     qml/pages/Search.qml \
     qml/pages/Terms.qml \
+    qml/pages/GuidedSetup.qml \
     qml/TermsGate.qml \
     qml/pages/SpokenAudio.qml \
     qml/SpokenAudio.js \
@@ -119,6 +121,7 @@ TRANSLATIONS += translations/hutspot.ts \
 HEADERS += \
     src/soloistaudioresource.h \
     src/soloistmaintenance.h \
+    src/phonevolume.h \
     src/spotify.h \
     src/userterms.h \
     src/IconProvider.h \

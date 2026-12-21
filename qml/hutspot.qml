@@ -298,7 +298,7 @@ ApplicationWindow {
         // A new or explicitly disconnected installation lets the user supply
         // their own client ID before starting browser authorisation.
         if (!spotify.isLinked() || accountDisconnected) {
-            pageStack.replace(Qt.resolvedUrl("pages/Settings.qml"), {}, PageStackAction.Immediate)
+            pageStack.replace(Qt.resolvedUrl("pages/GuidedSetup.qml"), {}, PageStackAction.Immediate)
             return
         }
         var pageUrl = undefined
@@ -1801,8 +1801,15 @@ ApplicationWindow {
         audioOutputRoute === 2 ? qsTr("Bluetooth audio") : qsTr("Audio output unknown")
 
     function changeAudioRoute(name, mask, initial) {
-        var next = Native.route(name,mask)
-        if (next < 0) return
+        var next = Native.route(name,mask,initial)
+        if (next < 0) {
+            // An active but unrecognised output is not the previous device.
+            if (initial || ((Number(mask) & 1) && (Number(mask) & (1 << 27)))) {
+                audioOutputRoute = -1
+                ++audioRouteRevision
+            }
+            return
+        }
         var previous = audioOutputRoute
         audioOutputRoute = next
         ++audioRouteRevision
@@ -1834,6 +1841,10 @@ ApplicationWindow {
             })
         }
         Component.onCompleted: updateInfo()
+    }
+    Connections {
+        target: Qt.application
+        onActiveChanged: if (Qt.application.active) routeManager.updateInfo()
     }
 
     signal spotifyDataCacheReady()

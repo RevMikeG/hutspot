@@ -9,6 +9,30 @@ Page {
     allowedOrientations: Orientation.All
     property bool loading: false
     property string feedback: ""
+    property int receiverGeneration: 0
+    property string displayedReceiver: ""
+    readonly property string receiverTarget: app.controller.localSelected ? "local" :
+        (app.controller.playbackState.device && app.controller.playbackState.device.is_active &&
+        app.controller.playbackState.device.id && app.controller.playbackState.device.id !== "-1" &&
+        (!app.deviceId.value || app.deviceId.value === "-1" ||
+        app.deviceId.value === app.controller.playbackState.device.id) &&
+        (!app.deviceName.value || app.deviceName.value === app.controller.playbackState.device.name) ?
+        "remote:" + app.controller.playbackState.device.id : "")
+    readonly property string receiverName: receiverTarget === "local" ? qsTr("Jolla (Soloist)") :
+        receiverTarget ? app.controller.playbackState.device.name : qsTr("No active selected receiver")
+    onReceiverTargetChanged: {
+        ++receiverGeneration
+        loading = false
+        if (receiver) receiver.clear()
+        displayedReceiver = ""
+        if (status === PageStatus.Active || status === PageStatus.Activating) refreshReceiver()
+    }
+    Timer {
+        interval: 15000
+        repeat: true
+        running: page.status === PageStatus.Active && Qt.application.active
+        onTriggered: refreshReceiver()
+    }
     ListModel { id: pending }
     ListModel { id: receiver }
 
@@ -19,28 +43,42 @@ Page {
     }
     function refreshReceiver() {
         if (loading) return
-        loading = true
+        var target = receiverTarget
+        var generation = ++receiverGeneration
+        if (target !== displayedReceiver) receiver.clear()
+        displayedReceiver = target
         feedback = ""
-        receiver.clear()
-        if (app.controller.localSelected) {
+        if (!target) { feedback = qsTr("Select and activate a listening device first."); return }
+        if (target === "local" && !app.soloist.localControlConfigured) {
+            feedback = qsTr("Enable Soloist local controls to view the receiver queue.")
+            return
+        }
+        loading = true
+        function finish(error, rows) {
+            if (generation !== receiverGeneration || target !== receiverTarget) return
+            loading = false
+            if (error || !Array.isArray(rows)) {
+                feedback = qsTr("Could not refresh the receiver queue. Previously loaded items may be out of date.")
+                return
+            }
+            receiver.clear()
+            for (var i = 0; i < rows.length; i++) receiver.append(rows[i])
+        }
+        if (target === "local") {
             app.soloist.runCtl(["queue", "40", "--json"], function(error, output) {
-                loading = false
                 var data
                 try { data = JSON.parse(output) } catch(e) {}
-                if (error || !data || !Array.isArray(data.upcoming)) { feedback = qsTr("Could not read Soloist queue."); return }
-                for (var i = 0; i < data.upcoming.length; i++) {
-                    var row = data.upcoming[i]
-                    if (row && row.item) receiver.append({name: Local.entityName(row.item) || row.item.uri, subtitle:row.source || ""})
-                }
+                if (error || !data || !Array.isArray(data.upcoming)) { finish(true); return }
+                finish(null, data.upcoming.filter(function(row) { return row && row.item }).map(function(row) {
+                    return {name: Local.entityName(row.item) || row.item.uri || "", subtitle: row.source || ""}
+                }))
             })
         } else {
             Spotify.getPlaybackQueue(function(error, data) {
-                loading = false
-                if (error || !data || !Array.isArray(data.queue)) { feedback = qsTr("Could not read Spotify queue."); return }
-                for (var i = 0; i < data.queue.length; i++) {
-                    var row = data.queue[i]
-                    if (row) receiver.append({name:row.name || row.uri, subtitle:(row.artists || []).map(function(a) { return a.name }).join(", ")})
-                }
+                if (error || !data || !Array.isArray(data.queue)) { finish(true); return }
+                finish(null, data.queue.filter(Boolean).map(function(row) {
+                    return {name: row.name || row.uri || "", subtitle: (row.artists || []).map(function(a) { return a.name }).join(", ") || (row.show && row.show.name) || ""}
+                }))
             })
         }
     }
@@ -117,6 +155,12 @@ Page {
                 }
             }
             SectionHeader { text: qsTr("Spotify receiver queue") }
+            DetailItem { label: qsTr("Receiver"); value: receiverName }
+            DetailItem {
+                visible: !!receiverTarget && !!app.controller.currentItem && !!app.controller.currentItem.name
+                label: qsTr("Current item")
+                value: visible ? app.controller.currentItem.name : ""
+            }
             Label {
                 x: Theme.horizontalPageMargin; width: parent.width - 2*x
                 wrapMode: Text.WordWrap; color: Theme.secondaryColor
@@ -151,6 +195,10 @@ Page {
             app.dockedPanel.setHidden()
             rebuild()
             refreshReceiver()
-        } else if (status === PageStatus.Deactivating) app.dockedPanel.resetHidden()
+        } else if (status === PageStatus.Deactivating) {
+            ++receiverGeneration
+            loading = false
+            app.dockedPanel.resetHidden()
+        }
     }
 }

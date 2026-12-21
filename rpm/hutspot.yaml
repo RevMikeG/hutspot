@@ -1,6 +1,6 @@
 Name: hutspot
 Summary: Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
-Version: 1.5.2
+Version: 1.6.0
 Group: Applications/Multimedia
 URL: https://github.com/RevMikeG/hutspot
 License: MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
@@ -25,6 +25,7 @@ PkgConfigBR:
   - Qt5Qml
   - Qt5Quick
   - Qt5Network
+  - Qt5DBus
   - openssl
   - libresourceqt5
 

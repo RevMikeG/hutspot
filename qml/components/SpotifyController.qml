@@ -19,6 +19,7 @@ Item {
     }
 
     function getCoverArt(defaultValue, ignoreContext) {
+        if (localMetadata) return Native.metadata(currentItem).art || defaultValue
         if (ignoreContext || playbackState.spoken) {
             if (playbackState.coverArtUrl)
                 return playbackState.coverArtUrl
@@ -27,7 +28,7 @@ Item {
 
         if (playbackState.contextDetails)
             if (playbackState.contextDetails.images && playbackState.contextDetails.images.length)
-                return playbackState.contextDetails.images[0].url
+                return Native.bestArtwork(playbackState.contextDetails.images) || defaultValue
         return defaultValue;
     }
 
@@ -66,7 +67,47 @@ Item {
         app.soloist.snapshot.is_active ? app.soloist.snapshot : null
     readonly property var localMetadata: localSnapshot ?
         Local.convert(localSnapshot, playbackState.device, playbackState.item, selectedSpokenEntry) : null
-    readonly property var currentItem: localMetadata ? localMetadata.item : playbackState.item
+    property string artRequestedUri: ""
+    property string artResultUri: ""
+    property var artResultImages: []
+    readonly property var currentItem: {
+        if (!localMetadata) return playbackState.item
+        var item = localMetadata.item
+        if (!item || item.uri !== artResultUri || !artResultImages.length) return item
+        var copy = {}
+        for (var key in item) copy[key] = item[key]
+        copy.images = artResultImages.concat(item.images || [])
+        return copy
+    }
+    function requestArtwork() {
+        var item = localMetadata && localMetadata.item
+        if (!app.webPlaybackAllowed || !Qt.application.active || !Native.validItem(item) ||
+                item.uri === artRequestedUri) return
+        var uri = item.uri
+        artRequestedUri = uri
+        var type = uri.split(":")[1]
+        var id = uri.split(":")[2]
+        var response = function(error, result) {
+            if (error || !result || !localSelected || !localMetadata ||
+                    localMetadata.item.uri !== uri || artRequestedUri !== uri) return
+            var parent = result.album || result.show || result.audiobook || {}
+            var images = (Array.isArray(result.images) ? result.images : []).concat(Array.isArray(parent.images) ? parent.images : [])
+            if (Native.bestArtwork(images)) {
+                artResultUri = uri
+                artResultImages = images
+            }
+        }
+        if (type === "track") Spotify.getTrack(id, {}, response)
+        else Spotify.getSpokenDetails(type, id, response)
+    }
+    onCurrentItemChanged: requestArtwork()
+    onLocalSelectedChanged: {
+        if (!localSelected) {
+            artRequestedUri = ""
+            artResultUri = ""
+            artResultImages = []
+        }
+    }
     readonly property bool currentPlaying: localSnapshot ?
         (localSnapshot.status === "playing" || localSnapshot.status === "buffering") : playbackState.is_playing
     property double playheadNow: Date.now()
@@ -245,7 +286,7 @@ Item {
 
     Connections {
         target: Qt.application
-        onActiveChanged: if (Qt.application.active) refreshPlaybackState()
+        onActiveChanged: if (Qt.application.active) { refreshPlaybackState(); requestArtwork() }
     }
     Connections {
         target: app
@@ -253,6 +294,7 @@ Item {
             if(app.hasValidToken) {
                 refreshPlaybackState()
                 reloadDevices()
+                requestArtwork()
             }
         }
     }
@@ -277,12 +319,39 @@ Item {
         playbackState.device = device
     }
 
+    readonly property bool phoneVolumeTarget: !app.accountDisconnected && (localSelected ||
+        (legacyLocal && (!app.deviceName.value || app.deviceName.value === playbackState.device.name)))
+    readonly property bool systemVolumeAvailable: phoneVolumeTarget && phoneVolume.available
+    readonly property bool volumeBlocked: phoneVolumeTarget && phoneVolume.callActive
+    readonly property int playbackVolume: systemVolumeAvailable ? phoneVolume.percent :
+        Local.boundedVolume(playbackState.device.volume_percent)
+    Binding {
+        target: phoneVolume
+        property: "enabled"
+        value: phoneVolumeTarget
+    }
+    Binding {
+        target: phoneVolume
+        property: "refreshInterval"
+        value: Qt.application.active ? 1000 : 4000
+    }
     function setVolume(volume) {
+        if (volumeBlocked) return
+        if (systemVolumeAvailable) {
+            phoneVolume.setPercent(Local.boundedVolume(volume))
+            return
+        }
+        setReceiverVolume(volume)
+    }
+    function setReceiverVolume(volume) {
         var value = Local.boundedVolume(volume)
         if (localTransport) {
             runLocal(["volume", String(value)], null, function() { updateVolume(value) })
             return
         }
+        // If a local receiver is selected but its direct controls are not
+        // ready, never send an unaddressed volume request to another device.
+        if (localSelected && (!app.deviceId.value || app.deviceId.value === "-1")) return
         Spotify.setVolume(value, playbackOptions(), function(error) {
             if (!error) updateVolume(value)
             else app.showErrorMessage(error, qsTr("Volume change failed"))
@@ -404,7 +473,15 @@ Item {
                             //    playbackState.device = data.devices[i]
                         }
                         //console.log("controller.checkForNewDevices: list differs")
-                        devicesReloaded()
+                        // A receiver may have acquired a new Connect identifier.
+                    // Rebind only a uniquely identified active saved receiver
+                    // (or the known local Soloist); never transfer or start playback.
+                    var recovered = Native.recoveredReceiver(data.devices, app.deviceId.value, app.deviceName.value)
+                    if (recovered && recovered.id !== app.deviceId.value) {
+                        app.deviceId.value = recovered.id
+                        app.deviceId.sync()
+                    }
+                    devicesReloaded()
                     }
                 } catch (err) {
                     console.log("controller.checkForNewDevices: error: " + err)

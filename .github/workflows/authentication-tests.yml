@@ -28,6 +28,13 @@ jobs:
           make -j2
           ./authenticationtest
 
+      - name: Native phone volume regressions
+        working-directory: tests
+        run: |
+          qmake phonevolumetest.pro -o Makefile.phonevolume
+          make -f Makefile.phonevolume -j2
+          ./phonevolumetest
+
       - name: JavaScript regression tests
         run: |
           for test in tests/*.test.js; do

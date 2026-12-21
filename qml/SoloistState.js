@@ -19,7 +19,7 @@ function entityName(entity) {
 
 function imageList(entity) {
     var visual = entity && entity.decorations && entity.decorations.visual_identity
-    return visual && Array.isArray(visual.cover) ? visual.cover.filter(function(x) { return x && x.url }).map(function(x) { return {url: x.url} }) : []
+    return visual && Array.isArray(visual.cover) ? visual.cover.filter(function(x) { return x && x.url }).map(function(x) { var image = {url: x.url}; if (Number(x.width) > 0 && Number(x.height) > 0) { image.width = Number(x.width); image.height = Number(x.height) } return image }) : []
 }
 
 function entityId(uri) {

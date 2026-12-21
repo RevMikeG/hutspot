@@ -377,18 +377,20 @@ PlayerDockPage {
             maximumValue: 100
             handleVisible: false
             property bool adjusting: false
-            value: app.controller.playbackState.device.volume_percent
+            value: app.controller.playbackVolume
+            enabled: !app.controller.volumeBlocked
             onPressed: adjusting = true
             Connections {
-                target: app.controller.playbackState
-                onDeviceChanged: {
+                target: app.controller
+                onPlaybackVolumeChanged: {
                     if (!volumeSlider.adjusting)
-                        volumeSlider.value = app.controller.playbackState.device.volume_percent
+                        volumeSlider.value = app.controller.playbackVolume
                 }
             }
             onReleased: {
                 adjusting = false
                 app.controller.setVolume(Math.round(value))
+                volumeSlider.value = app.controller.playbackVolume
             }
         }
     }

@@ -13,7 +13,7 @@ Name:       hutspot
 %{!?qtc_make:%define qtc_make make}
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
-Version:    1.5.2
+Version:    1.6.0
 Release:    1
 Group:      Applications/Multimedia
 License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
@@ -29,6 +29,7 @@ BuildRequires:  pkgconfig(Qt5Core)
 BuildRequires:  pkgconfig(Qt5Qml)
 BuildRequires:  pkgconfig(Qt5Quick)
 BuildRequires:  pkgconfig(Qt5Network)
+BuildRequires:  pkgconfig(Qt5DBus)
 BuildRequires:  pkgconfig(openssl)
 BuildRequires:  pkgconfig(libresourceqt5)
 BuildRequires:  qt5-qttools-linguist
@@ -92,6 +93,11 @@ desktop-file-install --delete-original       \
 # << files
 
 %changelog
+* Mon Dec 21 2026 Hutspot Solo contributors - 1.6.0-1
+- Add guided setup, higher-resolution artwork and receiver queue refresh.
+- Synchronise local media volume with phone controls and recognise active audio routes.
+- Recover changed receiver identifiers without transferring playback.
+
 * Mon Dec 21 2026 Hutspot Solo contributors - 1.5.2-1
 - Install the Soloist runtime dependency libatomic and improve diagnostics.
 - Explain receiver pairing and support confirmed local-device activation.
