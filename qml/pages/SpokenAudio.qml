@@ -252,7 +252,7 @@ PlayerDockPage {
                 busy = false
                 if (error) feedback = error
                 else {
-                    feedback = qsTr("Playing on Jolla (Soloist).")
+                    feedback = qsTr("Playing on this phone (Soloist).")
                     app.controller.delayedRefreshPlaybackState()
                 }
             })
@@ -261,10 +261,13 @@ PlayerDockPage {
 
         // Resolve a fresh Connect device rather than reusing a possibly stale ID.
         app.listening.userSelection()
+        var selection = app.listening.serial
         function playOnDevice(fresh) {
+            if (selection !== app.listening.serial) { busy = false; return }
             options = Spoken.playbackOptions(fresh, null, resume)
             if (!options) { busy = false; feedback = qsTr("This item is unavailable for playback."); return }
             Spotify.getMyDevices(function(error, data) {
+                if (selection !== app.listening.serial) { busy = false; return }
                 if (error) {
                     busy = false
                     feedback = qsTr("Could not refresh playback devices.") + " " + errorMessage(error)
@@ -280,10 +283,16 @@ PlayerDockPage {
                 options.device_id = device.id
                 Spotify.play(options, function(playError) {
                     busy = false
+                    if (selection !== app.listening.serial) return
                     if (playError) {
                         feedback = errorMessage(playError) + " " +
                             qsTr("Spotify Web API playback of episodes and chapters is not guaranteed. Choose a compatible device, use Soloist on Jolla, or open this item in Spotify.")
                     } else {
+                        if (!app.controller.localSelected && app.deviceName.value === device.name && app.deviceId.value !== device.id) {
+                            app.deviceId.value = device.id
+                            app.deviceId.sync()
+                        }
+                        app.listening.armConnectBook(fresh, device.id)
                         feedback = qsTr("Playback requested on your Spotify Connect device.")
                         app.controller.delayedRefreshPlaybackState()
                     }
@@ -450,7 +459,7 @@ PlayerDockPage {
                     busy = true
                     app.listening.playBook(entry, function(error) {
                         busy = false
-                        feedback = error || qsTr("Playing on Jolla (Soloist).")
+                        feedback = error || qsTr("Playing on this phone (Soloist).")
                     })
                 }
             }
@@ -468,7 +477,7 @@ PlayerDockPage {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: currentLocalItem ?
                     (app.controller.playbackState.is_playing ? qsTr("Pause") : qsTr("Resume")) : localPlayback ?
-                    (resumeInfo && resumeInfo.resume > 0 ? qsTr("Resume on Jolla at %1").arg(Spoken.durationText(resumeInfo.resume)) : qsTr("Play on Jolla (Soloist)")) :
+                    (resumeInfo && resumeInfo.resume > 0 ? qsTr("Resume on Jolla at %1").arg(Spoken.durationText(resumeInfo.resume)) : qsTr("Play on this phone")) :
                     (resumeInfo && resumeInfo.resume > 0 ? qsTr("Resume at %1").arg(Spoken.durationText(resumeInfo.resume)) : qsTr("Play"))
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy && entry.uri.length > 0
                 onClicked: {
@@ -500,7 +509,7 @@ PlayerDockPage {
                 onClicked: playEntry(false, localPlayback)
             }
             Button {
-                visible: detail && !isCollection && localPlayback
+                visible: detail && !isCollection && localPlayback && !app.controller.localSelected
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: qsTr("Play on selected Connect device")
                 enabled: app.hasValidToken && detail && entry.playable && !busy && !detailBusy && entry.uri.length > 0

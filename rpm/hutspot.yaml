@@ -4,7 +4,7 @@ Version: 1.6.1
 Group: Applications/Multimedia
 URL: https://github.com/RevMikeG/hutspot
 License: MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
-Release: 2
+Release: 3
 # This must be generated before uploading a package to a remote build service.
 # Usually this line does not need to be modified.
 Sources:

@@ -19,6 +19,19 @@ PlayerDockPage {
     allowedOrientations: Orientation.All
     property bool isBusy: waitForInSpotifyList.running || app.soloist.activationBusy
     property bool soloistRegistered: false
+    property string localConnectId: ""
+
+    function localStatus() {
+        if (!app.soloist.serviceRunning) return qsTr("Soloist is not running")
+        if (app.soloist.activationBusy) return qsTr("Activating Soloist…")
+        var state = app.soloist.snapshot
+        var description = app.controller.localSelected ? qsTr("Selected") : qsTr("Tap to select")
+        if (state && state.is_active) {
+            description += " · " + (state.status === "playing" ? qsTr("Playing") : qsTr("Active"))
+            if (typeof state.volume === "number") description += " · " + Local.boundedVolume(state.volume) + "%"
+        } else description += " · " + (soloistRegistered ? qsTr("Available") : qsTr("Not paired"))
+        return description
+    }
 
     function activateLocal() {
         // Only an explicit user action may switch the receiver.
@@ -114,34 +127,64 @@ PlayerDockPage {
                     visible: running
                 }
             }
+            SectionHeader {
+                visible: app.useSoloist
+                text: qsTr("This phone")
+            }
+            ListItem {
+                width: parent.width
+                visible: app.useSoloist
+                contentHeight: localRow.height + 2 * Theme.paddingMedium
+                enabled: app.soloist.serviceRunning && !app.soloist.busy &&
+                    !app.soloist.activationBusy && !app.soloist.spokenCallback &&
+                    (app.soloist.localControlConfigured || !!devicesPage.localConnectId)
+                onClicked: {
+                    if (app.soloist.localControlConfigured) devicesPage.activateLocal()
+                    else app.setDevice(devicesPage.localConnectId, Local.deviceName, function(error) {
+                        if (!error) devicesPage.refreshDevices()
+                    })
+                }
+                Column {
+                    id: localRow
+                    x: Theme.horizontalPageMargin
+                    width: parent.width - 2*x
+                    anchors.verticalCenter: parent.verticalCenter
+                    Label {
+                        width: parent.width
+                        color: app.controller.localSelected ? Theme.highlightColor : Theme.primaryColor
+                        text: qsTr("Hutspot Solo — this phone")
+                        truncationMode: TruncationMode.Fade
+                    }
+                    Label {
+                        width: parent.width
+                        color: Theme.secondaryColor
+                        font.pixelSize: Theme.fontSizeSmall
+                        wrapMode: Text.WordWrap
+                        text: devicesPage.localStatus()
+                    }
+                }
+            }
             Label {
                 x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
-                visible: app.useSoloist && app.soloist.serviceRunning
+                width: parent.width - 2*x
+                visible: app.useSoloist && app.soloist.serviceRunning && !devicesPage.soloistRegistered &&
+                    !(app.soloist.snapshot && app.soloist.snapshot.is_active)
                 wrapMode: Text.WordWrap
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall
-                text: app.soloist.snapshot && app.soloist.snapshot.is_active ?
-                    qsTr("Local Soloist is active.") :
-                    devicesPage.soloistRegistered ?
-                    qsTr("Soloist is registered with Spotify. Long-press its device to select it, or activate it locally.") :
-                    qsTr("First-time pairing: on another device on the same Wi-Fi network, open the official Spotify app using the same account, select Jolla (Soloist), start a track, then reload Devices here.")
-            }
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: app.useSoloist && app.soloist.serviceRunning && app.soloist.localControlConfigured
-                enabled: !app.soloist.busy && !app.soloist.activationBusy && !app.soloist.spokenCallback
-                text: app.soloist.activationBusy ? qsTr("Activating Soloist…") : qsTr("Activate local Soloist")
-                onClicked: devicesPage.activateLocal()
+                text: qsTr("First-time pairing: in the official Spotify app on the same network, select Jolla (Soloist), start a track, then reload Devices.")
             }
             Label {
                 x: Theme.horizontalPageMargin
-                width: parent.width - 2 * Theme.horizontalPageMargin
+                width: parent.width - 2*x
                 visible: app.useSoloist && app.soloist.serviceRunning && !app.soloist.localControlConfigured
                 wrapMode: Text.WordWrap
                 color: Theme.secondaryColor
                 font.pixelSize: Theme.fontSizeSmall
-                text: qsTr("For direct activation and local playback controls, enable local controls in Soloist setup and updates.")
+                text: qsTr("Enable local controls in Soloist setup and updates to use direct activation.")
+            }
+            SectionHeader {
+                text: qsTr("Spotify Connect devices")
             }
         }
 
@@ -149,16 +192,23 @@ PlayerDockPage {
             id: delegate
             width: parent.width
             opacity: sp == 1 ? 1.0 : 0.4
+            contentHeight: column.height + 2 * Theme.paddingSmall
+            onClicked: {
+                if (sp == 1 && !app.soloist.activationBusy)
+                    app.setDevice(model.deviceId, model.name, function(error) { if (!error) devicesPage.refreshDevices() })
+            }
 
             Column {
                 id: column
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * Theme.horizontalPageMargin
+                anchors.verticalCenter: parent.verticalCenter
                 Label {
                     id: nameLabel
+                    width: parent.width
                     //color: is_active ? Theme.highlightColor : Theme.primaryColor
-                    color: Theme.primaryColor
-                    textFormat: Text.StyledText
+                    color: !app.controller.localSelected && sp == 1 && app.controller.getDeviceId() === model.deviceId ? Theme.highlightColor : Theme.primaryColor
+                    textFormat: Text.PlainText
                     truncationMode: TruncationMode.Fade
                     //width: parent.width - countLabel.width
                     text: getNameLabelText(sp, deviceIndex, name)
@@ -213,8 +263,8 @@ PlayerDockPage {
         }
 
         ViewPlaceholder {
-            enabled: listView.count === 0
-            text: qsTr("Nothing Devices found")
+            enabled: listView.count === 0 && !app.useSoloist
+            text: qsTr("No other devices found")
         }
 
         VerticalScrollDecorator {}
@@ -250,7 +300,7 @@ PlayerDockPage {
         var str = name ? name : qsTr("Unknown Name")
         if(sp) {
             str += ", " + app.controller.devices.get(deviceIndex).type
-            if (app.useSoloist && name === Local.deviceName) str += " · " + qsTr("this device")
+
             //str += " [Spotify]"
         } else { //if(discovery) {
             str += ", " + app.foundDevices[deviceIndex].deviceType
@@ -263,19 +313,16 @@ PlayerDockPage {
         var str = ""
         if(sp) {
             var device = app.controller.devices.get(deviceIndex)
-            var local = app.useSoloist && device.name === Local.deviceName && app.soloist.snapshot && app.soloist.snapshot.is_active
-            str = (local && typeof app.soloist.snapshot.volume === "number" ? Local.boundedVolume(app.soloist.snapshot.volume) : device.volume_percent) + "%"
-            str += ", "
-            str += (local || device.is_active)
-                    ? qsTr("active") : qsTr("inactive")
-            str += ", "
-            str += device.is_restricted
-                    ? qsTr("restricted") : qsTr("unrestricted")
+            if (!app.controller.localSelected && app.controller.getDeviceId() === device.id)
+                str = qsTr("Selected") + " · "
+            str += device.is_active ? qsTr("Active") : qsTr("Inactive")
+            if (device.is_restricted) str += " · " + qsTr("Restricted")
+            else if (device.supports_volume !== false && typeof device.volume_percent === "number") str += " · " + device.volume_percent + "%"
+            else str += " · " + qsTr("Device volume unavailable")
             return str
         } else {
             var discovered = app.foundDevices[deviceIndex]
-            str = app.useSoloist && discovered.remoteName === "Jolla (Soloist)" ?
-                    qsTr("Discovered — pair or reload") : qsTr("inactive")
+            str = qsTr("Discovered — pair or reload")
         }
         return str
     }
@@ -309,6 +356,7 @@ PlayerDockPage {
 
         itemsModel.clear()
         soloistRegistered = false
+        localConnectId = ""
 
         var devArr = []
         for(i=0;i<app.controller.devices.count;i++)
@@ -316,7 +364,11 @@ PlayerDockPage {
         devArr.sort(function(a,b) {return a.device.name.localeCompare(b.device.name)})
         for(i=0;i<devArr.length;i++) {
             var item = devArr[i]
-            if (item.device.name === "Jolla (Soloist)") soloistRegistered = true
+            if (app.useSoloist && item.device.name === Local.deviceName) {
+                soloistRegistered = true
+                if (item.device.id && item.device.id !== "-1") localConnectId = item.device.id
+                continue
+            }
             itemsModel.append({deviceId: item.device.id,
                                name: item.device.name,
                                deviceIndex: item.deviceIndex,
@@ -330,6 +382,7 @@ PlayerDockPage {
             devArr[i] = {device: app.foundDevices[i], deviceIndex: i}
         devArr.sort(function(a,b) {return a.device.remoteName.localeCompare(b.device.remoteName)})
         for(i=0;i<devArr.length;i++) {
+            if (app.useSoloist && devArr[i].device.remoteName === Local.deviceName) continue
             var found = 0
             for(j=0;j<itemsModel.count;j++) {
                 if(itemsModel.get(j).name === devArr[i].device.remoteName) {

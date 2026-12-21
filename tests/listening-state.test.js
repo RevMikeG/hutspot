@@ -99,7 +99,7 @@ const Spotify = {getSpokenDetails(kind,id,cb){
         chapter_number:chapter.chapterNumber,duration_ms:chapter.duration}],next:null})
 }}
 const ctx = vm.createContext({console, app, Spotify, Listen:L, Spoken:S, Local,
-    account:'account', records:{}, lastSample:null, lastPlayingSample:null, lastPlayingEntry:null, activeEntry:null, pendingQueue:[],
+    account:'account', records:{}, connectBook:null, connectLast:null, connectState:null, connectSeek:null, lastSample:null, lastPlayingSample:null, lastPlayingEntry:null, activeEntry:null, pendingQueue:[],
     transitioning:false,userPaused:false,suppressedUntil:0,lastWrite:0,serial:0,resumeGuard:null,
     sleepEndUri:"",sleepDeadline:0,sleepSeconds:0,sleepTarget:"",canSleepAtEnd:true,
     queueConfig:{value:"{}",sync(){}},progressConfig:{value:'{}',sync(){}},qsTr:s=>s,Date:{now:()=>now}})
@@ -354,3 +354,139 @@ app.soloist.snapshot=state(null,0,'idle',false)
 ctx.observe(app.soloist.snapshot)
 assert.equal(autoStarted.uri,anotherEpisode.uri)
 console.log('PASS: podcast advancement is opt-in and follows the requested order')
+
+// A receiver may automatically leave an audiobook and start a podcast.
+// The same verified device must continue the book, not the podcast.
+ctx.playSpoken=undefined
+vm.runInContext(funcs,ctx)
+ctx.userSelection()
+ctx.pendingQueue=[]
+app.podcastAutoNext.value=false
+app.controller.localSelected=true
+Spotify.getSpokenChildren=(kind,id,opts,cb)=>cb(null,{items:[0,1,2].map(i=>({
+    id:'C'+i,type:'chapter',uri:ch(i).uri,duration_ms:60000,
+    resume_point:{resume_position_ms:0,fully_played:false}
+})).slice(opts.offset,opts.offset+opts.limit),next:null})
+Spotify.getSpokenDetails=(kind,id,cb)=>cb(null,{id,type:kind,uri:'spotify:episode:'+id,duration_ms:60000,
+    resume_point:{resume_position_ms:0,fully_played:false}})
+ctx.playSpoken(ch(0),false,err=>assert.equal(err,null))
+now+=10000
+ctx.observe(state(ch(0),59000))
+now+=1500
+app.soloist.snapshot=state(ep,500)
+ctx.observe(app.soloist.snapshot)
+assert.equal(played.at(-1).uri,ch(1).uri,'replace an automatic podcast transition on Soloist')
+ctx.userSelection()
+ctx.playSpoken(ch(0),false,err=>assert.equal(err,null))
+now+=10000
+ctx.observe(state(ch(0),45000))
+now+=1500
+app.soloist.snapshot=state(ep,500)
+const oldCount=played.length
+ctx.observe(app.soloist.snapshot)
+assert.equal(played.length,oldCount,'do not override an unrelated early switch')
+
+const remoteStarts=[]
+app.deviceId={value:'phone'}
+app.controller.localSelected=false
+app.controller.delayedRefreshPlaybackState=()=>{}
+const web=(entry,pos,id='phone',playing=true)=>({
+    device:{id,is_active:true}, item:entry && {uri:entry.uri,duration_ms:entry.duration},
+    is_playing:playing,progress_ms:pos,repeat_state:'off'
+})
+Spotify.play=(options,cb)=>{remoteStarts.push(JSON.parse(JSON.stringify(options)));cb(null)}
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+now+=1500
+ctx.observeConnect(web(ep,500))
+assert.equal(remoteStarts.length,1)
+assert.equal(remoteStarts[0].device_id,'phone')
+assert.equal(remoteStarts[0].uris[0],ch(1).uri)
+assert.equal(ctx.connectBook.entry.uri,ch(1).uri)
+now+=1000
+ctx.observeConnect(web({...ch(1),uri:'spotify:chapter:C1'},500))
+assert.equal(ctx.connectBook.confirmed,true,'receiver chapter aliases match')
+now+=10000
+ctx.observeConnect(web(ch(1),59000))
+now+=1500
+ctx.observeConnect(web(ch(2),500))
+assert.equal(remoteStarts.length,1,'already playing next chapter must not restart')
+assert.equal(ctx.connectBook.entry.uri,ch(2).uri)
+
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+ctx.pauseRequested()
+now+=1500
+ctx.observeConnect(web(ep,500))
+assert.equal(remoteStarts.length,1,'explicit pause cancels chapter advancement')
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+now+=1500
+ctx.observeConnect(web(ep,500,'speaker'))
+assert.equal(remoteStarts.length,1,'never transfer or play on a different receiver')
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+ctx.userSelection()
+now+=1500
+ctx.observeConnect(web(ep,500))
+assert.equal(remoteStarts.length,1,'manual skip cancels continuation')
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),20000))
+now+=1500
+ctx.observeConnect(web(ep,500))
+assert.equal(remoteStarts.length,1,'midchapter switch is not a natural boundary')
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),20000))
+ctx.rememberConnectSeek(ch(0).uri,59000)
+now+=1000
+ctx.observeConnect(web(ch(0),59000))
+now+=1500
+ctx.observeConnect(web(ep,500))
+assert.equal(remoteStarts.length,2,'confirmed remote near-end seek allows advancement')
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+Spotify.getMyDevices=cb=>cb(null,{devices:[{id:'phone',is_active:true}]})
+now+=1500
+ctx.observeConnect(null)
+assert.equal(remoteStarts.length,3,'empty state requires confirmation of same active device')
+console.log('PASS: automatic podcast fallback, chapter aliases, selected Connect receiver, pause, skip, seek, and natural-only advancement')
+
+// A podcast might start during the asynchronous next-chapter lookup.
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+let nextReply
+const fetchBefore=Spotify.getSpokenChildren
+Spotify.getSpokenChildren=(kind,id,opts,cb)=>{nextReply=()=>fetchBefore(kind,id,opts,cb)}
+now+=1500
+ctx.observeConnect(web(null,0,'phone',false))
+assert.equal(ctx.transitioning,true)
+now+=500
+ctx.observeConnect(web(ep,250))
+nextReply()
+assert.equal(remoteStarts.length,4,'idle followed by autoplay during lookup still advances the book')
+ctx.userSelection()
+ctx.armConnectBook(ch(0),'phone')
+now+=10000
+ctx.observeConnect(web(ch(0),59000))
+now+=1500
+ctx.observeConnect(web(ep,500))
+ctx.pauseRequested()
+nextReply()
+assert.equal(remoteStarts.length,4,'late lookup must not restart a paused receiver')
+console.log('PASS: receiver autoplay race and asynchronous pause cancellation')

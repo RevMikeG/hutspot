@@ -93,7 +93,7 @@ const seekCtx = vm.createContext({
     localSeekSerial:0, playheadNow:now, pendingLocalSeek:null,
     localSnapshot:{type:'playback_state',item:{uri:chapter.uri}},
     playbackState:{item:{uri:'spotify:track:Old',duration_ms:1000},progress_ms:0},
-    app:{listening:{userSeek(){}},showErrorMessage(_,error){errors.push(error)}},
+    app:{listening:{userSeek(){},rememberConnectSeek(){}},showErrorMessage(_,error){errors.push(error)}},
     Date:{now:()=>now}, qsTr:s=>s,
     refreshPlaybackState(){}, updateLocalState(){}, seekConfirmed(position){confirmed.push(position)},
     runLocal(args,cb){requests.push({args:Array.from(args),cb})},

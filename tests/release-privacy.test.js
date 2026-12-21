@@ -43,9 +43,11 @@ assert.equal(events.at(-1),'quit')
 assert.ok(events.includes('clear-listening'))
 const data = vm.createContext({
   serial:5,transitioning:true,activeEntry:{},lastSample:{},resumeGuard:{},
+  connectBook:{},connectLast:{},connectState:{},connectSeek:{},
   records:{old:{}},pendingQueue:[{}],progressConfig:cv('old'),queueConfig:cv('old'),
   cancelSleep(){events.push('cancel-sleep')}, clearCompletionAnchor(){}
 })
+vm.runInContext(functionText(listening,'clearConnectBook'),data)
 vm.runInContext(functionText(listening,'clearStoredListeningData'),data)
 data.clearStoredListeningData()
 assert.equal(data.serial,6)
@@ -54,6 +56,8 @@ assert.equal(data.progressConfig.value,'{}')
 assert.equal(data.queueConfig.value,'{}')
 assert.equal(data.pendingQueue.length,0)
 assert.equal(data.activeEntry,null)
+assert.equal(data.connectBook,null)
+assert.equal(data.connectState,null)
 assert.match(src,/settings_.setValue\("spotify-pkce\/signedOut", true\);\s*clearSession\(\)/)
 assert.match(src,/if \(signedOut_ \|\| pending_ \|\| server_.isListening\(\)\) return;/)
 assert.match(qml,/if \(accountDisconnected \|\| !spotify.isLinked\(\)\) return/)

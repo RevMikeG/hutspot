@@ -2,6 +2,11 @@
 
 ## 1.6.1 — 21 December 2026
 
+### Maintenance update (1.6.1-3)
+
+- Follow audiobook chapters on compatible selected Connect receivers as well as Soloist, including when a receiver starts unrelated audio at the chapter boundary.
+- Show the locally managed Soloist receiver separately from Spotify Connect devices, with clearer selection and volume status.
+
 ### Maintenance update (1.6.1-2)
 
 - Restore audiobook listings when Spotify represents a book as a show, and exclude verified book identities from podcast listings.

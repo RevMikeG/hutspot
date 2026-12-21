@@ -115,9 +115,7 @@ Spoken-audio controls include:
 - Continue listening.
 - Automatic audiobook chapter advancement.
 
-Automatic chapter advancement requires Hutspot Solo
-to remain running, a local receiver and available
-Spotify metadata and entitlement.
+Automatic chapter advancement requires Hutspot Solo to remain running, a compatible active receiver, and available Spotify metadata and entitlement. On a separate Connect device, start the chapter through Hutspot Solo so the app can follow the book on that receiver.
 
 Playback speed adjustment is not currently supported
 by the documented Soloist control interface.
@@ -169,6 +167,6 @@ For account controls, see [privacy information](privacy.md).
 
 ## Spoken-audio progress and controls
 
-The audiobook page shows confirmed chapter completion and, when all chapter lengths are loaded, listening progress and remaining time. Unknown resume positions are not treated as confirmed progress. Use Load remaining chapters for longer books. Podcast episode filters and ordering apply to the results already loaded; use Load more to check additional episodes. Continue listening checks recent items on Jolla and can also check a limited selection of saved audiobooks and podcasts for Spotify resume information. In Settings, choose skip intervals and optionally enable automatic podcast continuation and its direction. Audiobooks continue to the next chapter after a natural end; pausing, a sleep timer or a queued item takes priority.
+The audiobook page shows confirmed chapter completion and, when all chapter lengths are loaded, listening progress and remaining time. Unknown resume positions are not treated as confirmed progress. Use Load remaining chapters for longer books. Podcast episode filters and ordering apply to the results already loaded; use Load more to check additional episodes. Continue listening checks recent items on Jolla and can also check a limited selection of saved audiobooks and podcasts for Spotify resume information. In Settings, choose skip intervals and optionally enable automatic podcast continuation and its direction. Audiobooks continue to the next chapter after a confirmed natural end. Pausing or changing receiver cancels pending continuation; on Soloist, an end-of-item sleep timer or a queued item takes priority.
 
-For playback through Soloist, select Jolla (Soloist) in Devices or tap Activate local Soloist. Its playback volume and the physical volume buttons use the local receiver. Other devices are listed separately when Spotify reports them; devices that do not support remote volume commands cannot be adjusted with the Connect slider.
+For playback through Soloist, open Devices and tap Hutspot Solo — this phone. The Spotify Connect devices section lists other receivers, including any separate Spotify app on the same phone. Tap a receiver to select it. Its playback volume and the physical volume buttons use the local receiver. Other devices are listed separately when Spotify reports them; devices that do not support remote volume commands cannot be adjusted with the Connect slider.

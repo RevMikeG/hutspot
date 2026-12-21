@@ -89,3 +89,32 @@ assert.match(devices,/enabled: sp == 1 && !app.soloist.activationBusy/)
 assert.match(devices,/Discovered — pair or reload/)
 assert.match(soloist,/\["--data-dir", StandardPaths.home \+ "\/\.local\/share\/hutspot-soloist"\]/)
 console.log('PASS: activation is explicit, confirmed, bounded, and cannot change selection on failure; discovery and managed path remain distinct')
+
+// Do not show the locally managed Soloist a second time in the Connect
+// list, but preserve other Jolla-named receivers and distinct Connect IDs.
+const rows=[]
+const remoteList=[
+    {id:'local',name:'Jolla (Soloist)',type:'Speaker',is_active:true},
+    {id:'phone',name:'Jolla Phone (2026)',type:'Smartphone',is_active:false},
+    {id:'other',name:'Jolla Phone (2026)',type:'Smartphone',is_active:false},
+    {id:'speaker',name:'Living room',type:'Speaker',is_active:false}
+]
+const list=vm.createContext({
+    Local:State,soloistRegistered:false,localConnectId:'',
+    app:{useSoloist:true,controller:{devices:{count:remoteList.length,get:i=>remoteList[i]}},
+        foundDevices:[{deviceID:'d-local',remoteName:'Jolla (Soloist)'},{deviceID:'d-other',remoteName:'Another speaker'}]},
+    itemsModel:{clear(){rows.length=0},append(row){rows.push(row)},get(i){return rows[i]},get count(){return rows.length}}
+})
+vm.runInContext(method(devices,'refreshDevices'),list)
+list.refreshDevices()
+assert.equal(list.localConnectId,'local')
+assert.equal(list.soloistRegistered,true)
+assert.equal(rows.filter(r=>r.name==='Jolla (Soloist)').length,0)
+assert.deepEqual(rows.filter(r=>r.name==='Jolla Phone (2026)').map(r=>r.deviceId),['phone','other'])
+assert.equal(rows.filter(r=>r.name==='Another speaker').length,1)
+assert.match(devices,/Hutspot Solo — this phone/)
+assert.match(devices,/Spotify Connect devices/)
+list.app.useSoloist=false
+list.refreshDevices()
+assert.equal(rows.filter(r=>r.name==='Jolla (Soloist)').length,1)
+console.log('PASS: local receiver shown once; distinct Connect receivers remain selectable')

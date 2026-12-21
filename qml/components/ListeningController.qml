@@ -19,6 +19,12 @@ Item {
         lastPlayingSample.duration > 0 && lastPlayingSample.duration - lastPlayingSample.position <= 10000
     property var activeEntry: null
     property var resumeGuard: null
+    property var connectBook: null
+    property var connectLast: null
+    property var connectState: null
+    property var connectSeek: null
+    readonly property bool nearConnectEnd: !!connectLast && connectLast.duration > 0 &&
+        connectLast.duration - connectLast.position <= 10000
     property bool transitioning: false
     property bool userPaused: false
     property double suppressedUntil: 0
@@ -60,6 +66,7 @@ Item {
     }
     function loadAccount() {
         records = account ? (allRecords()["user:" + account] || {}) : {}
+        clearConnectBook()
         activeEntry = null
         lastSample = null
         clearCompletionAnchor()
@@ -75,6 +82,7 @@ Item {
         cancelSleep()
         ++serial
         transitioning = false
+        clearConnectBook()
         activeEntry = null
         lastSample = null
         clearCompletionAnchor()
@@ -124,6 +132,7 @@ Item {
         if (sleepEndUri) cancelSleep()
         saveCurrent()
         ++serial
+        clearConnectBook()
         if (app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
         transitioning = false
         userPaused = false
@@ -139,6 +148,8 @@ Item {
         // Do not suppress a genuinely finished chapter after a near-end seek.
         lastSample = null
         clearCompletionAnchor()
+        connectLast = null
+        if (transitioning) { ++serial; transitioning = false; clearConnectBook() }
     }
     function pauseRequested() {
         saveCurrent()
@@ -146,7 +157,9 @@ Item {
         clearCompletionAnchor()
         suppressedUntil = Date.now() + 8000
         // Cancel a pending chapter lookup rather than start after a pause.
-        if (transitioning) { ++serial; transitioning = false }
+        connectLast = null
+        connectSeek = null
+        if (transitioning) { ++serial; transitioning = false; clearConnectBook() }
     }
     function resumeRequested() {
         userPaused = false
@@ -239,6 +252,7 @@ Item {
         if (!Listen.isSpoken(entry) || entry.playable === false) { callback(qsTr("Item unavailable.")); return }
         if (sleepEndUri) cancelSleep()
         saveCurrent()
+        clearConnectBook()
         ++serial
         var token = serial
         transitioning = true
@@ -271,13 +285,185 @@ Item {
         else begin(entry)
     }
 
+
+    // Connect receivers are separate from the locally managed Soloist. A
+    // chapter started here (or a known chapter transferred to this receiver)
+    // is followed on the confirmed device only, never on a different device.
+    function clearConnectBook() {
+        connectBook = null
+        connectLast = null
+        connectState = null
+        connectSeek = null
+    }
+
+    function armConnectBook(entry, deviceId) {
+        clearConnectBook()
+        if (!entry || entry.parentKind !== "audiobook" || !deviceId || deviceId === "-1") return
+        connectBook = {entry:entry, deviceId:deviceId, confirmed:false, started:Date.now()}
+        userPaused = false
+        suppressedUntil = 0
+    }
+
+    function connectReceiverMatches(id) {
+        return !app.accountDisconnected && !app.controller.localSelected && !app.soloist.activationBusy && !!id &&
+            (!app.deviceId.value || app.deviceId.value === "-1" || app.deviceId.value === id)
+    }
+
+    function rememberConnectSeek(uri, position) {
+        if (transitioning && connectBook) { ++serial; transitioning = false; clearConnectBook(); return }
+        connectLast = null
+        connectSeek = connectBook && Listen.sameSpokenItem(connectBook.entry.uri, uri) ?
+            {uri:uri, position:position, until:Date.now()+12000} : null
+    }
+
+    function observeConnect(state) {
+        if (app.controller.localSelected || app.accountDisconnected) { clearConnectBook(); return }
+        var now = Date.now()
+        var item = state && state.item
+        var device = state && state.device
+        // A no-content response alone cannot prove completion. Verify that
+        // our receiver is still active before interpreting a near-end gap.
+        if (!state && connectBook && connectLast && !transitioning &&
+                connectLast.duration-connectLast.position <= 10000 &&
+                !userPaused && now >= suppressedUntil) {
+            var sessionId = connectBook.deviceId
+            var token = serial
+            Spotify.getMyDevices(function(error,data) {
+                if (token !== serial || !connectBook || connectBook.deviceId !== sessionId ||
+                        !connectReceiverMatches(sessionId) || error || !data || !Array.isArray(data.devices)) return
+                for (var i=0; i<data.devices.length; i++)
+                    if (data.devices[i].id === sessionId && data.devices[i].is_active) {
+                        observeConnect({device:data.devices[i],item:null,is_playing:false,progress_ms:0})
+                        return
+                    }
+                clearConnectBook()
+            })
+            return
+        }
+        if (!device || !device.is_active || !connectReceiverMatches(device.id)) {
+            clearConnectBook()
+            return
+        }
+        var previousState = connectState
+        connectState = state
+        if (transitioning) return
+        if (connectBook && connectBook.deviceId !== device.id) clearConnectBook()
+        if (!connectBook) {
+            if (now < suppressedUntil || userPaused || !item || !item.uri) return
+            var known = records[item.uri] && records[item.uri].entry
+            if (!known && item.uri.indexOf("spotify:episode:") === 0) {
+                var alias = "spotify:chapter:" + item.uri.split(":").pop()
+                known = records[alias] && records[alias].entry
+            }
+            if (!known && item.uri.indexOf("spotify:chapter:") === 0) {
+                var episode = "spotify:episode:" + item.uri.split(":").pop()
+                known = records[episode] && records[episode].entry
+            }
+            if (!known || known.parentKind !== "audiobook") return
+            armConnectBook(known, device.id)
+            connectState = state
+        }
+        var session = connectBook
+        var entry = session.entry
+        var sample = Listen.connectSample(state, entry.duration, now)
+        if (!sample) return
+        var same = Listen.sameSpokenItem(sample.uri, entry.uri)
+        if (same) {
+            sample.uri = entry.uri
+            sample.duration = Number(item.duration_ms) || entry.duration
+            if (!session.confirmed) {
+                connectBook = {entry:entry, deviceId:device.id, confirmed:true, started:session.started}
+                session = connectBook
+            }
+        } else if (!session.confirmed) {
+            if (now - session.started > 15000) clearConnectBook()
+            return
+        }
+        if (connectSeek) {
+            if (same && Math.abs(sample.position-connectSeek.position) <= 3000) connectSeek = null
+            else if (now >= connectSeek.until) { clearConnectBook(); return }
+            else return
+        }
+        // Repeat-one intentionally keeps the current item. A user pause,
+        // manual skip, or receiver transfer must not schedule another chapter.
+        var previous = connectLast
+        var finished = Listen.automaticBoundary(previous,sample,now,
+            userPaused || now < suppressedUntil || sample.repeat === "track" ||
+            (previous && previous.repeat === "track"))
+        if (finished) {
+            save(entry, previous.duration, true, true)
+            connectLast = null
+            advanceConnectChapter(entry, device.id, sample)
+        } else if (same) {
+            save(entry,sample.position,false,sample.status === "paused" && (!previousState || previousState.is_playing))
+            connectLast = sample.status === "playing" ? sample : null
+            if (sample.status === "playing") userPaused = false
+        } else clearConnectBook()
+    }
+
+    function advanceConnectChapter(entry, deviceId, boundary) {
+        if (transitioning || !connectReceiverMatches(deviceId)) return
+        var token = ++serial
+        transitioning = true
+        function allowed() {
+            return token === serial && !userPaused && connectBook &&
+                connectBook.deviceId === deviceId && connectReceiverMatches(deviceId) &&
+                connectState && connectState.device && connectState.device.is_active &&
+                connectState.device.id === deviceId
+        }
+        function finish(error) {
+            if (token !== serial) return
+            transitioning = false
+            if (error) app.showErrorMessage(null,error)
+            clearConnectBook()
+        }
+        locateBookChapter(entry,token,function(error,resolved) {
+            if (!allowed()) { finish(null); return }
+            if (error || !resolved) { finish(error || qsTr("Couldn't find the next chapter.")); return }
+            fetchChapter(parentOf(resolved),resolved.chapterIndex+1,function(err,next) {
+                if (!allowed()) { finish(null); return }
+                if (err || !next) { finish(err); return }
+                var actual = connectState.item && connectState.item.uri || ""
+                if (Listen.sameSpokenItem(actual,next.uri) && connectState.is_playing) {
+                    transitioning = false
+                    armConnectBook(next,deviceId)
+                    return
+                }
+                // The native queue may have started a podcast automatically
+                // at the observed boundary. Do not override a later selection.
+                if (!Listen.boundaryAllowsItem(boundary,actual,entry.uri,Number(connectState.progress_ms)||0,Date.now())) { finish(null); return }
+                freshResume(next,function(fresh) {
+                    if (!allowed()) { finish(null); return }
+                    var current = connectState.item && connectState.item.uri || ""
+                    if (Listen.sameSpokenItem(current,next.uri) && connectState.is_playing) {
+                        transitioning = false
+                        armConnectBook(next,deviceId)
+                        return
+                    }
+                    if (!Listen.boundaryAllowsItem(boundary,current,entry.uri,Number(connectState.progress_ms)||0,Date.now()) || fresh.playable === false) { finish(null); return }
+                    var options = Spoken.playbackOptions(fresh,deviceId,true)
+                    if (!options) { finish(qsTr("This chapter is not available.")); return }
+                    Spotify.play(options,function(playError) {
+                        if (token !== serial) return
+                        if (playError) { finish(qsTr("Couldn't play the next audiobook chapter on the selected Connect device.")); return }
+                        if (!allowed()) { finish(null); return }
+                        transitioning = false
+                        armConnectBook(fresh,deviceId)
+                        save(fresh,fresh.resume || 0,false,true)
+                        app.controller.delayedRefreshPlaybackState()
+                    })
+                })
+            })
+        })
+    }
+
     function snapshotEntry(state) {
         var uri = state.item && state.item.uri
         if (!uri || !/^spotify:(episode|chapter):/.test(uri)) return null
-        if (activeEntry && activeEntry.uri === uri && activeEntry.parentId) return activeEntry
+        if (activeEntry && Listen.sameSpokenItem(activeEntry.uri, uri) && activeEntry.parentId) return activeEntry
         var saved = records[uri]
         var selected = app.controller.selectedSpokenEntry
-        if (selected && selected.uri === uri && Listen.isSpoken(selected) &&
+        if (selected && Listen.sameSpokenItem(selected.uri, uri) && Listen.isSpoken(selected) &&
                 (selected.parentId || !saved || !saved.entry)) return selected
         if (saved && saved.entry && saved.entry.parentId) return saved.entry
         var converted = Local.convert(state, null, null, null)
@@ -312,7 +498,7 @@ Item {
         if (!duration && entry) duration = entry.duration
         if (!duration && app.controller.playbackState.item && app.controller.playbackState.item.uri === uri)
             duration = Number(app.controller.playbackState.item.duration_ms) || 0
-        var sample = {uri: uri, status: Listen.terminalStatus(state, duration),
+        var sample = {uri: entry ? entry.uri : uri, status: Listen.terminalStatus(state, duration),
             duration: duration, position: Local.positionAt(state, duration, now), time: now}
         var pending = app.controller.pendingLocalSeek
         if (pending && pending.uri === uri &&
@@ -325,8 +511,10 @@ Item {
         var prior = lastSample
         if (prior && prior.uri === sample.uri && prior.status === "paused" && sample.status === "playing")
             userPaused = false
-        var finished = Listen.ended(older, sample, now, userPaused || now < suppressedUntil)
         var oldEntry = lastPlayingEntry || activeEntry
+        var bookBoundary = oldEntry && (oldEntry.kind === "chapter" || oldEntry.parentKind === "audiobook")
+        var finished = bookBoundary ? Listen.automaticBoundary(older, sample, now, userPaused || now < suppressedUntil) :
+            Listen.ended(older, sample, now, userPaused || now < suppressedUntil)
         if (finished && oldEntry && older.uri === oldEntry.uri) save(oldEntry, older.duration, true, true)
         lastSample = sample
         activeEntry = entry
@@ -482,12 +670,14 @@ Item {
             if (error) app.showErrorMessage(null, error)
             else if (next && !userPaused && app.controller.localSelected) {
                 var current = app.soloist.snapshot
-                if (!explicit && current && current.item && current.item.uri === next.uri && current.status === "playing") {
+                if (!explicit && current && current.item && Listen.sameSpokenItem(current.item.uri, next.uri) && current.status === "playing") {
                     activeEntry = next
                     app.controller.selectLocalPlayback(next)
                     observe(current)
                 } else if (!explicit && current && current.is_active && current.item &&
-                            current.item.uri !== entry.uri && (current.status === "playing" || current.status === "buffering")) {
+                            !Listen.sameSpokenItem(current.item.uri, entry.uri) && (current.status === "playing" || current.status === "buffering") &&
+                            !Listen.boundaryAllowsItem(transitionSample,current.item.uri,entry.uri,
+                                Local.positionAt(current,0,Date.now()),Date.now())) {
                     return
                 } else playSpoken(next, true, function(err) { if (err) app.showErrorMessage(null, err) })
             }
@@ -638,7 +828,7 @@ Item {
     }
     Connections {
         target: app.controller
-        onLocalSelectedChanged: if (!app.controller.localSelected) { root.clearCompletionAnchor(); if (root.sleepEndUri) root.cancelSleep() }
+        onLocalSelectedChanged: if (!app.controller.localSelected) { root.clearCompletionAnchor(); if (root.sleepEndUri) root.cancelSleep() } else root.clearConnectBook()
     }
     Connections {
         target: Qt.application

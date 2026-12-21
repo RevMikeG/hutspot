@@ -285,3 +285,42 @@ function restoreQueue(raw) {
         result = queueAdd(result, raw[i], false)
     return result
 }
+
+// Spotify may represent audiobook chapters as episodes on a Connect receiver.
+function sameSpokenItem(a, b) {
+    if (!a || !b) return false
+    if (a === b) return true
+    return /^spotify:(chapter|episode):/.test(a) && /^spotify:(chapter|episode):/.test(b) &&
+        a.split(":").pop() === b.split(":").pop()
+}
+
+// A receiver can autoplay an unrelated item at the end of a chapter. Only
+// replace a newly started item if its transition fits the observed boundary.
+function automaticBoundary(previous, current, now, suppressed) {
+    if (!ended(previous, current, now, suppressed)) return false
+    if (sameSpokenItem(previous.uri, current.uri) || !current.uri ||
+            current.status === "idle" || current.status === "ended") return true
+    if (current.status !== "playing") return false
+    var age = now - previous.time
+    var remaining = Math.max(0, previous.duration - previous.position)
+    return age >= remaining - 750 && current.position <= Math.max(3000, age - remaining + 1500)
+}
+
+function connectSample(state, duration, now) {
+    if (!state || !state.device || !state.device.is_active || !state.device.id) return null
+    var item = state.item || {}
+    return {uri:item.uri || "", status:!item.uri ? "idle" : state.is_playing ? "playing" : "paused",
+        duration:Number(item.duration_ms) || duration || 0,
+        position:Math.max(0, Number(state.progress_ms) || 0), time:now, repeat:state.repeat_state || "off"}
+}
+
+// A receiver may report idle first and then start its own queued audio
+// during the chapter lookup. Only accept a just-started item in that gap.
+function boundaryAllowsItem(boundary, uri, oldUri, position, now) {
+    if (!boundary) return false
+    if (uri === boundary.uri || sameSpokenItem(uri,boundary.uri) ||
+            sameSpokenItem(uri,oldUri) || !uri) return true
+    var terminal = !boundary.uri || sameSpokenItem(boundary.uri,oldUri)
+    var age = now-boundary.time
+    return terminal && age >= 0 && age <= 10000 && position <= Math.min(5000,age+1500)
+}

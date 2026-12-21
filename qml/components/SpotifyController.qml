@@ -281,8 +281,8 @@ Item {
 
             // close to switching tracks so refresh every time
             // also reload playbackState if we haven't done it in a long time
-            if(playbackState.is_playing && playbackState.item
-               && (playbackState.item.duration_ms - playbackState.progress_ms) < 3000) {
+            if(app.listening.nearConnectEnd || (playbackState.is_playing && playbackState.item
+               && (playbackState.item.duration_ms - playbackState.progress_ms) < 3000)) {
                 refreshPlaybackState()
                 refreshCount = 0
             } else if (++refreshCount >= 5) {
@@ -528,6 +528,7 @@ Item {
             })
             return
         }
+        app.listening.rememberConnectSeek(uri, value)
         // The Web API must not seek to exactly the duration: that would skip
         // into the next track. Clip only this remote route to the current item.
         if (item.duration_ms > 0) value = Math.min(value, item.duration_ms - 1)
@@ -659,6 +660,7 @@ Item {
             runLocal(["next"], callback)
             return
         }
+        app.listening.userSelection()
         // TODO: use playback queue to find out what happens next!
         // exciting!
         Spotify.skipToNext(playbackOptions(), function(error, data) {
@@ -674,6 +676,7 @@ Item {
             app.listening.userSelection()
             runLocal(["prev"], callback); return
         }
+        app.listening.userSelection()
         Spotify.skipToPrevious(playbackOptions(), function(error, data) {
             if (callback)
                 callback(error, data)
@@ -682,7 +685,7 @@ Item {
     }
 
     function play(callback) {
-        if (localTransport) app.listening.resumeRequested()
+        app.listening.resumeRequested()
         if (localTransport) {
             runLocal(["play"], callback, function() { playbackState.is_playing = true })
             return
@@ -704,7 +707,7 @@ Item {
     function pause(callback) {
         ++shuffleRequestSerial
         pendingShuffle = null
-        if (localTransport) app.listening.pauseRequested()
+        app.listening.pauseRequested()
         if (localTransport) {
             runLocal(["pause"], callback, function() { playbackState.is_playing = false })
             return
@@ -789,6 +792,7 @@ Item {
         if (_waitForPlaybackState || !app.webPlaybackAllowed) return
         _waitForPlaybackState = true
         var oldContextId = playbackState.context ? playbackState.context.uri : undefined;
+        var selection = app.listening.serial
 
         Spotify.getMyCurrentPlaybackState({additional_types: 'track,episode'}, function (error, state) {
             _waitForPlaybackState = false
@@ -801,6 +805,7 @@ Item {
                 updateLocalState(app.soloist.snapshot)
                 return
             }
+            if (!error && !localSelected && selection === app.listening.serial) app.listening.observeConnect(state)
             if (!error && (!state || !state.item)) {
                 playbackState.clearState(state && state.device)
                 return
