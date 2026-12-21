@@ -122,6 +122,7 @@ HEADERS += \
     src/soloistaudioresource.h \
     src/soloistmaintenance.h \
     src/phonevolume.h \
+    src/volumekeys.h \
     src/spotify.h \
     src/userterms.h \
     src/IconProvider.h \

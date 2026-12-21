@@ -3,7 +3,7 @@
 ## 1.6.0 — 21 December 2026
 
 - Guided setup for new installations, with Spotify sign-in, optional Soloist installation and receiver selection.
-- Synchronise the local volume slider with the phone's media volume and hardware buttons when the Sailfish media-volume interface is available. Keep the independent Spotify receiver gain and remote device controls separate.
+- Show the actual Soloist receiver volume and link the physical volume buttons to it using Sailfish's foreground volume-key permission, with relative media-volume observation during background playback. Keep remote device volume separate.
 - Prefer higher-resolution artwork where available, and recognise active speaker, wired headphone and Bluetooth audio routes using Sailfish's route flags.
 - Refresh the read-only receiver queue automatically while viewing it, with the selected receiver and current item identified.
 - Recover changed device identifiers conservatively without automatically transferring or starting playback.

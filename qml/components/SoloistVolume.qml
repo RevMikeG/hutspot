@@ -10,8 +10,7 @@ Column {
         x: Theme.horizontalPageMargin
         width: parent.width - 2*x
         wrapMode: Text.WordWrap
-        text: app.controller.volumeBlocked ? qsTr("Media volume unavailable during a call") :
-            app.controller.systemVolumeAvailable ? qsTr("Phone media volume") : qsTr("Receiver volume (phone media volume unavailable)")
+        text: qsTr("Jolla playback volume")
         color: Theme.secondaryColor
         font.pixelSize: Theme.fontSizeSmall
     }
@@ -21,7 +20,6 @@ Column {
         minimumValue: 0
         maximumValue: 100
         stepSize: 1
-        enabled: !app.controller.volumeBlocked
         property bool changing: false
         value: app.controller.playbackVolume
         valueText: Math.round(value) + "%"
@@ -34,35 +32,6 @@ Column {
         Connections {
             target: app.controller
             onPlaybackVolumeChanged: if (!volume.changing) volume.value = app.controller.playbackVolume
-        }
-    }
-    // Keep the independent Spotify gain available without changing it on
-    // startup or when the phone's hardware keys are pressed.
-    Label {
-        visible: app.controller.systemVolumeAvailable
-        x: Theme.horizontalPageMargin
-        text: qsTr("Spotify receiver level")
-        color: Theme.secondaryColor
-        font.pixelSize: Theme.fontSizeSmall
-    }
-    Slider {
-        id: gain
-        visible: app.controller.systemVolumeAvailable
-        width: parent.width
-        minimumValue: 0
-        maximumValue: 100
-        stepSize: 1
-        property bool changing: false
-        value: app.controller.playbackState.device.volume_percent
-        valueText: Math.round(value) + "%"
-        onPressed: changing = true
-        onReleased: {
-            changing = false
-            app.controller.setReceiverVolume(Math.round(value))
-        }
-        Connections {
-            target: app.controller.playbackState
-            onDeviceChanged: if (!gain.changing) gain.value = app.controller.playbackState.device.volume_percent
         }
     }
 }

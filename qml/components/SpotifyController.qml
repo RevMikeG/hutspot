@@ -103,6 +103,7 @@ Item {
     onCurrentItemChanged: requestArtwork()
     onLocalSelectedChanged: {
         if (!localSelected) {
+            cancelLocalVolume()
             artRequestedUri = ""
             artResultUri = ""
             artResultImages = []
@@ -200,8 +201,15 @@ Item {
     Connections {
         target: app.soloist
         onSnapshotChanged: {
-            if (localSelected && app.soloist.snapshot)
+            if (localSelected && app.soloist.snapshot) {
                 updateLocalState(app.soloist.snapshot)
+                if (!volumeCommandBusy && pendingLocalVolume >= 0 &&
+                        typeof app.soloist.snapshot.volume === "number" &&
+                        Local.boundedVolume(app.soloist.snapshot.volume) === pendingLocalVolume) {
+                    pendingLocalVolume = -1
+                    volumeConfirmation.stop()
+                }
+            }
         }
     }
 
@@ -319,38 +327,142 @@ Item {
         playbackState.device = device
     }
 
+    // The displayed and editable volume is always the selected receiver's
+    // volume, not the independent system output gain.
     readonly property bool phoneVolumeTarget: !app.accountDisconnected && (localSelected ||
         (legacyLocal && (!app.deviceName.value || app.deviceName.value === playbackState.device.name)))
-    readonly property bool systemVolumeAvailable: phoneVolumeTarget && phoneVolume.available
-    readonly property bool volumeBlocked: phoneVolumeTarget && phoneVolume.callActive
-    readonly property int playbackVolume: systemVolumeAvailable ? phoneVolume.percent :
+    readonly property bool localVolumeReady: localSelected && localTransport && !!localSnapshot &&
+        typeof localSnapshot.volume === "number"
+    readonly property int receiverVolume: localVolumeReady ? Local.boundedVolume(localSnapshot.volume) :
         Local.boundedVolume(playbackState.device.volume_percent)
+    property int pendingLocalVolume: -1
+    property bool volumeCommandBusy: false
+    property int volumeSession: 0
+    readonly property int playbackVolume: localSelected && pendingLocalVolume >= 0 ? pendingLocalVolume : receiverVolume
+    readonly property bool observeHardwareVolume: localVolumeReady && currentPlaying &&
+        phoneVolume.available && phoneVolume.mediaActive && !volumeKeys.acquired
+    property int lastPhoneVolume: -1
+    property int lastPhoneStepCount: 0
+    property int lastPhoneRoute: -2
+
     Binding {
         target: phoneVolume
         property: "enabled"
-        value: phoneVolumeTarget
+        value: localVolumeReady
     }
     Binding {
         target: phoneVolume
         property: "refreshInterval"
-        value: Qt.application.active ? 1000 : 4000
+        value: Qt.application.active ? 500 : 1000
+    }
+    Binding {
+        target: volumeKeys
+        property: "enabled"
+        // Resource policy itself arbitrates calls and other higher-priority apps.
+        // The read-only call-state check is an additional guard when available.
+        value: localVolumeReady && Qt.application.active && !phoneVolume.callActive
+    }
+    Connections {
+        target: volumeKeys
+        onAdjustmentRequested: {
+            if (localVolumeReady && volumeKeys.acquired && !phoneVolume.callActive)
+                setVolume(playbackVolume + delta)
+        }
+        onChanged: resetPhoneVolumeBaseline()
+    }
+    Connections {
+        target: phoneVolume
+        onChanged: observePhoneVolume()
+    }
+    Connections {
+        target: app
+        onAudioOutputRouteChanged: resetPhoneVolumeBaseline()
+    }
+    onObserveHardwareVolumeChanged: resetPhoneVolumeBaseline()
+    onLocalVolumeReadyChanged: {
+        resetPhoneVolumeBaseline()
+        if (!localVolumeReady && !localSelected) cancelLocalVolume()
+    }
+
+    function resetPhoneVolumeBaseline() {
+        lastPhoneVolume = -1
+        lastPhoneStepCount = 0
+        lastPhoneRoute = -2
+        if (observeHardwareVolume) {
+            lastPhoneVolume = phoneVolume.percent
+            lastPhoneStepCount = phoneVolume.stepCount
+            lastPhoneRoute = app.audioOutputRoute
+        }
+    }
+    function observePhoneVolume() {
+        if (!observeHardwareVolume || phoneVolume.callActive ||
+                lastPhoneVolume < 0 || lastPhoneStepCount !== phoneVolume.stepCount ||
+                lastPhoneRoute !== app.audioOutputRoute) {
+            resetPhoneVolumeBaseline()
+            return
+        }
+        // When the compositor owns the keys (including lock screen), mirror
+        // the relative media-volume change without forcing the phone's gain.
+        var delta = phoneVolume.percent - lastPhoneVolume
+        lastPhoneVolume = phoneVolume.percent
+        if (delta) setVolume(playbackVolume + delta)
+    }
+
+    function cancelLocalVolume() {
+        ++volumeSession
+        volumeCommandBusy = false
+        pendingLocalVolume = -1
+        if (volumeSend) volumeSend.stop()
+        if (volumeConfirmation) volumeConfirmation.stop()
+    }
+    Timer {
+        id: volumeSend
+        interval: 120
+        onTriggered: flushLocalVolume()
+    }
+    Timer {
+        id: volumeConfirmation
+        interval: 5000
+        onTriggered: {
+            pendingLocalVolume = -1
+            refreshPlaybackState()
+        }
+    }
+    function flushLocalVolume() {
+        if (!localSelected || !localTransport) { cancelLocalVolume(); return }
+        if (volumeCommandBusy || pendingLocalVolume < 0) return
+        var sent = pendingLocalVolume
+        var generation = volumeSession
+        volumeCommandBusy = true
+        app.soloist.control(["volume", String(sent)], function(error) {
+            if (generation !== volumeSession || !localSelected) return
+            volumeCommandBusy = false
+            if (error) {
+                if (pendingLocalVolume === sent) {
+                    pendingLocalVolume = -1
+                    app.showErrorMessage(null, error)
+                }
+            } else {
+                updateVolume(sent)
+                if (pendingLocalVolume === sent) {
+                    if (receiverVolume === sent) pendingLocalVolume = -1
+                    else volumeConfirmation.restart()
+                }
+            }
+            if (pendingLocalVolume >= 0 && pendingLocalVolume !== sent) volumeSend.restart()
+            localRefresh.restart()
+        })
     }
     function setVolume(volume) {
-        if (volumeBlocked) return
-        if (systemVolumeAvailable) {
-            phoneVolume.setPercent(Local.boundedVolume(volume))
-            return
-        }
-        setReceiverVolume(volume)
-    }
-    function setReceiverVolume(volume) {
         var value = Local.boundedVolume(volume)
-        if (localTransport) {
-            runLocal(["volume", String(value)], null, function() { updateVolume(value) })
+        if (localSelected && localTransport) {
+            if (value === playbackVolume) return
+            volumeConfirmation.stop()
+            pendingLocalVolume = value
+            volumeSend.restart()
             return
         }
-        // If a local receiver is selected but its direct controls are not
-        // ready, never send an unaddressed volume request to another device.
+        // Local controls not ready: use only a known selected receiver ID.
         if (localSelected && (!app.deviceId.value || app.deviceId.value === "-1")) return
         Spotify.setVolume(value, playbackOptions(), function(error) {
             if (!error) updateVolume(value)

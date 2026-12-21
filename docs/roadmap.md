@@ -11,7 +11,7 @@ The 1.6 series focuses on improving everyday listening, reliability and compatib
 ## 1.6.0 — Setup and playback refinements
 
 - Guided account and receiver setup.
-- Phone media volume and physical volume button synchronisation.
+- Soloist receiver volume and physical volume button synchronisation.
 - Improved artwork, audio output detection and receiver queue visibility.
 - Safer recovery of changed receiver identifiers.
 

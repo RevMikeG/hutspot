@@ -28,6 +28,7 @@
 #include "soloistaudioresource.h"
 #include "soloistmaintenance.h"
 #include "phonevolume.h"
+#include "volumekeys.h"
 
 // Only construct network/discovery and playback objects after explicit consent.
 // In particular the SPMDNS constructor starts network discovery itself.
@@ -49,6 +50,7 @@ static void loadClient(QQuickView *view, const UserTerms &userTerms)
     view->rootContext()->setContextProperty("sysUtil", &systemUtil);
 
     view->rootContext()->setContextProperty("phoneVolume", new PhoneVolume(view));
+    view->rootContext()->setContextProperty("volumeKeys", new VolumeKeys(view));
 
     SoloistAudioResource &soloistAudioResource = *new SoloistAudioResource(view);
     view->rootContext()->setContextProperty("soloistAudioResource", &soloistAudioResource);

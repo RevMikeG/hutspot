@@ -62,7 +62,7 @@ play, pause, previous, next, volume and seeking.
 
 Tap or drag the progress bar to change playback position.
 
-For playback on this phone, the main volume slider follows Sailfish's media volume, including changes made with the physical volume buttons. The Spotify receiver level is an independent gain control and remains unchanged when you use the phone buttons. If the native media-volume interface is unavailable, the slider is labelled as receiver volume instead. During a call, native media volume control is disabled. For remote Spotify Connect playback, the volume slider adjusts the selected receiver and not the phone.
+For Soloist playback on this phone, the playback slider shows the receiver's actual volume. When Hutspot Solo has foreground volume-key permission, the phone's volume buttons adjust the receiver directly. While Sailfish owns the buttons, changes in its media volume can adjust the receiver relatively during playback. These controls do not change the phone's call or ringtone volume. Remote Spotify Connect playback retains separate receiver controls.
 
 Availability of shuffle, repeat and other controls depends
 on the selected receiver and content.

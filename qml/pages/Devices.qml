@@ -378,7 +378,6 @@ PlayerDockPage {
             handleVisible: false
             property bool adjusting: false
             value: app.controller.playbackVolume
-            enabled: !app.controller.volumeBlocked
             onPressed: adjusting = true
             Connections {
                 target: app.controller
