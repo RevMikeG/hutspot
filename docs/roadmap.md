@@ -31,7 +31,5 @@ The 1.6 series focuses on improving everyday listening, reliability and compatib
 
 ## 1.6.3 — Mature release
 
-- Polish translations, accessibility and navigation.
 - Wider device, receiver and architecture compatibility testing.
 - Strengthen automated and release validation.
-- Evaluate distribution through community repositories and the Jolla Store, subject to their requirements.
