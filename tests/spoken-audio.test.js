@@ -81,3 +81,18 @@ assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.ur
 assert.equal(spoken.isSoloistPlaying({type:'playback_state',item:{uri:episode.uri},status:'playing',is_active:false},episode.uri),false);
 console.log('PASS: stale Connect IDs, restricted devices and Soloist playback confirmation');
 
+
+// Mixed library responses must not leak audiobook items into podcasts.
+const strict = vm.createContext({console})
+vm.runInContext(fs.readFileSync('qml/SpokenAudio.js','utf8').replace(/^\.pragma library\s*/m,''),strict)
+const bookItem={id:'B123',type:'audiobook',uri:'spotify:audiobook:B123',name:'Book'}
+const podcast={id:'S123',type:'show',uri:'spotify:show:S123',name:'Podcast'}
+assert.ok(strict.forCategory({audiobook:bookItem},'audiobook','user1'))
+assert.equal(strict.forCategory({audiobook:bookItem},'show','user1'),null)
+assert.equal(strict.forCategory({show:{...podcast,media_type:'audiobook'}},'show','user1'),null)
+assert.equal(strict.forCategory({show:{...podcast,id:'B123',uri:'spotify:show:B123'}},'show','user1'),null)
+assert.ok(strict.forCategory({show:podcast},'show','user1'))
+assert.ok(strict.forCategory({show:{...podcast,id:'B123',uri:'spotify:show:B123'}},'show','user2'))
+assert.equal(strict.forCategory({id:'C1',type:'episode',uri:'spotify:episode:C1',chapter_number:1},'episode','user2'),null)
+assert.equal(strict.forCategory({id:'C1',type:'episode',uri:'spotify:episode:C1',chapter_number:1},'chapter','user2').kind,'chapter')
+console.log('PASS: mixed books and podcasts, per-account book identity, chapter URI compatibility')

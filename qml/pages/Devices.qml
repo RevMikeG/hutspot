@@ -11,6 +11,7 @@ import Sailfish.Silica 1.0
 import "../components"
 import "../Spotify.js" as Spotify
 import "../Util.js" as Util
+import "../SoloistState.js" as Local
 
 PlayerDockPage {
     id: devicesPage
@@ -249,6 +250,7 @@ PlayerDockPage {
         var str = name ? name : qsTr("Unknown Name")
         if(sp) {
             str += ", " + app.controller.devices.get(deviceIndex).type
+            if (app.useSoloist && name === Local.deviceName) str += " · " + qsTr("this device")
             //str += " [Spotify]"
         } else { //if(discovery) {
             str += ", " + app.foundDevices[deviceIndex].deviceType
@@ -261,9 +263,10 @@ PlayerDockPage {
         var str = ""
         if(sp) {
             var device = app.controller.devices.get(deviceIndex)
-            str = device.volume_percent + "%"
+            var local = app.useSoloist && device.name === Local.deviceName && app.soloist.snapshot && app.soloist.snapshot.is_active
+            str = (local && typeof app.soloist.snapshot.volume === "number" ? Local.boundedVolume(app.soloist.snapshot.volume) : device.volume_percent) + "%"
             str += ", "
-            str += device.is_active
+            str += (local || device.is_active)
                     ? qsTr("active") : qsTr("inactive")
             str += ", "
             str += device.is_restricted
@@ -375,6 +378,7 @@ PlayerDockPage {
             }
             minimumValue: 0
             maximumValue: 100
+            enabled: app.controller.volumeAvailable
             handleVisible: false
             property bool adjusting: false
             value: app.controller.playbackVolume

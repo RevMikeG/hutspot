@@ -10,6 +10,7 @@ import Sailfish.Silica 1.0
 
 import "../components"
 import "../Spotify.js" as Spotify
+import "../SpokenAudio.js" as Spoken
 
 Page {
     id: settingsPage
@@ -322,6 +323,50 @@ Page {
                 color: Theme.secondaryColor
                 wrapMode: Text.WordWrap
                 text: qsTr("Audio output: %1").arg(app.audioOutputLabel)
+            }
+
+            SectionHeader { text: qsTr("Audiobooks & podcasts") }
+            ComboBox {
+                width: parent.width
+                label: qsTr("Skip backwards")
+                currentIndex: [5,10,15,30,45,60].indexOf(Spoken.skipSeconds(app.spokenBack.value,15))
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("%1 seconds").arg(5); onClicked: { app.spokenBack.value = 5; app.spokenBack.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(10); onClicked: { app.spokenBack.value = 10; app.spokenBack.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(15); onClicked: { app.spokenBack.value = 15; app.spokenBack.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(30); onClicked: { app.spokenBack.value = 30; app.spokenBack.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(45); onClicked: { app.spokenBack.value = 45; app.spokenBack.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(60); onClicked: { app.spokenBack.value = 60; app.spokenBack.sync() } }
+                }
+            }
+            ComboBox {
+                width: parent.width
+                label: qsTr("Skip forwards")
+                currentIndex: [5,10,15,30,45,60].indexOf(Spoken.skipSeconds(app.spokenForward.value,30))
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("%1 seconds").arg(5); onClicked: { app.spokenForward.value = 5; app.spokenForward.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(10); onClicked: { app.spokenForward.value = 10; app.spokenForward.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(15); onClicked: { app.spokenForward.value = 15; app.spokenForward.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(30); onClicked: { app.spokenForward.value = 30; app.spokenForward.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(45); onClicked: { app.spokenForward.value = 45; app.spokenForward.sync() } }
+                    MenuItem { text: qsTr("%1 seconds").arg(60); onClicked: { app.spokenForward.value = 60; app.spokenForward.sync() } }
+                }
+            }
+            TextSwitch {
+                text: qsTr("Automatically continue podcasts")
+                description: qsTr("Play the next unfinished episode when a podcast ends naturally on Jolla. Sleep timers and the playback queue take priority.")
+                checked: app.podcastAutoNext.value
+                onCheckedChanged: { app.podcastAutoNext.value = checked; app.podcastAutoNext.sync() }
+            }
+            ComboBox {
+                width: parent.width
+                visible: app.podcastAutoNext.value
+                label: qsTr("Automatic episode order")
+                currentIndex: Number(app.podcastNextOrder.value) === 1 ? 1 : 0
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Oldest to newest"); onClicked: { app.podcastNextOrder.value = 0; app.podcastNextOrder.sync() } }
+                    MenuItem { text: qsTr("Newest to oldest"); onClicked: { app.podcastNextOrder.value = 1; app.podcastNextOrder.sync() } }
+                }
             }
 
             SectionHeader { text: qsTr("Spotify authentication") }

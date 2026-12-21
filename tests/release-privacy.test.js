@@ -44,7 +44,7 @@ assert.ok(events.includes('clear-listening'))
 const data = vm.createContext({
   serial:5,transitioning:true,activeEntry:{},lastSample:{},resumeGuard:{},
   records:{old:{}},pendingQueue:[{}],progressConfig:cv('old'),queueConfig:cv('old'),
-  cancelSleep(){events.push('cancel-sleep')}
+  cancelSleep(){events.push('cancel-sleep')}, clearCompletionAnchor(){}
 })
 vm.runInContext(functionText(listening,'clearStoredListeningData'),data)
 data.clearStoredListeningData()

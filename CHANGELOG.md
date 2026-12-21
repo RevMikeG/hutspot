@@ -1,5 +1,13 @@
 # What's new in Hutspot Solo
 
+## 1.6.1 — 21 December 2026
+
+- Separate audiobooks from podcasts, including mixed library results.
+- Improve natural chapter completion and find the next chapter when a chapter's position in the book is missing.
+- Show book-level progress, filter and order loaded podcast episodes, and check a bounded selection of saved content for Spotify resume positions.
+- Configure backward and forward skip intervals and optionally continue podcast episodes automatically.
+- Use verified local Soloist activation and prevent local volume commands from being sent to another Spotify Connect device.
+
 ## 1.6.0 — 21 December 2026
 
 - Guided setup for new installations, with Spotify sign-in, optional Soloist installation and receiver selection.

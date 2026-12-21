@@ -6,11 +6,11 @@ const source = read('qml/components/SpotifyController.qml')
 const calls = [], errors = []
 const timer = () => ({restart(){this.running=true},stop(){this.running=false}})
 const ctx = vm.createContext({
-    localSelected:true, localTransport:true,
+    localSelected:true, localTransport:true, volumeAvailable:true,
     receiverVolume:40, pendingLocalVolume:-1, volumeCommandBusy:false, volumeSession:0,
     Local:{boundedVolume: n => Math.min(100, Math.max(0, Math.round(n)))},
     phoneVolume:{percent:0,stepCount:11,callActive:false},
-    observeHardwareVolume:true, lastPhoneVolume:-1,lastPhoneStepCount:0,lastPhoneRoute:-2,
+    observeHardwareVolume:true, lastPhoneVolume:-1,lastPhoneStepCount:0,lastPhoneRoute:-2,lastVolumeKeyAt:0,
     app:{audioOutputRoute:0,deviceId:{value:'local'},showErrorMessage(_,e){errors.push(e)},
         soloist:{control(args,cb){calls.push({args:Array.from(args),cb})}}},
     volumeSend:timer(),volumeConfirmation:timer(),localRefresh:timer(),
@@ -28,6 +28,11 @@ assert.equal(ctx.playbackVolume,40)
 ctx.observePhoneVolume()
 assert.equal(ctx.pendingLocalVolume,-1)
 ctx.phoneVolume.percent=10
+ctx.lastVolumeKeyAt=Date.now()
+ctx.observePhoneVolume()
+assert.equal(ctx.pendingLocalVolume,-1,'system change after key event is not counted twice')
+ctx.lastVolumeKeyAt=0
+ctx.phoneVolume.percent=20
 ctx.observePhoneVolume()
 assert.equal(ctx.playbackVolume,50)
 ctx.setVolume(55)
@@ -63,10 +68,17 @@ stale.cb('stale')
 assert.equal(errors.length,0)
 ctx.setVolume(67)
 assert.deepEqual(calls[3].args,['spotify',67,'other'])
+ctx.volumeAvailable=false
+ctx.setVolume(33)
+assert.equal(calls.length,4,'unsupported Connect receiver cannot receive a volume request')
 ctx.localSelected=true
 ctx.app.deviceId.value=''
 ctx.setVolume(22)
-assert.equal(calls.length,4)
+assert.equal(calls.length,4,'local selection must not fall back to Spotify')
+ctx.localTransport=true
+ctx.setVolume(22)
+ctx.flushLocalVolume()
+assert.deepEqual(calls[4].args,['volume','22'])
 assert.match(source,/localSnapshot\.volume/)
 assert.match(source,/volumeKeys[\s\S]*onAdjustmentRequested:/)
 assert.match(read('qml/components/SoloistVolume.qml'),/onPlaybackVolumeChanged/)

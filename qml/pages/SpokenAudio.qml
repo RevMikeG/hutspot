@@ -34,7 +34,44 @@ PlayerDockPage {
         app.controller.localTransport && app.controller.playbackState.item &&
         app.controller.playbackState.item.uri === entry.uri
 
+    property var loadedEntries: []
+    property int catalogueTotal: 0
+    property bool catalogueComplete: false
+    property int remainingPages: 0
+    property string indexedBookAccount: ""
+    property bool indexedSavedBooks: false
+    property string episodeQuery: ""
+    property int episodeFilter: 0
+    property int episodeOrder: 0
+    readonly property bool bookDetail: detail && entry.kind === "audiobook"
+    readonly property bool episodeList: detail ? entry.kind === "show" : kind === "episode"
+    readonly property var bookSummary: Listen.bookProgress(loadedEntries, app.listening.records,
+        catalogueTotal, catalogueComplete, app.controller.localSelected && app.listening.lastSample &&
+        (app.listening.lastSample.status === "playing" || app.listening.lastSample.status === "paused") ? app.listening.lastSample : null)
+
     ListModel { id: results }
+
+    function rebuildRows() {
+        results.clear()
+        var rows = episodeList ? Listen.episodeRows(loadedEntries, app.listening.records,
+            episodeQuery, episodeFilter, episodeOrder) : loadedEntries.map(function(e) { return app.listening.resumeEntry(e) })
+        for (var i = 0; i < rows.length; ++i) {
+            var row = rows[i]
+            results.append({payload: JSON.stringify(row), heading: row.title,
+                subheading: row.subtitle, artwork: row.imageUrl, durationLabel: row.duration ? Spoken.durationText(row.duration) : "",
+                positionLabel: row.completed ? qsTr("Finished") : row.resume ? qsTr("Resume at %1").arg(Spoken.durationText(row.resume)) :
+                    row.resumeSource !== "none" ? qsTr("Not started") : "",
+                chapterLabel: row.chapterNumber ? qsTr("Chapter %1").arg(row.chapterNumber) : ""})
+        }
+        feedback = results.count ? "" : more ? qsTr("No matching items in the loaded results. Load more to continue.") : qsTr("Nothing found")
+    }
+    onEpisodeQueryChanged: if (ready && episodeList) rebuildRows()
+    onEpisodeFilterChanged: if (ready && episodeList) rebuildRows()
+    onEpisodeOrderChanged: if (ready && episodeList) rebuildRows()
+    Connections {
+        target: app.listening
+        onAccountChanged: if (ready) resetList()
+    }
 
     function errorMessage(error) {
         if (error && error.status === 401) return qsTr("Please sign in to Spotify again.")
@@ -48,6 +85,10 @@ PlayerDockPage {
     function resetList() {
         generation++
         results.clear()
+        loadedEntries = []
+        catalogueTotal = 0
+        catalogueComplete = false
+        remainingPages = 0
         busy = false
         more = false
         offset = 0
@@ -61,34 +102,64 @@ PlayerDockPage {
             feedback = qsTr("Enter a title, author or podcast name.")
             return
         }
-        loadMore()
+        if (!detail && savedMode && kind === "show" && (!indexedSavedBooks || indexedBookAccount !== app.id)) {
+            // The service can present an audiobook as a show. Cross-check
+            // its ID against the saved audiobook library before listing podcasts.
+            var account = app.id, token = generation
+            busy = true
+            function indexAt(bookOffset, pages) {
+                Spotify.getSavedSpoken("audiobook", {limit:50, offset:bookOffset}, function(error, data) {
+                    if (token !== generation || account !== app.id) return
+                    if (!error && data && Array.isArray(data.items)) {
+                        for (var i=0; i<data.items.length; i++) Spoken.forCategory(data.items[i],"audiobook",account)
+                        if (data.next && data.items.length && pages < 10) { indexAt(bookOffset + data.items.length,pages+1); return }
+                        indexedSavedBooks = !data.next
+                        indexedBookAccount = account
+                    }
+                    busy = false
+                    loadMore()
+                })
+            }
+            indexAt(0,1)
+        } else loadMore()
     }
 
     function loadMore() {
         if (busy || !app.hasValidToken) return
         busy = true
         var requestGeneration = generation
-        var options = {limit: 10, offset: offset}
+        var account = app.id
+        var options = {limit: isCollection ? 50 : 10, offset: offset}
         var fallbackKind = detail ? (entry.kind === "audiobook" ? "chapter" : "episode") : kind
         function received(error, data) {
-            if (requestGeneration !== generation) return
+            if (requestGeneration !== generation || account !== app.id) return
             busy = false
             if (error || !data || !Array.isArray(data.items)) {
+                remainingPages = 0
                 feedback = errorMessage(error)
                 return
             }
+            var loaded = loadedEntries.slice()
+            var seen = {}
+            for (var j = 0; j < loaded.length; ++j) seen[loaded[j].kind + ":" + loaded[j].itemId] = true
             for (var i = 0; i < data.items.length; ++i) {
-                var row = Spoken.normalize(data.items[i], fallbackKind)
-                if (row && isCollection) row = Listen.withParent(row, entry, offset + i)
-                if (row) row = app.listening.resumeEntry(row)
-                if (row) results.append({payload: JSON.stringify(row), heading: row.title,
-                    subheading: row.subtitle, artwork: row.imageUrl, durationLabel: row.duration ? Spoken.durationText(row.duration) : "",
-                    positionLabel: row.completed ? qsTr("Finished") : row.resume ? qsTr("Resume at %1").arg(Spoken.durationText(row.resume)) : "",
-                    chapterLabel: row.chapterNumber ? qsTr("Chapter %1").arg(row.chapterNumber) : ""})
+                var row = Spoken.forCategory(data.items[i], fallbackKind, account)
+                if (row && isCollection) row = Listen.withParent(row, entry, options.offset + i)
+                if (row && !seen[row.kind + ":" + row.itemId]) {
+                    seen[row.kind + ":" + row.itemId] = true
+                    loaded.push(row)
+                }
             }
-            offset = (typeof data.offset === "number" ? data.offset : offset) + data.items.length
+            loadedEntries = loaded
+            catalogueTotal = Number(data.total) || catalogueTotal || (bookDetail ? entry.totalChapters || 0 : 0)
+            offset = options.offset + data.items.length
             more = data.items.length > 0 && !!data.next
-            feedback = results.count ? "" : qsTr("Nothing found")
+            catalogueComplete = !more && (!catalogueTotal || offset >= catalogueTotal)
+            rebuildRows()
+            if (more && remainingPages > 0) {
+                --remainingPages
+                loadMore()
+            }
         }
         if (isCollection) Spotify.getSpokenChildren(entry.kind, entry.itemId, options, received)
         else if (savedMode) Spotify.getSavedSpoken(kind, options, received)
@@ -228,7 +299,7 @@ PlayerDockPage {
 
     Connections {
         target: app
-        onLibraryChanged: if (ready && !detail && savedMode) resetList()
+        onLibraryChanged: { indexedSavedBooks = false; if (ready && !detail && savedMode) resetList() }
         onHasValidTokenChanged: {
             if (!ready) return
             resetList()
@@ -416,7 +487,7 @@ PlayerDockPage {
                 onClicked: app.listening.enqueue(app.listening.resumeEntry(entry), false)
             }
             SoloistVolume {
-                visible: detail && !isCollection && app.useSoloist && app.soloist.serviceRunning
+                visible: detail && !isCollection && app.controller.localSelected && app.soloist.serviceRunning
             }
             Button {
                 visible: currentLocalItem
@@ -444,6 +515,74 @@ PlayerDockPage {
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
                 text: qsTr("Not available to play through Spotify Connect.")
+            }
+            SectionHeader { visible: bookDetail; text: qsTr("Book progress") }
+            Label {
+                visible: bookDetail
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                color: Theme.secondaryColor
+                wrapMode: Text.WordWrap
+                text: bookSummary.total ? qsTr("%1 of %2 chapters confirmed finished").arg(bookSummary.finished).arg(bookSummary.total) :
+                    qsTr("%1 chapters confirmed finished").arg(bookSummary.finished)
+            }
+            ProgressBar {
+                visible: bookDetail && bookSummary.fullDuration && bookSummary.known > 0
+                width: parent.width
+                minimumValue: 0
+                maximumValue: 100
+                value: Math.max(0, bookSummary.percent)
+                valueText: (bookSummary.exact ? "" : qsTr("At least ")) + Math.max(0, bookSummary.percent) + "%"
+            }
+            Label {
+                visible: bookDetail
+                x: Theme.horizontalPageMargin
+                width: parent.width - 2*x
+                wrapMode: Text.WordWrap
+                color: Theme.secondaryColor
+                font.pixelSize: Theme.fontSizeSmall
+                text: !bookSummary.fullDuration ? qsTr("Load all chapters to calculate total listening progress.") :
+                    bookSummary.exact ? qsTr("%1 remaining").arg(Spoken.durationText(bookSummary.remaining)) :
+                    qsTr("Some resume positions are unavailable. Up to %1 remaining.").arg(Spoken.durationText(bookSummary.remaining))
+            }
+            Button {
+                visible: bookDetail && more
+                anchors.horizontalCenter: parent.horizontalCenter
+                enabled: !busy
+                text: qsTr("Load remaining chapters")
+                onClicked: { remainingPages = 9; loadMore() }
+            }
+            SearchField {
+                visible: episodeList
+                width: parent.width
+                placeholderText: qsTr("Filter loaded episodes")
+                onTextChanged: page.episodeQuery = text
+            }
+            ComboBox {
+                visible: episodeList
+                width: parent.width
+                label: qsTr("Listening status")
+                currentIndex: page.episodeFilter
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("All episodes") }
+                    MenuItem { text: qsTr("In progress") }
+                    MenuItem { text: qsTr("Not started") }
+                    MenuItem { text: qsTr("Finished") }
+                    MenuItem { text: qsTr("Progress unavailable") }
+                }
+                onCurrentIndexChanged: if (currentIndex >= 0) page.episodeFilter = currentIndex
+            }
+            ComboBox {
+                visible: episodeList
+                width: parent.width
+                label: qsTr("Episode order")
+                currentIndex: page.episodeOrder
+                menu: ContextMenu {
+                    MenuItem { text: qsTr("Spotify order") }
+                    MenuItem { text: qsTr("Newest first") }
+                    MenuItem { text: qsTr("Oldest first") }
+                }
+                onCurrentIndexChanged: if (currentIndex >= 0) page.episodeOrder = currentIndex
             }
             SectionHeader {
                 visible: isCollection
@@ -531,7 +670,7 @@ PlayerDockPage {
     onStatusChanged: {
         if (status === PageStatus.Activating) {
             app.dockedPanel.registerListView(view)
-            if (ready && detail) refreshDetails()
+            if (ready && detail) { refreshDetails(); if (isCollection && loadedEntries.length) rebuildRows() }
             else if (ready && savedMode) resetList()
         } else if (status === PageStatus.Deactivating) app.dockedPanel.unregisterListView(view)
     }

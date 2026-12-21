@@ -142,6 +142,6 @@ assert.deepEqual(requests.at(-1).args,['seek','0'])
 seekCtx.currentPosition=110000
 seekCtx.seekRelative(30000)
 assert.deepEqual(requests.at(-1).args,['seek','120000'])
-assert.match(playing,/seekRelative\(-15000\)/)
-assert.match(playing,/seekRelative\(30000\)/)
+assert.match(playing,/seekRelative\(-1000 \* Spoken.skipSeconds\(app.spokenBack.value, 15\)\)/)
+assert.match(playing,/seekRelative\(1000 \* Spoken.skipSeconds\(app.spokenForward.value, 30\)\)/)
 console.log('PASS: spoken-audio relative seeks use the current item and clamp to its duration')

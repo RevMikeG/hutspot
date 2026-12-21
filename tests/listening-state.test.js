@@ -99,7 +99,7 @@ const Spotify = {getSpokenDetails(kind,id,cb){
         chapter_number:chapter.chapterNumber,duration_ms:chapter.duration}],next:null})
 }}
 const ctx = vm.createContext({console, app, Spotify, Listen:L, Spoken:S, Local,
-    account:'account', records:{}, lastSample:null, activeEntry:null, pendingQueue:[],
+    account:'account', records:{}, lastSample:null, lastPlayingSample:null, lastPlayingEntry:null, activeEntry:null, pendingQueue:[],
     transitioning:false,userPaused:false,suppressedUntil:0,lastWrite:0,serial:0,resumeGuard:null,
     sleepEndUri:"",sleepDeadline:0,sleepSeconds:0,sleepTarget:"",canSleepAtEnd:true,
     queueConfig:{value:"{}",sync(){}},progressConfig:{value:'{}',sync(){}},qsTr:s=>s,Date:{now:()=>now}})
@@ -291,3 +291,66 @@ ctx.startSleepAtEnd()
 ctx.userSelection()
 assert.equal(ctx.sleepEndUri,'')
 console.log('PASS: end-of-item sleep, queue preservation, manual selection cancellation')
+
+// Natural completion survives a short buffering state and a zero-position
+// terminal snapshot; a chapter missing its offset is located by its ID.
+ctx.userSelection()
+ctx.pendingQueue=[]
+ctx.activeEntry={...ch(1),chapterIndex:-1}
+app.controller.selectedSpokenEntry=ctx.activeEntry
+Spotify.getSpokenChildren=(kind,id,options,cb)=>{
+    const chapterRows=[0,1,2].map(i=>({id:'C'+i,type:'chapter',uri:ch(i).uri,duration_ms:60000}))
+    cb(null,{items:chapterRows.slice(options.offset,options.offset+options.limit),next:null})
+}
+now+=10000
+ctx.observe(state(ch(1),55500))
+now+=2000
+ctx.observe(state(ch(1),57000,'buffering'))
+now+=3000
+app.soloist.snapshot=state(ch(1),0,'paused')
+ctx.observe(app.soloist.snapshot)
+assert.equal(ctx.records[ch(1).uri].completed,true)
+assert.equal(played.at(-1).uri,ch(2).uri)
+const fully={...ch(0),resumeKnown:true,resumeSource:'spotify',completed:true}
+const partially={...ch(1),resumeKnown:true,resumeSource:'spotify',resume:30000}
+const unknown=ch(2)
+const summary=L.bookProgress([fully,partially,unknown],{},3,true,null)
+assert.equal(summary.percent,50)
+assert.equal(summary.exact,false)
+assert.equal(summary.remaining,90000)
+assert.equal(L.bookProgress([fully],{},3,false,null).percent,-1)
+assert.equal(L.cloudBookEntry([fully,partially,unknown]).uri,partially.uri)
+assert.equal(L.episodeRows([ep,absent],{},'',4,0).length,1)
+assert.equal(L.episodeRows([ep,absent],{},'podcast',1,0).length,1)
+console.log('PASS: buffered natural chapter boundary, unknown offset recovery, book progress and podcast filters')
+
+ctx.userSelection()
+const anotherEpisode={id:'NextEp',type:'episode',uri:'spotify:episode:NextEp',name:'Next',duration_ms:120000,resume_point:{resume_position_ms:0}}
+const earlierEpisode={id:ep.itemId,type:'episode',uri:ep.uri,duration_ms:ep.duration}
+app.podcastAutoNext={value:false}
+app.podcastNextOrder={value:0}
+const autoEntry=L.withParent(ep,show,1)
+ctx.activeEntry=autoEntry
+app.controller.selectedSpokenEntry=autoEntry
+const podcastStarts=played.length
+now+=10000
+ctx.observe(state(autoEntry,119000))
+now+=1500
+app.soloist.snapshot=state(null,0,'idle',false)
+ctx.observe(app.soloist.snapshot)
+assert.equal(played.length,podcastStarts)
+ctx.userSelection()
+app.podcastAutoNext.value=true
+ctx.activeEntry=autoEntry
+app.controller.selectedSpokenEntry=autoEntry
+Spotify.getSpokenChildren=(kind,id,opts,cb)=>cb(null,{items:[anotherEpisode,earlierEpisode].slice(opts.offset,opts.offset+opts.limit),next:null})
+Spotify.getSpokenDetails=(kind,id,cb)=>cb(null,id==='NextEp'?anotherEpisode:earlierEpisode)
+let autoStarted=null
+ctx.playSpoken=(entry,resume,cb)=>{autoStarted=entry;cb(null)}
+now+=10000
+ctx.observe(state(autoEntry,119000))
+now+=1500
+app.soloist.snapshot=state(null,0,'idle',false)
+ctx.observe(app.soloist.snapshot)
+assert.equal(autoStarted.uri,anotherEpisode.uri)
+console.log('PASS: podcast advancement is opt-in and follows the requested order')

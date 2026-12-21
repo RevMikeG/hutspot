@@ -214,7 +214,7 @@ Item {
     }
 
     Timer {
-        interval: Native.pollInterval(Qt.application.active || cover.status === Cover.Active,
+        interval: app.listening.nearSpokenEnd ? 700 : Native.pollInterval(Qt.application.active || cover.status === Cover.Active,
             currentPlaying, !!pendingLocalSeek, app.listening.sleepActive, !!localSnapshot)
         repeat: true
         running: localSelected
@@ -333,14 +333,27 @@ Item {
         (legacyLocal && (!app.deviceName.value || app.deviceName.value === playbackState.device.name)))
     readonly property bool localVolumeReady: localSelected && localTransport && !!localSnapshot &&
         typeof localSnapshot.volume === "number"
-    readonly property int receiverVolume: localVolumeReady ? Local.boundedVolume(localSnapshot.volume) :
-        Local.boundedVolume(playbackState.device.volume_percent)
+    readonly property int receiverVolume: localSelected && localSnapshot && typeof localSnapshot.volume === "number" ?
+        Local.boundedVolume(localSnapshot.volume) : Local.boundedVolume(playbackState.device.volume_percent)
+    readonly property var volumeTargetDevice: {
+        var id = getDeviceId()
+        if (!id) return null
+        for (var i = 0; i < devicesModel.count; ++i) {
+            var device = devicesModel.get(i)
+            if (device.id === id) return device
+        }
+        return playbackState.device.id === id ? playbackState.device : null
+    }
+    readonly property bool volumeAvailable: !app.accountDisconnected && (localSelected ? localVolumeReady :
+        app.webPlaybackAllowed && !!volumeTargetDevice && volumeTargetDevice.supports_volume !== false &&
+        !volumeTargetDevice.is_restricted)
     property int pendingLocalVolume: -1
     property bool volumeCommandBusy: false
     property int volumeSession: 0
     readonly property int playbackVolume: localSelected && pendingLocalVolume >= 0 ? pendingLocalVolume : receiverVolume
     readonly property bool observeHardwareVolume: localVolumeReady && currentPlaying &&
-        phoneVolume.available && phoneVolume.mediaActive && !volumeKeys.acquired
+        phoneVolume.available && !phoneVolume.callActive
+    property double lastVolumeKeyAt: 0
     property int lastPhoneVolume: -1
     property int lastPhoneStepCount: 0
     property int lastPhoneRoute: -2
@@ -365,8 +378,10 @@ Item {
     Connections {
         target: volumeKeys
         onAdjustmentRequested: {
-            if (localVolumeReady && volumeKeys.acquired && !phoneVolume.callActive)
+            if (localVolumeReady && volumeKeys.acquired && !phoneVolume.callActive) {
+                lastVolumeKeyAt = Date.now()
                 setVolume(playbackVolume + delta)
+            }
         }
         onChanged: resetPhoneVolumeBaseline()
     }
@@ -405,7 +420,10 @@ Item {
         // the relative media-volume change without forcing the phone's gain.
         var delta = phoneVolume.percent - lastPhoneVolume
         lastPhoneVolume = phoneVolume.percent
-        if (delta) setVolume(playbackVolume + delta)
+        // Some Sailfish releases deliver a system-volume change even when
+        // scale-button resources are granted. Ignore that duplicate only
+        // after an actual key event, not merely because the grant exists.
+        if (delta && Date.now() - lastVolumeKeyAt > 1500) setVolume(playbackVolume + delta)
     }
 
     function cancelLocalVolume() {
@@ -455,15 +473,16 @@ Item {
     }
     function setVolume(volume) {
         var value = Local.boundedVolume(volume)
-        if (localSelected && localTransport) {
+        if (localSelected) {
+            if (!localTransport) { localRefresh.restart(); return }
             if (value === playbackVolume) return
             volumeConfirmation.stop()
             pendingLocalVolume = value
             volumeSend.restart()
             return
         }
-        // Local controls not ready: use only a known selected receiver ID.
-        if (localSelected && (!app.deviceId.value || app.deviceId.value === "-1")) return
+        // A local selection must never fall through to a remote volume request.
+        if (!volumeAvailable) return
         Spotify.setVolume(value, playbackOptions(), function(error) {
             if (!error) updateVolume(value)
             else app.showErrorMessage(error, qsTr("Volume change failed"))
@@ -612,7 +631,7 @@ Item {
                     devicesModel.clear();
                     for (var i=0; i < data.devices.length; i++) {
                         devicesModel.append(data.devices[i]);
-                        if (data.devices[i].is_active && !localTransport)
+                        if (data.devices[i].is_active && !localSelected)
                             playbackState.device = data.devices[i]
                     }
                     devicesReloaded()

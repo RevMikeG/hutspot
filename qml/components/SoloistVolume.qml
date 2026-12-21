@@ -20,6 +20,7 @@ Column {
         minimumValue: 0
         maximumValue: 100
         stepSize: 1
+        enabled: app.controller.volumeAvailable
         property bool changing: false
         value: app.controller.playbackVolume
         valueText: Math.round(value) + "%"

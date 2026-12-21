@@ -70,8 +70,13 @@ function refreshed(entry, fresh) {
         updated.parentKind = entry.parentKind
         updated.parentTitle = entry.parentTitle
         updated.parentImage = entry.parentImage
-        updated.chapterIndex = entry.chapterIndex
-        updated.chapterNumber = entry.chapterNumber
+        if (entry.chapterIndex >= 0) {
+            updated.chapterIndex = entry.chapterIndex
+            updated.chapterNumber = entry.chapterNumber
+        } else if (entry.parentId !== fresh.parentId) {
+            updated.chapterIndex = -1
+            updated.chapterNumber = 0
+        }
         if (entry.kind === "chapter") updated.kind = "chapter"
     }
     // An endpoint can omit resume_point even when a list response supplied
@@ -124,6 +129,78 @@ function recent(records) {
         })
 }
 
+// Aggregate only confirmed chapter progress. Unknown resume positions do not
+// imply that a chapter is unplayed, and a partial catalogue is not a book total.
+function bookProgress(entries, records, total, allLoaded, live) {
+    var seen = {}, loaded = 0, known = 0, finished = 0, duration = 0, listened = 0
+    var durationsKnown = true, spotify = 0, local = 0
+    for (var i = 0; i < entries.length; i++) {
+        var raw = entries[i]
+        if (!raw || raw.kind !== "chapter" || !raw.itemId || seen[raw.itemId]) continue
+        seen[raw.itemId] = true
+        loaded++
+        var e = resume(raw, records)
+        var length = Math.max(0, Number(e.duration) || 0)
+        if (!length) durationsKnown = false
+        duration += length
+        // The currently playing receiver is authoritative for the live item.
+        var active = live && live.uri === e.uri && typeof live.position === "number"
+        var knownPosition = active || e.resumeSource === "spotify" || e.resumeSource === "local"
+        if (!knownPosition) continue
+        known++
+        if (active || e.resumeSource === "local") local++
+        else spotify++
+        var completed = !active && e.completed === true
+        if (completed) finished++
+        listened += completed ? length : Math.max(0, Math.min(length, active ? live.position : Number(e.resume) || 0))
+    }
+    total = Math.max(0, Number(total) || 0)
+    var completeCatalogue = !!allLoaded && loaded > 0 && (!total || loaded === total)
+    var fullDuration = completeCatalogue && durationsKnown && duration > 0
+    return {loaded:loaded,total:total || (completeCatalogue ? loaded : 0),known:known,finished:finished,
+        duration:duration,listened:listened,fullDuration:fullDuration,exact:fullDuration && known === loaded,
+        percent:fullDuration ? Math.floor(100 * listened / duration) : -1,
+        remaining:fullDuration ? Math.max(0,duration-listened) : -1,spotify:spotify,local:local}
+}
+
+// Filter and sort only the episodes loaded from Spotify. Never infer an
+// unplayed status from absent resume metadata.
+function episodeRows(entries, records, query, status, order) {
+    var q = String(query || "").trim().toLowerCase()
+    var rows = entries.map(function(entry) { return resume(entry, records) }).filter(function(e) {
+        if (!e || e.kind !== "episode") return false
+        if (q && [e.title,e.subtitle,e.description].join(" ").toLowerCase().indexOf(q) < 0) return false
+        var known = e.resumeSource === "spotify" || e.resumeSource === "local"
+        if (status === 1) return known && !e.completed && e.resume > 0
+        if (status === 2) return known && !e.completed && !(e.resume > 0)
+        if (status === 3) return known && !!e.completed
+        if (status === 4) return !known
+        return true
+    })
+    if (order === 1 || order === 2) rows.sort(function(a,b) {
+        if (!a.releaseDate && !b.releaseDate) return 0
+        if (!a.releaseDate) return 1
+        if (!b.releaseDate) return -1
+        return (order === 1 ? -1 : 1) * a.releaseDate.localeCompare(b.releaseDate)
+    })
+    return rows
+}
+
+// Select a discovered book bookmark from explicit Spotify resume metadata.
+// A completed chapter can identify the next known unfinished chapter, but
+// never guess a position for chapters whose metadata is missing.
+function cloudBookEntry(chapters) {
+    var completed = false, next = null
+    for (var i = 0; i < chapters.length; i++) {
+        var e = chapters[i]
+        if (!e || !e.resumeKnown) continue
+        if (!e.completed && e.resume > 0 && e.playable) return e
+        if (e.completed) { completed = true; next = null }
+        else if (completed && !next && e.playable) next = e
+    }
+    return next
+}
+
 function position(state, duration, now) {
     if (!state || !state.position) return 0
     var p = state.position
@@ -139,16 +216,29 @@ function position(state, duration, now) {
 // a visual slider reaches the end or the user pauses/skips manually.
 function ended(previous, current, now, suppressed) {
     if (suppressed || !previous || previous.status !== "playing" ||
-            !previous.uri || !previous.duration) return false
-    if (!current || now - previous.time > 8500) return false
-    var remaining = previous.duration - previous.position
-    if (remaining > 5500) return false
-    if (current.uri !== previous.uri) return remaining <= 3500 || (now - previous.time >= remaining - 450)
-    if (current.status === "idle") return true
-    if (current.status === "paused" && (current.position >= previous.duration - 250 ||
-            (current.position < 250 && now - previous.time >= remaining - 250)))
-        return true
+            !previous.uri || !(previous.duration > 0) || !current) return false
+    var age = now - previous.time
+    if (age < 0 || age > 12000) return false
+    var remaining = Math.max(0, previous.duration - previous.position)
+    if (remaining > 10000 || current.status === "buffering") return false
+    if (current.uri !== previous.uri || current.status === "idle" || current.status === "ended")
+        return remaining <= 2000 || age >= remaining - 750
+    if (current.status === "paused") {
+        if (current.position >= previous.duration - 500) return true
+        if (age >= remaining - 500 && (current.position < 250 ||
+                current.position >= previous.duration - 500)) return true
+    }
     return false
+}
+
+// Explicit stopped anchor, not the interpolated visual playhead.
+function terminalStatus(state, duration) {
+    if (!state || !state.is_active) return "idle"
+    var position = state.position
+    if (state.status === "playing" && duration > 0 && position &&
+            position.speed === 0 && Number(position.position_ms) >= duration - 250)
+        return "ended"
+    return state.status
 }
 
 function queueItem(raw) {

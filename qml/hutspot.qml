@@ -116,6 +116,10 @@ ApplicationWindow {
     property alias nativeMediaControls: nativeMediaControls
     property alias nativeRemoteControls: nativeRemoteControls
     property alias pauseOnDisconnect: pauseOnDisconnect
+    property alias spokenBack: spokenBack
+    property alias spokenForward: spokenForward
+    property alias podcastAutoNext: podcastAutoNext
+    property alias podcastNextOrder: podcastNextOrder
     readonly property bool spotifyNetworkAvailable: !handle_network_connection.value ||
         networkConnection.networkConnected !== Util.NetworkState.Disconnected
     readonly property bool webPlaybackAllowed: hasValidToken && spotifyNetworkAvailable
@@ -472,6 +476,21 @@ ApplicationWindow {
 
     function setDevice(id, name, callback) {
         listening.userSelection()
+        if (useSoloist && name === "Jolla (Soloist)" && soloist.localControlConfigured && soloist.serviceRunning) {
+            soloist.activateReceiver(function(error, state) {
+                if (error || !state || !state.is_active) {
+                    showErrorMessage(null, error || qsTr("Soloist did not confirm activation."))
+                    return
+                }
+                if (accountDisconnected || !useSoloist || !soloist.serviceRunning) return
+                controller.pendingLocalSeek = null
+                controller.selectLocalPlayback(null)
+                controller.updateLocalState(state)
+                if (callback) callback(null, state)
+                controller.reloadDevices()
+            })
+            return
+        }
         var newId = id
         var newName = name
         Spotify.transferMyPlayback([id],{}, function(error, data) {
@@ -1397,6 +1416,27 @@ ApplicationWindow {
         id: pauseOnDisconnect
         key: "/hutspot/pause_on_disconnect"
         defaultValue: true
+    }
+
+    ConfigurationValue {
+        id: spokenBack
+        key: "/hutspot/spoken_skip_back_seconds"
+        defaultValue: 15
+    }
+    ConfigurationValue {
+        id: spokenForward
+        key: "/hutspot/spoken_skip_forward_seconds"
+        defaultValue: 30
+    }
+    ConfigurationValue {
+        id: podcastAutoNext
+        key: "/hutspot/podcast_auto_next"
+        defaultValue: false
+    }
+    ConfigurationValue {
+        id: podcastNextOrder
+        key: "/hutspot/podcast_next_order"
+        defaultValue: 0
     }
 
     ConfigurationValue {

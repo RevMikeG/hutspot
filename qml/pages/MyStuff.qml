@@ -105,7 +105,7 @@ PlayerDockPage {
             for (var i = 0; i < data.items.length; ++i) {
                 var raw = data.items[i], row
                 if (section === "audiobook" || section === "show" || section === "savedEpisodes") {
-                    var spoken = Spoken.normalize(raw, section === "savedEpisodes" ? "episode" : section)
+                    var spoken = Spoken.forCategory(raw, section === "savedEpisodes" ? "episode" : section, account)
                     row = Library.spokenRow(spoken, raw && raw.added_at)
                 } else row = Library.musicRow(section, raw)
                 if (row) incoming.push(row)
@@ -137,7 +137,7 @@ PlayerDockPage {
             function check(i) {
                 if (!activeRequest(g, account)) return
                 if (i >= data.items.length) { finish(data,incoming,g,account); return }
-                var show = Spoken.normalize(data.items[i], "show")
+                var show = Spoken.forCategory(data.items[i], "show", account)
                 if (!show) { check(i+1); return }
                 Spotify.getSpokenChildren("show", show.itemId, {limit:10,offset:0}, function(err, episodes) {
                     if (!activeRequest(g, account)) return
@@ -153,7 +153,7 @@ PlayerDockPage {
                     else for (var j = 0; j < episodes.items.length; ++j) {
                         var raw = episodes.items[j]
                         if (!Library.recentEpisode(raw,Date.now())) continue
-                        var item = Spoken.normalize(raw,"episode")
+                        var item = Spoken.forCategory(raw,"episode",account)
                         if (item) incoming.push(Library.spokenRow(Listen.withParent(item,show,j),raw.release_date))
                     }
                     check(i+1)

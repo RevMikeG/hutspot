@@ -166,3 +166,9 @@ not delete anything in your Spotify library.
 
 For local receiver configuration, see [Soloist setup and maintenance](soloist.md).
 For account controls, see [privacy information](privacy.md).
+
+## Spoken-audio progress and controls
+
+The audiobook page shows confirmed chapter completion and, when all chapter lengths are loaded, listening progress and remaining time. Unknown resume positions are not treated as confirmed progress. Use Load remaining chapters for longer books. Podcast episode filters and ordering apply to the results already loaded; use Load more to check additional episodes. Continue listening checks recent items on Jolla and can also check a limited selection of saved audiobooks and podcasts for Spotify resume information. In Settings, choose skip intervals and optionally enable automatic podcast continuation and its direction. Audiobooks continue to the next chapter after a natural end; pausing, a sleep timer or a queued item takes priority.
+
+For playback through Soloist, select Jolla (Soloist) in Devices or tap Activate local Soloist. Its playback volume and the physical volume buttons use the local receiver. Other devices are listed separately when Spotify reports them; devices that do not support remote volume commands cannot be adjusted with the Connect slider.

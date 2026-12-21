@@ -44,8 +44,52 @@ function normalize(raw, fallbackKind) {
         chapterNumber: Number(item.chapter_number) || 0,
         parentId: parentKind.id || "", parentKind: item.audiobook ? "audiobook" : item.show ? "show" : "",
         parentTitle: parentKind.name || "", parentImage: parentKind.images && parentKind.images[0] ? parentKind.images[0].url : "",
-        chapterIndex: item.chapter_number > 0 ? Number(item.chapter_number) - 1 : -1
+        chapterIndex: item.chapter_number > 0 ? Number(item.chapter_number) - 1 : -1,
+        totalChapters: Math.max(0, Number(item.total_chapters) || 0),
+        releaseDate: typeof item.release_date === "string" ? item.release_date : ""
     }
+}
+
+// Filter collections by the requested category rather than trusting a mixed
+// saved-library response. Spotify chapter URIs may use the episode prefix.
+var bookAccount = ""
+var knownBooks = {}
+function resetBookIndex(account) {
+    if (account !== bookAccount) { bookAccount = account; knownBooks = {} }
+}
+function bookEvidence(item) {
+    if (!item) return false
+    var media = String(item.media_type || "").toLowerCase().replace(/[^a-z]/g, "")
+    return item.type === "audiobook" || item.type === "chapter" ||
+        /^spotify:(audiobook|chapter):/.test(item.uri || "") ||
+        media === "audiobook" || media === "book" || !!item.audiobook ||
+        typeof item.total_chapters === "number" || typeof item.chapter_number === "number" ||
+        Array.isArray(item.authors) || Array.isArray(item.narrators)
+}
+function forCategory(raw, kind, account) {
+    if (!raw) return null
+    resetBookIndex(account || "")
+    var item = raw.id ? raw : raw.audiobook || raw.show || raw.episode || raw.chapter || raw
+    var row = normalize(raw, kind)
+    if (!row) return null
+    if (kind === "chapter") {
+        // Only callers reading the audiobook chapter endpoint pass "chapter".
+        if (row.kind !== "chapter" && row.kind !== "episode") return null
+        if (row.uri && !/^spotify:(chapter|episode):/.test(row.uri)) return null
+        row.kind = "chapter"
+    } else {
+        if (row.kind !== kind || (row.uri && row.uri.split(":")[1] !== kind)) return null
+        if ((kind === "show" || kind === "episode") &&
+                (bookEvidence(item) || bookEvidence(item.show) || !!raw.audiobook ||
+                 knownBooks["book:" + row.itemId] || (row.parentId && knownBooks["book:" + row.parentId]))) return null
+    }
+    if (kind === "audiobook" && account && row.itemId) knownBooks["book:" + row.itemId] = true
+    return row
+}
+function skipSeconds(value, fallback) {
+    var choices = [5, 10, 15, 30, 45, 60]
+    var n = Number(value)
+    return choices.indexOf(n) >= 0 ? n : fallback
 }
 
 // Distinguish a permission problem from a successful response that simply

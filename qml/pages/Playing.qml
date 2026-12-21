@@ -15,6 +15,7 @@ import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 import "../SoloistState.js" as Local
 import "../NativePlayback.js" as Native
+import "../SpokenAudio.js" as Spoken
 
 Page {
     id: playingPage
@@ -464,9 +465,9 @@ Page {
                     visible: displayedSpoken
                     width: buttonRow.itemWidth
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("-15s")
+                    text: qsTr("-%1s").arg(Spoken.skipSeconds(app.spokenBack.value, 15))
                     enabled: app.controller.canSeekCurrentItem
-                    onClicked: app.controller.seekRelative(-15000)
+                    onClicked: app.controller.seekRelative(-1000 * Spoken.skipSeconds(app.spokenBack.value, 15))
                 }
                 IconButton {
                     width: buttonRow.itemWidth
@@ -491,9 +492,9 @@ Page {
                     visible: displayedSpoken
                     width: buttonRow.itemWidth
                     anchors.verticalCenter: parent.verticalCenter
-                    text: qsTr("+30s")
+                    text: qsTr("+%1s").arg(Spoken.skipSeconds(app.spokenForward.value, 30))
                     enabled: app.controller.canSeekCurrentItem
-                    onClicked: app.controller.seekRelative(30000)
+                    onClicked: app.controller.seekRelative(1000 * Spoken.skipSeconds(app.spokenForward.value, 30))
                 }
                 IconButton {
                     visible: !displayedSpoken
