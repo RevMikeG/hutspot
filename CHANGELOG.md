@@ -2,6 +2,7 @@
 
 ## 1.6.4 — 22 December 2026
 
+- Start compatible audiobooks as native Soloist collections, retaining Spotify resume positions and falling back to individual chapter playback when needed.
 - Play all Liked Songs, shuffle the collection, or start from a selected liked song. Load the full collection before requesting playback.
 - Use matching Spotify catalogue details when the receiver omits artist metadata.
 - Clarify installation and receiver pairing during updates.

@@ -68,7 +68,7 @@ for (let i=0; i<lines.length; ++i) {
     functions.push(lines.slice(start,i+1).join('\n'))
 }
 const funcs = functions.join('\n')
-let now=10000, played=[], nextRequests=[], deferred=null, errors=[]
+let now=10000, nativeBookRequests=[], played=[], nextRequests=[], deferred=null, errors=[]
 const state = (entry,pos,status='playing',active=true) => ({
     type:'playback_state', status, is_active:active,
     item: entry ? {uri:entry.uri,entity_type:entry.kind,decorations:{identity:{name:entry.title},playback:{duration_ms:entry.duration}}}:null,
@@ -79,7 +79,8 @@ const app = {
     controller:{localSelected:true, selectedSpokenEntry:null, playbackState:{item:null}, pendingLocalSeek:null,
         selectLocalPlayback(entry){this.selectedSpokenEntry=entry},delayedRefreshPlaybackState() {}},
     soloist:{serviceRunning:true,spokenCallback:null,snapshot:null,
-        playSpoken(uri,pos,cb) {
+        playSpoken(uri,pos,cb,bookUri,navigation) {
+            nativeBookRequests.push({bookUri,navigation})
             played.push({uri,pos})
             const entry = uri === ep.uri ? ep : [ch(0),ch(1),ch(2)].find(x=>x.uri===uri)
             this.snapshot=state(entry,pos)
@@ -107,6 +108,7 @@ vm.runInContext(funcs,ctx)
 ctx.records=L.record({},ch(0),28000,false,1)
 ctx.playSpoken(ch(0),true,err=>assert.equal(err,null))
 assert.deepEqual(played[0],{uri:ch(0).uri,pos:28000})
+assert.equal(nativeBookRequests[0].bookUri,"spotify:show:Book")
 now=20000
 ctx.observe(state(ch(0),59000))
 now=21500
@@ -521,3 +523,22 @@ assert.equal(ctx.pendingQueue.length,0,'queue advances at final chapter')
 assert.equal(played.at(-1).uri,ep.uri)
 assert.equal(ctx.records[ch(2).uri].entry.bookFinished,true)
 console.log('PASS: resumed Spotify podcast cannot interrupt book, managed queue preserved until final chapter')
+
+// Native collection identity is retained through resume, chapter lookup,
+// and new playback snapshots with episode-shaped audiobook chapters.
+const realAliasBook={...book,playbackUri:'spotify:show:NativeAlias'}
+const nativeChapter=L.withParent(ch(0),realAliasBook,0)
+assert.equal(L.refreshed(nativeChapter,alternateChapter).parentPlaybackUri,'spotify:show:NativeAlias')
+assert.equal(L.resume(nativeChapter,L.record({},nativeChapter,12000,false,1)).parentPlaybackUri,'spotify:show:NativeAlias')
+ctx.userSelection()
+ctx.activeEntry=nativeChapter
+const nativeNext={...state(ch(1),0),item:{...state(ch(1),0).item,entity_type:'episode'},context:{uri:'spotify:show:NativeAlias'}}
+ctx.records={}
+app.controller.selectedSpokenEntry=nativeChapter
+const recognized=ctx.snapshotEntry(nativeNext)
+assert.equal(recognized.parentKind,'audiobook')
+assert.equal(recognized.parentId,'Book')
+assert.equal(recognized.parentPlaybackUri,'spotify:show:NativeAlias')
+assert.equal(recognized.kind,'chapter')
+assert.notEqual(ctx.snapshotEntry({...nativeNext,context:{uri:'spotify:show:Other'}}).parentKind,'audiobook')
+console.log('PASS: native show alias preserves audiobook identity across new chapter snapshots')

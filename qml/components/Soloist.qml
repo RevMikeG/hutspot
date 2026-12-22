@@ -150,6 +150,9 @@ Item {
     property int pollAttempts: 0
     property bool spokenSeekIssued: false
     property int spokenSeekPolls: 0
+    property int spokenGeneration: 0
+    property string spokenBookUri: ""
+    property bool spokenContextAttempt: false
     property var snapshot: null
     property double snapshotReceivedAt: 0
     property bool localControlReady: false
@@ -310,10 +313,11 @@ Item {
         spokenPoll.stop()
         var callback = spokenCallback
         spokenCallback = null
+        ++spokenGeneration
         if (callback) callback(error)
     }
 
-    function playSpoken(uri, position, callback) {
+    function playSpoken(uri, position, callback, bookUri, navigation) {
         if (!serviceRunning) {
             callback(qsTr("Start Soloist using Devices or Settings first."))
             return
@@ -327,27 +331,48 @@ Item {
             return
         }
         spokenCallback = callback
+        var generation = ++spokenGeneration
         spokenUri = uri
+        spokenBookUri = /^spotify:show:[A-Za-z0-9]+$/.test(bookUri || "") ? bookUri : ""
+        spokenContextAttempt = false
         spokenPosition = Math.max(0, Math.floor(Number(position) || 0))
         pollAttempts = 0
         spokenSeekIssued = false
         spokenSeekPolls = 0
-        // Preserve a book context already established by Spotify itself:
-        // querying the actual item before restarting avoids replacing the
-        // receiver queue when simply resuming the current audiobook chapter.
-        runCtl(["now","--json"],function(readError, output) {
-            if (!spokenCallback || spokenUri !== uri) return
+        runCtl(["now","--json"], function(readError, output) {
+            if (!spokenCallback || generation !== spokenGeneration) return
             var current = readError ? null : rememberState(output)
             var same = Spoken.matchesSoloistItem(current, uri)
-            if (same && current.status === "playing") {
+            var inBook = Spoken.matchesBookContext(current, spokenBookUri)
+            // Try opening the book as a collection, rather than replacing
+            // the native chapter queue with a standalone chapter.
+            if (spokenBookUri && (!same || !inBook)) {
+                if (inBook && navigation && Spoken.matchesSoloistItem(current, navigation.fromUri) &&
+                        (navigation.direction === 1 || navigation.direction === -1))
+                    startSpokenCommand([navigation.direction === 1 ? "next" : "prev"], generation, true)
+                else
+                    startSpokenCommand(["play", spokenBookUri], generation, true)
+                return
+            }
+            if (same && (current.status === "playing" || current.status === "buffering")) {
                 spokenPoll.restart()
                 return
             }
-            runCtl(same && current.status === "paused" ? ["play"] : ["play", uri], function(error) {
-                if (!spokenCallback || spokenUri !== uri) return
-                if (error) finishSpoken(error)
-                else spokenPoll.restart()
-            })
+            startSpokenCommand(same && current.status === "paused" ? ["play"] : ["play", uri], generation, false)
+        })
+    }
+
+    function startSpokenCommand(args, generation, contextAttempt) {
+        if (!spokenCallback || generation !== spokenGeneration) return
+        spokenContextAttempt = contextAttempt
+        pollAttempts = 0
+        runCtl(args, function(error) {
+            if (!spokenCallback || generation !== spokenGeneration) return
+            if (error && contextAttempt) {
+                // Not every catalogue item accepts a collection start.
+                startSpokenCommand(["play", spokenUri], generation, false)
+            } else if (error) finishSpoken(error)
+            else spokenPoll.restart()
         })
     }
 
@@ -359,24 +384,29 @@ Item {
 
     function verifySpoken() {
         if (!spokenCallback) return
+        var generation = spokenGeneration
         runCtl(["now", "--json"], function(error, output) {
+            if (!spokenCallback || generation !== spokenGeneration) return
             if (error) {
                 finishSpoken(error)
                 return
             }
-            if (!spokenCallback) return
             var state = rememberState(output)
-            if (Spoken.isSoloistPlaying(state, spokenUri)) {
-                // Confirm the actual restored position, not merely a command
-                // acknowledgement. This prevents zero-position snapshots from
-                // replacing a stored resume point while the seek is applying.
+            var matches = Spoken.isSoloistPlaying(state, spokenUri)
+            // Allow the receiver to settle after a collection command. Never
+            // seek an unrelated chapter, even if it is part of the same book.
+            if (matches && (!spokenContextAttempt || Spoken.matchesBookContext(state, spokenBookUri) || pollAttempts >= 3)) {
+                // The target is now confirmed. Never restart the collection or
+                // chapter if playback changes while confirming the seek.
+                spokenContextAttempt = false
+                // Confirm actual restored position (not just the play ACK).
                 var tolerance = spokenSeekIssued ? 3500 : 1500
                 if (state.position && Math.abs(state.position.position_ms - spokenPosition) < tolerance) {
                     finishSpoken("")
                 } else if (!spokenSeekIssued) {
                     spokenSeekIssued = true
                     runCtl(["seek", String(spokenPosition)], function(seekError) {
-                        if (!spokenCallback) return
+                        if (!spokenCallback || generation !== spokenGeneration) return
                         if (seekError) finishSpoken(qsTr("Item started, but Soloist could not restore the requested position."))
                         else spokenPoll.restart()
                     })
@@ -387,6 +417,10 @@ Item {
                 }
             } else if (++pollAttempts < 12) {
                 spokenPoll.restart()
+            } else if (spokenContextAttempt) {
+                // If Spotify selected a different chapter, preserve the
+                // requested chapter and resume point using the old fallback.
+                startSpokenCommand(["play", spokenUri], generation, false)
             } else {
                 finishSpoken(qsTr("Soloist did not confirm playback of this item. Check your account entitlement and try an ordinary podcast episode."))
             }

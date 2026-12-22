@@ -167,7 +167,7 @@ Item {
     }
 
     function parentOf(entry) {
-        return {itemId: entry.parentId, kind: entry.parentKind, title: entry.parentTitle || entry.subtitle,
+        return {itemId: entry.parentId, kind: entry.parentKind, playbackUri: entry.parentPlaybackUri || "", title: entry.parentTitle || entry.subtitle,
                 imageUrl: entry.parentImage || entry.imageUrl}
     }
 
@@ -229,7 +229,7 @@ Item {
             // ONLY if Spotify did not provide resume metadata in the list.
             if (!anyMetadata) {
                 var record = resumeBookRecord(book.itemId)
-                if (record && !record.completed) { ready(null, record.entry); return }
+                if (record && !record.completed) { ready(null, Listen.withParent(record.entry, book, record.entry.chapterIndex)); return }
                 if (record && record.entry.chapterIndex >= 0) {
                     fetchChapter(book, record.entry.chapterIndex + 1, ready)
                     return
@@ -247,7 +247,7 @@ Item {
         })
     }
 
-    function playSpoken(entry, resume, callback) {
+    function playSpoken(entry, resume, callback, navigation) {
         if (transitioning || app.soloist.spokenCallback) { callback(qsTr("Playback is busy.")); return }
         if (!Listen.isSpoken(entry) || entry.playable === false) { callback(qsTr("Item unavailable.")); return }
         if (sleepEndUri) cancelSleep()
@@ -277,7 +277,7 @@ Item {
                     if (app.soloist.snapshot) observe(app.soloist.snapshot)
                 }
                 callback(error || null)
-            })
+            }, Spoken.chapterBookUri(item), navigation)
         }
         // Refresh immediately before playing. In particular, a valid Spotify
         // resume_position_ms of 0 must not be overwritten by a local bookmark.
@@ -477,7 +477,16 @@ Item {
         var p = parent && parent.entity
         var book = p && /^spotify:audiobook:/.test(p.uri || "") ? p :
             state.context && /^spotify:audiobook:/.test(state.context.uri || "") ? state.context : null
-        if (entry && book) {
+        var known = activeEntry || lastPlayingEntry || selected
+        var knownUri = Spoken.chapterBookUri(known)
+        if (entry && knownUri && Spoken.matchesBookContext(state, knownUri)) {
+            entry.kind = "chapter"
+            entry.parentKind = "audiobook"
+            entry.parentId = known.parentId
+            entry.parentPlaybackUri = knownUri
+            entry.parentTitle = known.parentTitle
+            entry.parentImage = known.parentImage
+        } else if (entry && book) {
             entry.kind = "chapter"
             entry.parentKind = "audiobook"
             entry.parentId = book.uri.split(":").pop()
@@ -585,7 +594,7 @@ Item {
         var entry = activeEntry
         if (!app.controller.localSelected || !entry || !entry.parentId ||
                 (entry.parentKind !== "audiobook" && entry.parentKind !== "show")) return false
-        if (app.controller.currentItem && app.controller.currentItem.uri !== entry.uri) return false
+        if (app.controller.currentItem && !Listen.sameSpokenItem(app.controller.currentItem.uri, entry.uri)) return false
         if (transitioning || app.soloist.spokenCallback) return true
         if (!app.hasValidToken) { app.showErrorMessage(null, qsTr("Sign in to navigate spoken audio.")); return true }
         if (entry.parentKind === "audiobook" && !(entry.chapterIndex >= 0)) return false
@@ -598,7 +607,8 @@ Item {
             if (error) app.showErrorMessage(null, error)
             else if (!item) app.showErrorMessage(null, qsTr("There is no further item in this direction."))
             else if (!userPaused && app.controller.localSelected)
-                playSpoken(item, true, function(err) { if (err) app.showErrorMessage(null, err) })
+                playSpoken(item, true, function(err) { if (err) app.showErrorMessage(null, err) },
+                    entry.parentKind === "audiobook" ? {fromUri:entry.uri, direction:direction} : null)
         }
         function fetch(index) {
             if (token !== serial) return

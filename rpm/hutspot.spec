@@ -14,7 +14,7 @@ Name:       hutspot
 %{?qtc_builddir:%define _builddir %qtc_builddir}
 Summary:    Hutspot Solo – music, podcasts and audiobooks for Sailfish OS
 Version:    1.6.4
-Release:    1
+Release:    2
 Group:      Applications/Multimedia
 License:    MIT AND BSD-2-Clause AND BSD-3-Clause AND CC-BY-3.0
 URL:        https://github.com/RevMikeG/hutspot
@@ -93,6 +93,9 @@ desktop-file-install --delete-original       \
 # << files
 
 %changelog
+* Tue Dec 22 2026 Hutspot Solo contributors - 1.6.4-2
+- Open audiobook collections through their Soloist playback context and retain chapter resume verification.
+
 * Tue Dec 22 2026 Hutspot Solo contributors - 1.6.4-1
 - Play Liked Songs as a collection, with Play all and Shuffle play actions.
 - Recover missing artist and album information from matching Spotify track metadata.

@@ -19,7 +19,7 @@ PlayerDockPage {
     function bookFor(entry) {
         return {kind:"audiobook", itemId:entry.parentId, title:entry.parentTitle || entry.subtitle,
             subtitle:"", description:"", imageUrl:entry.parentImage || entry.imageUrl,
-            uri:"spotify:audiobook:" + entry.parentId, externalUrl:"https://open.spotify.com/audiobook/" + entry.parentId,
+            playbackUri:entry.parentPlaybackUri || "", uri:"spotify:audiobook:" + entry.parentId, externalUrl:"https://open.spotify.com/audiobook/" + entry.parentId,
             duration:0, resume:0, completed:false, playable:true}
     }
     function detail(entry, position, completed, source) {

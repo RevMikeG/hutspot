@@ -42,6 +42,7 @@ function normalize(raw, fallbackKind) {
         completed: point.fully_played === true,
         playable: item.is_playable !== false && !(item.restrictions && item.restrictions.reason),
         chapterNumber: Number(item.chapter_number) || 0,
+        parentPlaybackUri: item.audiobook ? bookPlaybackUri(parentKind.id, parentKind.uri, parentKind.external_urls && parentKind.external_urls.spotify) : "",
         parentId: parentKind.id || "", parentKind: item.audiobook ? "audiobook" : item.show ? "show" : "",
         parentTitle: parentKind.name || "", parentImage: parentKind.images && parentKind.images[0] ? parentKind.images[0].url : "",
         chapterIndex: item.chapter_number > 0 ? Number(item.chapter_number) - 1 : -1,
@@ -92,6 +93,7 @@ function forCategory(raw, kind, account) {
         if (item.type && item.type !== "audiobook" && item.type !== "show") return null
         if (item.uri && !/^spotify:(audiobook|show):[A-Za-z0-9]+$/.test(item.uri)) return null
         row.kind = "audiobook"
+        row.playbackUri = bookPlaybackUri(row.itemId, item.uri, item.external_urls && item.external_urls.spotify)
         row.uri = "spotify:audiobook:" + row.itemId
         row.externalUrl = "https://open.spotify.com/audiobook/" + row.itemId
         if (account) {
@@ -210,3 +212,24 @@ function isSoloistPlaying(state, uri) {
     return matchesSoloistItem(state,uri) && state.status === "playing"
 }
 
+
+// The catalogue/library identity remains an audiobook. Soloist accepts the
+// show URI for opening its native collection (including audiobook aliases).
+function bookPlaybackUri(id, uri, link) {
+    if (/^spotify:show:[A-Za-z0-9]+$/.test(uri || "")) return uri
+    var match = String(link || "").match(/^https:\/\/open\.spotify\.com\/show\/([A-Za-z0-9]+)(?:[?/#]|$)/)
+    if (match) return "spotify:show:" + match[1]
+    return validId(id) ? "spotify:show:" + id : ""
+}
+
+function chapterBookUri(entry) {
+    if (!entry || entry.parentKind !== "audiobook" || !validId(entry.parentId)) return ""
+    return bookPlaybackUri(entry.parentId, entry.parentPlaybackUri)
+}
+
+function matchesBookContext(state, uri) {
+    if (!state || state.type !== "playback_state" || !state.is_active ||
+            !/^spotify:show:[A-Za-z0-9]+$/.test(uri || "")) return false
+    var context = state.context && state.context.uri || ""
+    return context === uri || context === uri.replace("spotify:show:", "spotify:audiobook:")
+}

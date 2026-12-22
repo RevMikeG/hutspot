@@ -13,6 +13,7 @@ function withParent(entry, parent, index) {
     if (!entry || !parent) return entry
     var result = copy(entry)
     result.parentId = parent.itemId
+    result.parentPlaybackUri = parent.kind === "audiobook" ? parent.playbackUri || (entry.parentId === parent.itemId ? entry.parentPlaybackUri : "") || "" : ""
     result.parentKind = parent.kind
     result.parentTitle = parent.title
     result.parentImage = parent.imageUrl
@@ -36,6 +37,7 @@ function resume(entry, records) {
         if (source.parentId && (!result.parentId || (result.parentId === source.parentId &&
                 result.chapterIndex < 0 && source.chapterIndex >= 0))) {
             result.parentId = source.parentId
+            result.parentPlaybackUri = source.parentPlaybackUri || ""
             result.parentKind = source.parentKind
             result.parentTitle = source.parentTitle
             result.parentImage = source.parentImage
@@ -43,6 +45,8 @@ function resume(entry, records) {
             result.chapterIndex = source.chapterIndex
             result.kind = source.kind || result.kind
         }
+        if (!result.parentPlaybackUri && source.parentId === result.parentId)
+            result.parentPlaybackUri = source.parentPlaybackUri || ""
         if (!result.resumeKnown) {
             result.resume = saved.completed ? 0 : Math.max(0, Number(saved.position) || 0)
             result.completed = !!saved.completed
@@ -67,6 +71,7 @@ function refreshed(entry, fresh) {
     if (entry.parentId && (!updated.parentId || entry.parentKind === "audiobook" ||
             (updated.parentId === entry.parentId && entry.chapterIndex >= 0))) {
         updated.parentId = entry.parentId
+        updated.parentPlaybackUri = entry.parentPlaybackUri || (fresh.parentId === entry.parentId ? fresh.parentPlaybackUri : "") || ""
         updated.parentKind = entry.parentKind
         updated.parentTitle = entry.parentTitle
         updated.parentImage = entry.parentImage

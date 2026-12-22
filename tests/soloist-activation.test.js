@@ -152,10 +152,10 @@ vm.runInContext(fs.readFileSync('qml/SpokenAudio.js','utf8').replace(/^\.pragma 
 const spokenCalls=[]
 let verifyPolls=0
 const resume=vm.createContext({Spoken:spokenLib,serviceRunning:true,spokenCallback:null,spokenUri:'',
-    spokenPosition:0,pollAttempts:0,spokenSeekIssued:false,spokenSeekPolls:0,qsTr:s=>s,
+    spokenPosition:0,pollAttempts:0,spokenSeekIssued:false,spokenSeekPolls:0,spokenGeneration:0,spokenBookUri:'',spokenContextAttempt:false,qsTr:s=>s,
     runCtl(args,cb){spokenCalls.push({args:Array.from(args),cb})},
     spokenPoll:{restart(){verifyPolls++}},rememberState:output=>JSON.parse(output),finishSpoken(){}})
-vm.runInContext(method(soloist,'playSpoken'),resume)
+for (const name of ['playSpoken','startSpokenCommand']) vm.runInContext(method(soloist,name),resume)
 const chapterURI='spotify:episode:ChapterId'
 resume.playSpoken(chapterURI,42000,()=>{})
 assert.deepEqual(spokenCalls.at(-1).args,['now','--json'])
@@ -171,3 +171,82 @@ resume.playSpoken(chapterURI,42000,()=>{})
 spokenCalls.at(-1).cb(null,JSON.stringify({type:'playback_state',item:{uri:'spotify:episode:Other'},is_active:true,status:'playing'}))
 assert.deepEqual(spokenCalls.at(-1).args,['play',chapterURI])
 console.log('PASS: preserve native audiobook context, resume paused item and start distinct items')
+
+// Exercise the real asynchronous collection start and resume verification.
+let commands=[], completed=[], timerStarted=0
+const bookUri='spotify:show:Book'
+const chapter='spotify:episode:Chapter'
+const nextChapter='spotify:episode:NextChapter'
+const snap=(uri,context,position=0,status='playing')=>JSON.stringify({
+    type:'playback_state',is_active:true,status,item:{uri},context:context?{uri:context}:null,position:{position_ms:position}
+})
+const player=vm.createContext({
+    Spoken:spokenLib,serviceRunning:true,spokenCallback:null,spokenGeneration:0,spokenBookUri:'',spokenContextAttempt:false,
+    spokenUri:'',spokenPosition:0,pollAttempts:0,spokenSeekIssued:false,spokenSeekPolls:0,
+    qsTr:s=>s,runCtl(args,cb){commands.push({args:Array.from(args),cb})},
+    spokenPoll:{restart(){timerStarted++},stop(){}},rememberState:JSON.parse
+})
+for (const name of ['playSpoken','startSpokenCommand','verifySpoken','finishSpoken'])
+    vm.runInContext(method(soloist,name),player)
+const take=(args,error='',output='')=>{
+    const c=commands.shift()
+    assert.ok(c,'expected '+args.join(' '))
+    assert.deepEqual(c.args,args)
+    c.cb(error,output)
+}
+const done=err=>completed.push(err)
+player.playSpoken(chapter,42000,done,bookUri)
+take(['now','--json'],'',snap('spotify:track:Music','spotify:album:Album'))
+take(['play',bookUri])
+assert.equal(completed.length,0,'collection ACK is not playback')
+player.verifySpoken()
+take(['now','--json'],'',snap('spotify:chapter:Chapter',bookUri))
+take(['seek','42000'])
+player.verifySpoken()
+take(['now','--json'],'',snap('spotify:chapter:Chapter',bookUri,42000))
+assert.deepEqual(completed,[''])
+assert.equal(commands.length,0,'do not replace a confirmed native collection')
+
+// Manual next in a confirmed context uses the receiver's native transport.
+player.playSpoken(nextChapter,0,done,bookUri,{fromUri:chapter,direction:1})
+take(['now','--json'],'',snap(chapter,bookUri,42000))
+take(['next'])
+player.verifySpoken()
+take(['now','--json'],'',snap(nextChapter,bookUri))
+assert.deepEqual(completed,['',''])
+
+// A wrong chapter must never receive the requested seek. Fall back once,
+// only after a bounded verification window.
+player.playSpoken(chapter,22000,done,bookUri)
+take(['now','--json'],'',snap('spotify:track:Music',null))
+take(['play',bookUri])
+for(let i=0;i<12;i++){
+    player.verifySpoken()
+    take(['now','--json'],'',snap(nextChapter,bookUri,100))
+}
+take(['play',chapter])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapter,null))
+take(['seek','22000'])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapter,null,22000))
+assert.deepEqual(completed,['','',''])
+
+// Command rejection also tries the individual chapter, and a cancelled
+// command's late response must not touch a new request for the same URI.
+player.playSpoken(chapter,0,done,bookUri)
+take(['now','--json'],'',snap('spotify:track:Music',null))
+take(['play',bookUri],'unsupported')
+take(['play',chapter])
+player.verifySpoken()
+const staleRead=commands.shift()
+player.finishSpoken('cancelled')
+player.playSpoken(chapter,0,done,bookUri)
+staleRead.cb('',snap(chapter,bookUri,10000))
+assert.deepEqual(commands[0].args,['now','--json'])
+assert.equal(commands.length,1)
+take(['now','--json'],'',snap(chapter,bookUri))
+player.verifySpoken()
+take(['now','--json'],'',snap(chapter,bookUri))
+assert.deepEqual(completed,['','','','cancelled',''])
+console.log('PASS: native book start, confirmed resume, native next, bounded wrong-chapter fallback, rejection and stale cancellation')

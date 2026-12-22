@@ -166,3 +166,14 @@ console.log('PASS: real category page switches between book and podcast without 
 assert.equal(spoken.matchesSoloistItem({type:'playback_state',is_active:true,item:{uri:'spotify:chapter:ChapterId'}},'spotify:episode:ChapterId'),true)
 assert.equal(spoken.matchesSoloistItem({type:'playback_state',is_active:true,item:{uri:'spotify:track:ChapterId'}},'spotify:episode:ChapterId'),false)
 assert.equal(spoken.isSoloistPlaying({type:'playback_state',is_active:true,status:'playing',item:{uri:'spotify:chapter:ChapterId'}},'spotify:episode:ChapterId'),true)
+
+// Preserve a real show alias separately from the canonical audiobook identity.
+assert.equal(aliasBook.playbackUri,'spotify:show:BookAlias')
+assert.equal(strict.forCategory(mismatched,'audiobook','aliasUser').playbackUri,'spotify:show:InternalBookTwo')
+assert.equal(strict.forCategory({id:'Book3',type:'audiobook',external_urls:{spotify:'https://open.spotify.com/show/RealAlias?si=123'}},'audiobook','aliasUser').playbackUri,'spotify:show:RealAlias')
+assert.equal(strict.chapterBookUri({parentKind:'audiobook',parentId:'B123'}),'spotify:show:B123')
+assert.equal(strict.chapterBookUri({parentKind:'show',parentId:'B123'}),'')
+assert.equal(strict.chapterBookUri({parentKind:'audiobook',parentId:'bad/id'}),'')
+assert.equal(strict.matchesBookContext({type:'playback_state',is_active:true,context:{uri:'spotify:audiobook:B123'}},'spotify:show:B123'),true)
+assert.equal(strict.matchesBookContext({type:'playback_state',is_active:true,context:{uri:'spotify:show:Different'}},'spotify:show:B123'),false)
+console.log('PASS: separate verified audiobook playback alias and catalogue identity')
