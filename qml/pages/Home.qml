@@ -105,11 +105,13 @@ PlayerDockPage {
         else if (key === "tracks") Spotify.getMySavedTracks(opts,received)
         else Spotify.getUserPlaylists(opts,received)
     }
-    function openRow(row) {
+    function openRow(row, sectionKey) {
         if (!app.hasValidToken) return
         if (row.kind === "playlist") app.pushPage(Util.HutspotPage.Playlist,{playlist:row.entry})
-        else if (row.kind === "track" && row.entry.uri && Util.isTrackPlayable(row.entry))
-            app.controller.playTrack(row.entry)
+        else if (row.kind === "track" && row.entry.uri && Util.isTrackPlayable(row.entry)) {
+            if (sectionKey === "tracks") app.controller.playLikedSongs(row.entry.uri,false)
+            else app.controller.playTrack(row.entry)
+        }
     }
     function openLibrary(category) {
         pageStack.push(Qt.resolvedUrl("MyStuff.qml"),{categoryIndex:category})
@@ -193,8 +195,32 @@ PlayerDockPage {
                         model: sectionData.rows
                         delegate: HomeRow {
                             width: content.width; rowData: modelData
-                            onClicked: page.openRow(rowData)
+                            onClicked: page.openRow(rowData,sectionData.key)
                         }
+                    }
+                    Row {
+                        width: parent.width - 2*Theme.horizontalPageMargin
+                        x: Theme.horizontalPageMargin
+                        spacing: Theme.paddingSmall
+                        visible: sectionData.key === "tracks"
+                        Button {
+                            width: (parent.width-parent.spacing)/2
+                            text: qsTr("Play all")
+                            enabled: app.hasValidToken && !!app.id && !app.controller.likedLoading
+                            onClicked: app.controller.playLikedSongs("",false)
+                        }
+                        Button {
+                            width: (parent.width-parent.spacing)/2
+                            text: qsTr("Shuffle play")
+                            enabled: app.hasValidToken && !!app.id && !app.controller.likedLoading
+                            onClicked: app.controller.playLikedSongs("",true)
+                        }
+                    }
+                    BusyIndicator {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        size: BusyIndicatorSize.Small
+                        running: sectionData.key === "tracks" && app.controller.likedLoading
+                        visible: running
                     }
                     Button {
                         anchors.horizontalCenter: parent.horizontalCenter

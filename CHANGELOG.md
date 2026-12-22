@@ -1,5 +1,11 @@
 # What's new in Hutspot Solo
 
+## 1.6.4 — 22 December 2026
+
+- Play all Liked Songs, shuffle the collection, or start from a selected liked song. Load the full collection before requesting playback.
+- Use matching Spotify catalogue details when the receiver omits artist metadata.
+- Clarify installation and receiver pairing during updates.
+
 ## 1.6.3 — 22 December 2026
 
 - Preserve the previous receiver executable and service configuration if setup or reconfiguration fails.

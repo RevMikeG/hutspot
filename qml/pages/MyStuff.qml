@@ -185,7 +185,10 @@ PlayerDockPage {
         else if (r.kind === "playlist") app.pushPage(Util.HutspotPage.Playlist,{playlist:r.entry})
         else if (r.kind === "artist") app.pushPage(Util.HutspotPage.Artist,{currentArtist:r.entry})
         else if (r.kind === "track") {
-            if (r.entry.uri && Util.isTrackPlayable(r.entry)) app.controller.playTrack(r.entry)
+            if (r.entry.uri && Util.isTrackPlayable(r.entry)) {
+                if (category === "tracks") app.controller.playLikedSongs(r.entry.uri,false)
+                else app.controller.playTrack(r.entry)
+            }
         } else app.pushPage(Util.HutspotPage.SpokenAudio,{entry:r.entry})
     }
     function removeRow(r) {
@@ -247,6 +250,30 @@ PlayerDockPage {
                     filterField.text = ""
                     page.reload(false)
                 }
+            }
+            Row {
+                width: parent.width - 2*Theme.horizontalPageMargin
+                x: Theme.horizontalPageMargin
+                spacing: Theme.paddingSmall
+                visible: category === "tracks"
+                Button {
+                    width: (parent.width-parent.spacing)/2
+                    text: qsTr("Play all")
+                    enabled: app.hasValidToken && !!app.id && !app.controller.likedLoading
+                    onClicked: app.controller.playLikedSongs("",false)
+                }
+                Button {
+                    width: (parent.width-parent.spacing)/2
+                    text: qsTr("Shuffle play")
+                    enabled: app.hasValidToken && !!app.id && !app.controller.likedLoading
+                    onClicked: app.controller.playLikedSongs("",true)
+                }
+            }
+            BusyIndicator {
+                anchors.horizontalCenter: parent.horizontalCenter
+                size: BusyIndicatorSize.Small
+                running: category === "tracks" && app.controller.likedLoading
+                visible: running
             }
             SearchField {
                 id: filterField

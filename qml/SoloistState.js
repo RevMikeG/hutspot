@@ -119,7 +119,7 @@ function convert(state, knownDevice, previousItem, selectedEntry, now) {
         item.id = entityId(raw.uri)
         item.uri = raw.uri
         item.name = entityName(raw) || (seed && seed.title) || item.name || ""
-        item.type = (seed && seed.kind) || (previous && previous.type) ||
+        item.type = /^spotify:track:/.test(raw.uri) ? "track" : (seed && seed.kind) || (previous && previous.type) ||
             (raw.entity_type === "episode" ? "episode" : raw.entity_type || "track")
         if (item.type === "chapter" || item.type === "episode") {
             item.show = {name: entityName(parent) || (seed && seed.subtitle) || (item.show && item.show.name) || ""}
@@ -130,8 +130,11 @@ function convert(state, knownDevice, previousItem, selectedEntry, now) {
         if (!images.length && seed && seed.imageUrl) images = [{url: seed.imageUrl}]
         if (images.length) item.images = images
         if (!item.album || !item.album.name) item.album = {name: entityName(parent), id: entityId(parent.uri), images: imageList(parent)}
-        if (Array.isArray(d.creators) && d.creators.length && (!item.artists || !item.artists.length))
-            item.artists = d.creators.map(function(c) { return {name: entityName(c.entity), id: entityId(c.entity && c.entity.uri)} })
+        if (Array.isArray(d.creators) && !namedArtists(item.artists).length)
+            item.artists = namedArtists(d.creators.map(function(c) {
+                var entity = c && c.entity
+                return {name:entityName(entity),id:entityId(entity && entity.uri)}
+            }))
     }
     var device = {}
     if (knownDevice && knownDevice.name === deviceName) {
@@ -168,4 +171,33 @@ function matchingActiveReceiver(local, web, receivedAt, now) {
     if ((local.status === "playing") !== !!web.is_playing ||
             typeof web.progress_ms !== "number" || !local.position) return false
     return Math.abs(positionAt(local,Number(web.item.duration_ms)||0,now)-web.progress_ms) <= 8000
+}
+
+// Soloist's creator entity decorations are optional. Use already available
+// Spotify track metadata for the *same* URI, never for a previous track.
+function namedArtists(artists) {
+    return Array.isArray(artists) ? artists.filter(function(a) {
+        return a && typeof a.name === "string" && a.name.trim() !== ""
+    }) : []
+}
+function mergeTrackMetadata(item, details) {
+    if (!item || !details || !/^spotify:track:[A-Za-z0-9]+$/.test(item.uri || "") ||
+            (details.uri !== item.uri && (!details.linked_from || details.linked_from.uri !== item.uri)))
+        return item
+    var copy = {}, album = {}, key
+    for (key in item) if (item.hasOwnProperty(key)) copy[key] = item[key]
+    if (namedArtists(details.artists).length) copy.artists = namedArtists(details.artists)
+    if (!copy.name && details.name) copy.name = details.name
+    if (!Number(copy.duration_ms) && Number(details.duration_ms) > 0) copy.duration_ms = details.duration_ms
+    if (details.album) {
+        for (key in details.album) if (details.album.hasOwnProperty(key)) album[key] = details.album[key]
+        // Prefer the observed album when meaningful, but don't discard the
+        // catalogue's date, ID or images in favour of empty local fields.
+        var observed = copy.album || {}
+        for (key in observed) if (observed.hasOwnProperty(key) &&
+                observed[key] && (!Array.isArray(observed[key]) || observed[key].length))
+            album[key] = observed[key]
+        copy.album = album
+    }
+    return copy
 }

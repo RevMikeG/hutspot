@@ -157,8 +157,8 @@ Page {
                         id: info
                         anchors.top: parent.top
                         firstLabelText: localMetadata && displayedItem ? displayedItem.name : getFirstLabelText()
-                        secondLabelText: localMetadata && displayedSpoken ? (displayedItem.show || displayedItem.album || {}).name || "" : getSecondLabelText()
-                        thirdLabelText: localMetadata && displayedSpoken ? (displayedItem.type === "chapter" ? qsTr("Audiobook chapter") : qsTr("Podcast episode")) : getThirdLabelText()
+                        secondLabelText: localMetadata && displayedItem ? (displayedSpoken ? (displayedItem.show || displayedItem.album || {}).name || "" : getTrackAlbumText()) : getSecondLabelText()
+                        thirdLabelText: localMetadata ? (displayedSpoken ? (displayedItem.type === "chapter" ? qsTr("Audiobook chapter") : qsTr("Podcast episode")) : app.controller.playbackState.artistsString) : getThirdLabelText()
 
                         favoriteEnabled: !app.controller.playbackState.spoken
                         isFavorite: isContextFavorite
@@ -227,7 +227,7 @@ Page {
                                 app.pushPage(Util.HutspotPage.Artist, {currentArtist: app.controller.playbackState.contextDetails}, true)
                                 break
                             case Spotify.ItemType.Track:
-                                app.loadArtist(app.controller.playbackState.item.artists, true)
+                                if (displayedItem && displayedItem.artists) app.loadArtist(displayedItem.artists, true)
                                 break
                             }
                         }
@@ -574,23 +574,20 @@ Page {
         return app.controller.playbackState.contextDetails.name
     }
 
+    function getTrackAlbumText() {
+        var album = displayedItem && displayedItem.album
+        if (!album) return ""
+        return (album.name || "") + (album.release_date ? ", " + Util.getYearFromReleaseDate(album.release_date) : "")
+    }
+
     function getSecondLabelText() {
         var s = ""
         if(app.controller.playbackState === undefined)
              return s
         if(app.controller.playbackState.spoken)
             return app.controller.playbackState.artistsString
-        if(!app.controller.playbackState.contextDetails && app.controller.playbackState.context)
-            return s
-        if(!app.controller.playbackState.context || showTrackInfo) {
-            // no context (a single track?)
-            if(app.controller.playbackState.item && app.controller.playbackState.item.album) {
-                s += app.controller.playbackState.item.album.name
-                if (app.controller.playbackState.item.album.release_date)
-                    s += ", " + Util.getYearFromReleaseDate(app.controller.playbackState.item.album.release_date)
-            }
-            return s
-        }
+        if(!app.controller.playbackState.context || showTrackInfo || !app.controller.playbackState.contextDetails)
+            return getTrackAlbumText()
         if(app.controller.playbackState.context === null)
             return s
         switch(app.controller.playbackState.context.type) {
@@ -613,14 +610,8 @@ Page {
              return s
         if(app.controller.playbackState.spoken)
             return app.controller.playbackState.item.type === "chapter" ? qsTr("Audiobook chapter") : qsTr("Spoken audio")
-        if(!app.controller.playbackState.contextDetails && app.controller.playbackState.context)
-            return s
-        if(!app.controller.playbackState.context || showTrackInfo) {
-            // no context (a single track?)
-            if(app.controller.playbackState.item && app.controller.playbackState.item.artists)
-                s += Util.createItemsString(app.controller.playbackState.item.artists, qsTr("no artist known"))
-            return s
-        }
+        if(!app.controller.playbackState.context || showTrackInfo || !app.controller.playbackState.contextDetails)
+            return app.controller.playbackState.artistsString
         if(!app.controller.playbackState.contextDetails)
             return
         switch(app.controller.playbackState.context.type) {

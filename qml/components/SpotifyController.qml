@@ -11,6 +11,7 @@ import "../Spotify.js" as Spotify
 import "../Util.js" as Util
 import "../SoloistState.js" as Local
 import "../NativePlayback.js" as Native
+import "../LibraryState.js" as Library
 
 
 Item {
@@ -74,9 +75,16 @@ Item {
     property string artRequestedUri: ""
     property string artResultUri: ""
     property var artResultImages: []
+    property var trackDetails: null
+    property var selectedMusicTrack: null
+    property var likedTrackMetadata: ({})
+    property string metadataAccount: app.id || ""
+    property double metadataRetryAt: 0
+    readonly property var rawCurrentItem: localMetadata ? localMetadata.item : playbackState.item
     readonly property var currentItem: {
-        if (!localMetadata) return playbackState.item
-        var item = localMetadata.item
+        var item = Local.mergeTrackMetadata(rawCurrentItem,rawCurrentItem && likedTrackMetadata[rawCurrentItem.uri])
+        item = Local.mergeTrackMetadata(item, selectedMusicTrack)
+        item = Local.mergeTrackMetadata(item, trackDetails)
         if (!item || item.uri !== artResultUri || !artResultImages.length) return item
         var copy = {}
         for (var key in item) copy[key] = item[key]
@@ -84,16 +92,35 @@ Item {
         return copy
     }
     function requestArtwork() {
-        var item = localMetadata && localMetadata.item
-        if (!app.webPlaybackAllowed || !Qt.application.active || !Native.validItem(item) ||
-                item.uri === artRequestedUri) return
+        var item = rawCurrentItem
+        if (!Native.validItem(item)) return
+        var enriched = Local.mergeTrackMetadata(item,likedTrackMetadata[item.uri])
+        enriched = Local.mergeTrackMetadata(Local.mergeTrackMetadata(enriched,selectedMusicTrack),trackDetails)
+        var needsArtist = /^spotify:track:/.test(item.uri) && !Local.namedArtists(enriched.artists).length
+        // A missing artist also affects the lock-screen and headset session.
+        // Fetch once per track while actively listening, even in the background.
+        if (!app.webPlaybackAllowed || (!Qt.application.active && !(needsArtist && currentPlaying)) ||
+                !metadataAccount || (!localMetadata && !needsArtist) ||
+                (item.uri === artRequestedUri && Date.now() < metadataRetryAt)) return
         var uri = item.uri
+        var account = metadataAccount, local = localSelected
         artRequestedUri = uri
+        metadataRetryAt = Number.MAX_VALUE
         var type = uri.split(":")[1]
         var id = uri.split(":")[2]
         var response = function(error, result) {
-            if (error || !result || !localSelected || !localMetadata ||
-                    localMetadata.item.uri !== uri || artRequestedUri !== uri) return
+            if (metadataAccount !== account || app.accountDisconnected || localSelected !== local ||
+                    !rawCurrentItem || rawCurrentItem.uri !== uri || artRequestedUri !== uri) return
+            if (error || !result) {
+                // A transient error must not permanently hide metadata or
+                // trigger a new request for every playback snapshot.
+                metadataRetryAt = Date.now()+60000
+                return
+            }
+            if (type === "track") {
+                if (result.uri !== uri && (!result.linked_from || result.linked_from.uri !== uri)) return
+                trackDetails = result
+            }
             var parent = result.album || result.show || result.audiobook || {}
             var images = (Array.isArray(result.images) ? result.images : []).concat(Array.isArray(parent.images) ? parent.images : [])
             if (Native.bestArtwork(images)) {
@@ -104,13 +131,30 @@ Item {
         if (type === "track") Spotify.getTrack(id, {}, response)
         else Spotify.getSpokenDetails(type, id, response)
     }
-    onCurrentItemChanged: requestArtwork()
+    onRawCurrentItemChanged: {
+        if (!rawCurrentItem || rawCurrentItem.uri !== artRequestedUri) {
+            artRequestedUri = ""
+            metadataRetryAt = 0
+        }
+        requestArtwork()
+    }
+    onMetadataAccountChanged: {
+        artRequestedUri = ""
+        artResultUri = ""
+        artResultImages = []
+        trackDetails = null
+        selectedMusicTrack = null
+        likedTrackMetadata = ({})
+        metadataRetryAt = 0
+    }
     onLocalSelectedChanged: {
         if (!localSelected) {
             cancelLocalVolume()
             artRequestedUri = ""
             artResultUri = ""
             artResultImages = []
+            trackDetails = null
+            metadataRetryAt = 0
         }
     }
     readonly property bool currentPlaying: localSnapshot ?
@@ -749,6 +793,7 @@ Item {
     }
 
     function pause(callback) {
+        likedRequest = null
         ++shuffleRequestSerial
         pendingShuffle = null
         app.listening.pauseRequested()
@@ -846,6 +891,12 @@ Item {
 
             if (!error && state && selection === app.listening.serial) recognizeLocalReceiver(state)
             if (localSelected && app.soloist.snapshot && app.soloist.snapshot.is_active) {
+                // A Web API state for the very same track can supply missing
+                // creator details without another catalogue request.
+                var observed = app.soloist.snapshot.item
+                if (!error && state && state.item && observed && state.item.uri === observed.uri &&
+                        /^spotify:track:/.test(observed.uri) && Local.namedArtists(state.item.artists).length)
+                    trackDetails = state.item
                 updateLocalState(app.soloist.snapshot)
                 return
             }
@@ -889,8 +940,80 @@ Item {
         //reloadDevices() Why is this here? The info is not used.
     }
 
+    property var likedRequest: null
+    readonly property bool likedLoading: !!likedRequest && likedRequest.selection === app.listening.serial && app.hasValidToken && app.id === likedRequest.account
+    Connections {
+        target: app
+        onHasValidTokenChanged: if (!app.hasValidToken) likedRequest = null
+        onIdChanged: likedRequest = null
+    }
+    function playLikedSongs(startUri, shuffled) {
+        if (!app.hasValidToken || !app.id) return
+        var device = getDeviceId()
+        if (!device) {
+            app.showErrorMessage(null, qsTr("Select a playback device before playing Liked Songs."))
+            reloadDevices()
+            return
+        }
+        pendingShuffle = null
+        app.listening.userSelection()
+        var request = {selection:app.listening.serial,account:app.id,device:device,
+            local:localSelected,startedAt:Date.now()}
+        likedRequest = request
+        function active() {
+            var valid = likedRequest === request && request.selection === app.listening.serial &&
+                app.hasValidToken && app.id === request.account && !app.accountDisconnected &&
+                !app.listening.userPaused && request.local === localSelected && getDeviceId() === device
+            if (!valid && likedRequest === request) likedRequest = null
+            return valid
+        }
+        Library.collectLikedTracks(Spotify.getMySavedTracks,active,Util.isTrackPlayable,function(error,tracks) {
+            if (!active()) return
+            if (error || !tracks) {
+                likedRequest = null
+                app.showErrorMessage(error,qsTr("Could not load all Liked Songs. Playback was not changed."))
+                return
+            }
+            var sequence = Library.likedSequence(tracks,startUri,shuffled,Math.random)
+            if (!sequence.length) {
+                likedRequest = null
+                app.showErrorMessage(null,startUri ? qsTr("This song is no longer available in Liked Songs.") : qsTr("No playable Liked Songs found."))
+                return
+            }
+            // Spotify owns the run of tracks, so playback continues when the
+            // screen is locked. Do not alter the user's playlists or queue.
+            var uris = sequence.map(function(track) { return track.uri })
+            Spotify.play({device_id:device,uris:uris},function(err) {
+                if (!active()) return
+                likedRequest = null
+                if (err) {
+                    app.showErrorMessage(err,qsTr("Could not start Liked Songs on this device."))
+                    return
+                }
+                selectedMusicTrack = sequence[0]
+                // Reuse the catalogue data just read for this collection,
+                // including for subsequent tracks while the phone is locked.
+                var details = {}
+                for (var i=0;i<sequence.length;++i) {
+                    var t=sequence[i], album=t.album || {}
+                    details[t.uri] = {uri:t.uri,name:t.name,artists:Local.namedArtists(t.artists),
+                        duration_ms:t.duration_ms,album:{id:album.id,name:album.name,release_date:album.release_date}}
+                }
+                likedTrackMetadata = details
+                // An explicitly shuffled URI order is already random. Turn
+                // off a previous shuffle setting only after music is confirmed.
+                pendingShuffle = {likedUris:uris,
+                    uri:"",device:device,local:request.local,selection:request.selection,
+                    value:false,deadline:Date.now()+12000}
+                refreshPlaybackState()
+            })
+        })
+    }
+
     function playTrack(track) {
         app.listening.userSelection()
+        selectedMusicTrack = track
+        likedTrackMetadata = ({})
         if (localTransport) {
             runLocal(["play", track.uri], null, null)
             return
@@ -934,27 +1057,31 @@ Item {
             pendingShuffle = null
             return
         }
-        var selectedReceiver = request.local ? !!localSnapshot && localSnapshot.status === "playing" && localTransport :
-            !!playbackState.device && playbackState.device.is_active &&
+        var webReceiver = !!playbackState.device && playbackState.device.is_active &&
             (!request.device || playbackState.device.id === request.device)
+        var selectedReceiver = request.local ? (!!localSnapshot && localSnapshot.status === "playing" && localTransport) ||
+            (!!request.likedUris && !localSnapshot && !localTransport && webReceiver) : webReceiver
         if (selectedReceiver && currentPlaying && currentItem &&
                 /^spotify:track:/.test(currentItem.uri || "") &&
-                playbackState.context && playbackState.context.uri === request.uri) {
+                (request.likedUris ? request.likedUris.indexOf(currentItem.uri) !== -1 :
+                    playbackState.context && playbackState.context.uri === request.uri)) {
             pendingShuffle = null
             // Match the verified target; a genuinely restricted receiver
             // may still reject shuffle, but the music should keep playing.
-            setShuffle(true, function(error) {
+            if (request.likedUris && !playbackState.shuffle_state) return
+            setShuffle(request.value !== false, function(error) {
                 if (error && request.selection === app.listening.serial)
-                    app.showErrorMessage(error, qsTr("Playlist started, but shuffle is unavailable"))
+                    app.showErrorMessage(error, request.likedUris ? qsTr("Liked Songs started, but shuffle could not be reset.") : qsTr("Playlist started, but shuffle is unavailable"))
             })
         } else if (Date.now() >= request.deadline) {
             pendingShuffle = null
-            app.showErrorMessage(null, qsTr("Could not confirm the new playlist. Shuffle was not changed."))
+            app.showErrorMessage(null, request.likedUris ? qsTr("Could not confirm Liked Songs playback. Shuffle was not changed.") : qsTr("Could not confirm the new playlist. Shuffle was not changed."))
         } else refreshPlaybackState()
     }
 
     function playContext(context, shuffled) {
         if (!context || !context.uri) return
+        likedTrackMetadata = ({})
         pendingShuffle = null
         var requestSerial = ++shuffleRequestSerial
         app.listening.userSelection()
@@ -985,6 +1112,8 @@ Item {
 
     function playTrackInContext(track, context, position) {
         app.listening.userSelection()
+        selectedMusicTrack = track
+        likedTrackMetadata = ({})
         // Do not use a different receiver as a fallback for Soloist.
         if (localSelected && !getDeviceId()) {
             if (localTransport) {

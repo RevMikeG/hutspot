@@ -116,3 +116,47 @@ function recentEpisode(raw, now) {
     var date = Date.parse(raw.release_date + "T00:00:00Z")
     return isFinite(date) && date <= now && now - date <= 30 * 86400000
 }
+
+// Read the full saved-track collection sequentially. A failed page must
+// never turn "Play all" into playback of a silently truncated collection.
+function collectLikedTracks(fetch, active, playable, done) {
+    var tracks = [], seen = {}
+    function page(offset) {
+        if (!active()) return
+        fetch({limit:50,offset:offset}, function(error, data) {
+            if (!active()) return
+            if (error || !data || !Array.isArray(data.items) ||
+                    (typeof data.offset === "number" && data.offset !== offset)) { done(error || {status:-1},null); return }
+            for (var i=0;i<data.items.length;++i) {
+                var track = data.items[i] && data.items[i].track
+                if (!track || !/^spotify:track:[A-Za-z0-9]+$/.test(track.uri || "") ||
+                        track.is_local || !playable(track) || seen[track.uri]) continue
+                seen[track.uri] = true
+                tracks.push(track)
+            }
+            if (!data.next) { done(null,tracks); return }
+            var next = nextPage("tracks",data,{offset:offset})
+            if (!next.more || next.offset <= offset) { done({status:-1},null); return }
+            page(next.offset)
+        })
+    }
+    page(0)
+}
+
+// Use the receiver's documented explicit URI list, not an undocumented
+// collection/context URI or a hidden Spotify playlist. Shuffle the list
+// once, and play from a tapped song in the saved collection's default order.
+function likedSequence(tracks, startUri, shuffled, random) {
+    var out = tracks.slice()
+    if (startUri) {
+        var index = -1
+        for (var i=0;i<out.length;++i) if (out[i].uri === startUri) { index=i; break }
+        if (index < 0) return []
+        out = out.slice(index)
+    }
+    if (shuffled) for (var n=out.length-1;n>0;--n) {
+        var j=Math.floor(random()*(n+1)), temp=out[n]
+        out[n]=out[j]; out[j]=temp
+    }
+    return out
+}

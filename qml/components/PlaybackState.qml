@@ -98,14 +98,22 @@ Item {
     onItemChanged: {
         var current = item || {}
         var parent = current.show || current.audiobook || current.album || {}
-        artistsString = (current.type === "episode" || current.type === "chapter" || current.type === "audiobook") ? (parent.name || parent.publisher || qsTr("Spoken audio")) : Util.createItemsString(current.artists || [], qsTr("no artist known"))
         var images = current.images && current.images.length ? current.images : parent.images || []
         coverArtUrl = Native.bestArtwork(images) || Native.bestArtwork(parent.images)
 
 
     }
     readonly property bool spoken: !!item && (item.type === "episode" || item.type === "chapter" || item.type === "audiobook")
-    property string artistsString: ""
+    readonly property string artistsString: {
+        var current = app.controller.currentItem || item || {}
+        var parent = current.show || current.audiobook || current.album || {}
+        if (current.type === "episode" || current.type === "chapter" || current.type === "audiobook")
+            return parent.name || parent.publisher || qsTr("Spoken audio")
+        var names = (Array.isArray(current.artists) ? current.artists : []).map(function(a) {
+            return a && typeof a.name === "string" ? a.name.trim() : ""
+        }).filter(Boolean)
+        return names.length ? names.join(", ") : qsTr("no artist known")
+    }
     property string coverArtUrl: ""
 
     property var device: {

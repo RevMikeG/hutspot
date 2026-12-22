@@ -43,6 +43,8 @@ Your Library provides access to:
 Loaded items can be filtered and sorted.
 Use the pagination controls to retrieve additional items.
 
+In **Liked songs**, use **Play all** or **Shuffle play** (also available on Home). Tapping a liked track plays from that track in the saved collection's default order. Playback uses all accessible, playable saved tracks rather than only the visible page or filter. Spotify must accept the requested track list on the selected receiver; if it rejects the list, Hutspot Solo reports the error. No new playlist is created.
+
 Recent podcast releases are retrieved from followed shows.
 This is a bounded discovery view, not a complete catalogue
 of every new podcast episode.
