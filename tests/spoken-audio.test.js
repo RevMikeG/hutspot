@@ -177,3 +177,12 @@ assert.equal(strict.chapterBookUri({parentKind:'audiobook',parentId:'bad/id'}),'
 assert.equal(strict.matchesBookContext({type:'playback_state',is_active:true,context:{uri:'spotify:audiobook:B123'}},'spotify:show:B123'),true)
 assert.equal(strict.matchesBookContext({type:'playback_state',is_active:true,context:{uri:'spotify:show:Different'}},'spotify:show:B123'),false)
 console.log('PASS: separate verified audiobook playback alias and catalogue identity')
+
+const contextItem=id=>({source:'context',item:{uri:'spotify:episode:'+id}})
+const q=upcoming=>({type:'queue_changed',upcoming})
+assert.deepEqual(plain(strict.nativeChapterPath(q([contextItem('C2'),contextItem('C3'),contextItem('C4')]),'spotify:chapter:C3','spotify:episode:C1')),['spotify:episode:C2','spotify:episode:C3'])
+assert.deepEqual(plain(strict.nativeChapterPath(q([{...contextItem('C2'),source:'autoplay'},contextItem('C3')]),'spotify:chapter:C3','spotify:episode:C1')),[])
+assert.deepEqual(plain(strict.nativeChapterPath(q([contextItem('C2'),contextItem('C2'),contextItem('C3')]),'spotify:chapter:C3','spotify:episode:C1')),[])
+assert.deepEqual(plain(strict.nativeChapterPath(q([contextItem('C2'),contextItem('C3')]),'spotify:chapter:C4','spotify:episode:C1')),[])
+assert.deepEqual(plain(strict.nativeChapterPath(q([contextItem('C1'),contextItem('C3')]),'spotify:chapter:C3','spotify:episode:C1')),[])
+console.log('PASS: native chapter path skips only distinct context entries up to exact requested URI')

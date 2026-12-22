@@ -233,3 +233,28 @@ function matchesBookContext(state, uri) {
     var context = state.context && state.context.uri || ""
     return context === uri || context === uri.replace("spotify:show:", "spotify:audiobook:")
 }
+
+// Only walk a contiguous native collection queue containing the requested
+// chapter. Never step through manual queue entries or Spotify autoplay.
+function sameChapterUri(a, b) {
+    return /^spotify:(chapter|episode):[A-Za-z0-9]+$/.test(a || "") &&
+        /^spotify:(chapter|episode):[A-Za-z0-9]+$/.test(b || "") &&
+        a.split(":").pop() === b.split(":").pop()
+}
+
+function nativeChapterPath(queue, targetUri, currentUri) {
+    if (!queue || queue.type !== "queue_changed" || !Array.isArray(queue.upcoming)) return []
+    var path = [], seen = {}
+    if (sameChapterUri(currentUri, currentUri)) seen[currentUri.split(":").pop()] = true
+    for (var i = 0; i < Math.min(queue.upcoming.length, 80); ++i) {
+        var row = queue.upcoming[i]
+        var uri = row && row.item && row.item.uri
+        if (!row || row.source !== "context" || !sameChapterUri(uri, uri)) return []
+        var id = uri.split(":").pop()
+        if (seen[id]) return []
+        seen[id] = true
+        path.push(uri)
+        if (sameChapterUri(uri, targetUri)) return path
+    }
+    return []
+}

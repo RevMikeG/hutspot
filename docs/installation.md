@@ -47,7 +47,7 @@ Open the downloaded RPM from the file manager to install it, or use the
 terminal from the directory containing it. For example:
 
 ```sh
-devel-su pkcon install-local hutspot-1.6.4-2.aarch64.rpm
+devel-su pkcon install-local hutspot-1.6.4-3.aarch64.rpm
 ```
 
 Use the actual filename of your downloaded package. If you downloaded all three release RPMs and the supplied SHA256SUMS file, run `sha256sum -c SHA256SUMS` from their directory to verify the files before installation. If installation is blocked

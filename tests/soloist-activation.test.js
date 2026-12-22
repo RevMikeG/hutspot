@@ -183,10 +183,10 @@ const snap=(uri,context,position=0,status='playing')=>JSON.stringify({
 const player=vm.createContext({
     Spoken:spokenLib,serviceRunning:true,spokenCallback:null,spokenGeneration:0,spokenBookUri:'',spokenContextAttempt:false,
     spokenUri:'',spokenPosition:0,pollAttempts:0,spokenSeekIssued:false,spokenSeekPolls:0,
-    qsTr:s=>s,runCtl(args,cb){commands.push({args:Array.from(args),cb})},
+    console,qsTr:s=>s,runCtl(args,cb){commands.push({args:Array.from(args),cb})},
     spokenPoll:{restart(){timerStarted++},stop(){}},rememberState:JSON.parse
 })
-for (const name of ['playSpoken','startSpokenCommand','verifySpoken','finishSpoken'])
+for (const name of ['playSpoken','startSpokenCommand','walkBookQueue','verifySpoken','finishSpoken'])
     vm.runInContext(method(soloist,name),player)
 const take=(args,error='',output='')=>{
     const c=commands.shift()
@@ -223,6 +223,7 @@ take(['play',bookUri])
 for(let i=0;i<12;i++){
     player.verifySpoken()
     take(['now','--json'],'',snap(nextChapter,bookUri,100))
+    take(['queue','80','--json'],'',JSON.stringify({type:'queue_changed',upcoming:[]}))
 }
 take(['play',chapter])
 player.verifySpoken()
@@ -250,3 +251,63 @@ player.verifySpoken()
 take(['now','--json'],'',snap(chapter,bookUri))
 assert.deepEqual(completed,['','','','cancelled',''])
 console.log('PASS: native book start, confirmed resume, native next, bounded wrong-chapter fallback, rejection and stale cancellation')
+
+// A collection start may land on Chapter 1 even when the user's saved
+// chapter is 14. Follow verified context entries, never issue a standalone
+// play or a seek until the exact target is confirmed.
+const chapterAt=n=>'spotify:episode:C'+n
+const nativeQueue=(from,to,source='context')=>JSON.stringify({
+    type:'queue_changed',
+    upcoming:Array.from({length:to-from+1},(_,i)=>({source,item:{uri:chapterAt(from+i)}}))
+})
+player.playSpoken(chapterAt(14),427000,done,bookUri)
+take(['now','--json'],'',snap('spotify:track:Music',null))
+take(['play',bookUri])
+for(let n=1;n<=13;n++){
+    player.verifySpoken()
+    take(['now','--json'],'',snap(chapterAt(n),bookUri))
+    take(['queue','80','--json'],'',nativeQueue(n+1,18))
+    take(['next'])
+    assert.equal(commands.length,0)
+}
+player.verifySpoken()
+take(['now','--json'],'',snap(chapterAt(14),bookUri))
+take(['seek','427000'])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapterAt(14),bookUri,427000))
+assert.equal(completed.at(-1),'')
+assert.equal(commands.length,0)
+assert.equal(player.spokenWalkSteps,13)
+console.log('PASS: resume Chapter 14 through 13 confirmed context skips, then seek, without replacing queue')
+
+// Cancellation during the queue read must prevent all further skips.
+player.playSpoken(chapterAt(14),427000,done,bookUri)
+take(['now','--json'],'',snap('spotify:track:Music',null))
+take(['play',bookUri])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapterAt(1),bookUri))
+const queueRead=commands.shift()
+assert.deepEqual(queueRead.args,['queue','80','--json'])
+player.finishSpoken('cancelled')
+queueRead.cb('',nativeQueue(2,18))
+assert.equal(commands.length,0)
+assert.equal(completed.at(-1),'cancelled')
+
+// A modified queue may contain an inserted podcast or another entry.
+// Abort before issuing the second skip, falling back to the exact target.
+player.playSpoken(chapterAt(14),427000,done,bookUri)
+take(['now','--json'],'',snap('spotify:track:Music',null))
+take(['play',bookUri])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapterAt(1),bookUri))
+take(['queue','80','--json'],'',nativeQueue(2,18))
+take(['next'])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapterAt(2),bookUri))
+take(['queue','80','--json'],'',nativeQueue(3,18,'queue'))
+take(['play',chapterAt(14)])
+player.verifySpoken()
+take(['now','--json'],'',snap(chapterAt(14),null,427000))
+assert.equal(completed.at(-1),'')
+assert.equal(commands.length,0)
+console.log('PASS: cancel queue walk and reject modified/manual queue before further skips')

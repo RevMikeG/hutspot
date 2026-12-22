@@ -153,6 +153,10 @@ Item {
     property int spokenGeneration: 0
     property string spokenBookUri: ""
     property bool spokenContextAttempt: false
+    property bool spokenWalkBook: false
+    property int spokenWalkSteps: 0
+    property string spokenWalkExpected: ""
+    property var spokenWalkPath: []
     property var snapshot: null
     property double snapshotReceivedAt: 0
     property bool localControlReady: false
@@ -335,6 +339,10 @@ Item {
         spokenUri = uri
         spokenBookUri = /^spotify:show:[A-Za-z0-9]+$/.test(bookUri || "") ? bookUri : ""
         spokenContextAttempt = false
+        spokenWalkBook = false
+        spokenWalkSteps = 0
+        spokenWalkExpected = ""
+        spokenWalkPath = []
         spokenPosition = Math.max(0, Math.floor(Number(position) || 0))
         pollAttempts = 0
         spokenSeekIssued = false
@@ -365,6 +373,9 @@ Item {
     function startSpokenCommand(args, generation, contextAttempt) {
         if (!spokenCallback || generation !== spokenGeneration) return
         spokenContextAttempt = contextAttempt
+        spokenWalkBook = contextAttempt && args[0] === "play" && args[1] === spokenBookUri
+        spokenWalkExpected = ""
+        spokenWalkPath = []
         pollAttempts = 0
         runCtl(args, function(error) {
             if (!spokenCallback || generation !== spokenGeneration) return
@@ -373,6 +384,49 @@ Item {
                 startSpokenCommand(["play", spokenUri], generation, false)
             } else if (error) finishSpoken(error)
             else spokenPoll.restart()
+        })
+    }
+
+    // Opening a book starts at its first chapter on some receivers. Walk
+    // only a verified path to the target in the native context queue, waiting
+    // for each real chapter transition, so the remaining queue stays intact.
+    function walkBookQueue(state, generation) {
+        if (!spokenCallback || generation !== spokenGeneration) return
+        var currentUri = state && state.item && state.item.uri || ""
+        runCtl(["queue", "80", "--json"], function(error, output) {
+            if (!spokenCallback || generation !== spokenGeneration) return
+            var queue = null
+            if (!error) {
+                try { queue = JSON.parse(output) } catch(e) {}
+            }
+            var path = Spoken.nativeChapterPath(queue, spokenUri, currentUri)
+            var previousPath = spokenWalkPath
+            // Re-read the queue before every skip, and require its remaining
+            // prefix to agree with the originally verified route.
+            if (path.length && previousPath.length) {
+                if (path.length !== previousPath.length) path = []
+                else for (var i = 0; i < previousPath.length; ++i) {
+                    if (!Spoken.sameChapterUri(path[i], previousPath[i])) { path = []; break }
+                }
+            }
+            if (!path.length || spokenWalkSteps + path.length > 80) {
+                if (spokenWalkSteps > 0 || ++pollAttempts >= 12) {
+                    console.log("Hutspot audiobook: requested chapter not confirmed in native queue; using chapter fallback")
+                    startSpokenCommand(["play", spokenUri], generation, false)
+                } else spokenPoll.restart()
+                return
+            }
+            if (!spokenWalkSteps)
+                console.log("Hutspot audiobook: native queue confirmed; remaining chapter steps=" + path.length)
+            spokenWalkPath = path
+            spokenWalkExpected = path[0]
+            ++spokenWalkSteps
+            pollAttempts = 0
+            runCtl(["next"], function(skipError) {
+                if (!spokenCallback || generation !== spokenGeneration) return
+                if (skipError) startSpokenCommand(["play", spokenUri], generation, false)
+                else spokenPoll.restart()
+            })
         })
     }
 
@@ -393,12 +447,35 @@ Item {
             }
             var state = rememberState(output)
             var matches = Spoken.isSoloistPlaying(state, spokenUri)
+            // Before using a saved position, follow the collection's own
+            // chapters to the exact target. Context metadata can be absent;
+            // explicit conflicting contexts are never eligible for walking.
+            if (spokenWalkBook && !matches) {
+                var currentUri = state && state.item && state.item.uri || ""
+                var contextUri = state && state.context && state.context.uri || ""
+                var inContext = state && state.is_active &&
+                    (!contextUri || Spoken.matchesBookContext(state, spokenBookUri))
+                if (inContext && state.status === "playing" && Spoken.sameChapterUri(currentUri, currentUri)) {
+                    if (!spokenWalkExpected && (contextUri || spokenWalkSteps > 0 || pollAttempts >= 2)) {
+                        walkBookQueue(state, generation)
+                        return
+                    }
+                    if (Spoken.sameChapterUri(currentUri, spokenWalkExpected)) {
+                        spokenWalkExpected = ""
+                        spokenWalkPath = spokenWalkPath.slice(1)
+                        pollAttempts = 0
+                        walkBookQueue(state, generation)
+                        return
+                    }
+                }
+            }
             // Allow the receiver to settle after a collection command. Never
             // seek an unrelated chapter, even if it is part of the same book.
-            if (matches && (!spokenContextAttempt || Spoken.matchesBookContext(state, spokenBookUri) || pollAttempts >= 3)) {
+            if (matches && (!spokenContextAttempt || Spoken.matchesBookContext(state, spokenBookUri) || (spokenWalkSteps > 0 && Spoken.sameChapterUri(spokenWalkExpected, spokenUri)) || pollAttempts >= 3)) {
                 // The target is now confirmed. Never restart the collection or
                 // chapter if playback changes while confirming the seek.
                 spokenContextAttempt = false
+                spokenWalkBook = false
                 // Confirm actual restored position (not just the play ACK).
                 var tolerance = spokenSeekIssued ? 3500 : 1500
                 if (state.position && Math.abs(state.position.position_ms - spokenPosition) < tolerance) {

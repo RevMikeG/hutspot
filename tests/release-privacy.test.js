@@ -43,6 +43,7 @@ assert.equal(events.at(-1),'quit')
 assert.ok(events.includes('clear-listening'))
 assert.ok(events.includes('clear-metadata-cache'))
 const data = vm.createContext({
+  qsTr:s=>s, app:{soloist:{spokenCallback:true,finishSpoken(){events.push("cancel-pending-playback");this.spokenCallback=null}}},
   serial:5,transitioning:true,activeEntry:{},lastSample:{},resumeGuard:{},
   connectBook:{},connectLast:{},connectState:{},connectSeek:{},
   records:{old:{}},pendingQueue:[{}],progressConfig:cv('old'),queueConfig:cv('old'),
@@ -52,6 +53,7 @@ vm.runInContext(functionText(listening,'clearConnectBook'),data)
 vm.runInContext(functionText(listening,'clearStoredListeningData'),data)
 data.clearStoredListeningData()
 assert.equal(data.serial,6)
+assert.ok(events.includes("cancel-pending-playback"))
 assert.equal(data.transitioning,false)
 assert.equal(data.progressConfig.value,'{}')
 assert.equal(data.queueConfig.value,'{}')

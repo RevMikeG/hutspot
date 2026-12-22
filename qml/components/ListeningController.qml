@@ -75,6 +75,7 @@ Item {
         cancelSleep()
         serial++
         transitioning = false
+        if (app.soloist && app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
     }
     // Explicit account disconnection removes all app-local listening data,
     // including old accounts whose IDs may no longer be available.
@@ -82,6 +83,7 @@ Item {
         cancelSleep()
         ++serial
         transitioning = false
+        if (app.soloist && app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
         clearConnectBook()
         activeEntry = null
         lastSample = null
@@ -133,7 +135,7 @@ Item {
         saveCurrent()
         ++serial
         clearConnectBook()
-        if (app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
+        if (app.soloist && app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
         transitioning = false
         userPaused = false
         suppressedUntil = Date.now() + 8000
@@ -149,7 +151,12 @@ Item {
         lastSample = null
         clearCompletionAnchor()
         connectLast = null
-        if (transitioning) { ++serial; transitioning = false; clearConnectBook() }
+        if (transitioning) {
+            ++serial
+            transitioning = false
+            clearConnectBook()
+            if (app.soloist && app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback cancelled."))
+        }
     }
     function pauseRequested() {
         saveCurrent()
@@ -159,7 +166,12 @@ Item {
         // Cancel a pending chapter lookup rather than start after a pause.
         connectLast = null
         connectSeek = null
-        if (transitioning) { ++serial; transitioning = false; clearConnectBook() }
+        if (transitioning) {
+            ++serial
+            transitioning = false
+            clearConnectBook()
+            if (app.soloist && app.soloist.spokenCallback) app.soloist.finishSpoken(qsTr("Playback paused."))
+        }
     }
     function resumeRequested() {
         userPaused = false
