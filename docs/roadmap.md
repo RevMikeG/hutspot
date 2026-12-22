@@ -31,5 +31,6 @@ The 1.6 series focuses on improving everyday listening, reliability and compatib
 
 ## 1.6.3 — Mature release
 
-- Wider device, receiver and architecture compatibility testing.
-- Strengthen automated and release validation.
+- Safer receiver installation and recovery.
+- Stronger automated checks and isolated release builds for each SDK architecture.
+- Device testing remains important because Soloist compatibility varies by operating system and architecture.

@@ -11,6 +11,10 @@ export SYSTEMCTL_TEST_LOG="$tmp/systemctl.log"
 cat > "$tmp/bin/systemctl" <<'MOCK'
 #!/bin/bash
 printf '%s\n' "$*" >> "$SYSTEMCTL_TEST_LOG"
+case "$*" in
+    *ActiveState*) echo "${TEST_SERVICE_STATE:-inactive}";;
+    *daemon-reload*) [[ ${TEST_RELOAD_FAIL:-0} = 0 ]];;
+esac
 MOCK
 cat > "$tmp/soloist" <<'MOCK'
 #!/bin/bash
@@ -41,7 +45,9 @@ grep -Fq -- '--api-key ${SOLOIST_API_KEY}' "$unit"
 if grep -q 'test-key-ONLY' "$unit"; then echo "Key leaked to unit" >&2; exit 1; fi
 if grep -q -- '--ws' "$unit"; then echo "Control port enabled without opt-in" >&2; exit 1; fi
 grep -Fxq -- '--user daemon-reload' "$SYSTEMCTL_TEST_LOG"
-grep -Fxq -- '--user try-restart hutspot-soloist.service' "$SYSTEMCTL_TEST_LOG"
+if grep -Eq -- '--user (start|restart|try-restart)' "$SYSTEMCTL_TEST_LOG"; then
+    echo "Setup unexpectedly starts playback" >&2; exit 1
+fi
 # An update must not request or replace the stored key.
 sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
 grep -Fxq 'SOLOIST_API_KEY=test-key-ONLY' "$key"
@@ -52,4 +58,29 @@ sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
 grep -Fq -- '--ws 127.0.0.1:0' "$unit"
 sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" --no-local-control </dev/null
 if grep -q -- '--ws' "$unit"; then echo "Control port enabled without opt-in" >&2; exit 1; fi
-echo "PASS: installer rejects bad input, retains credentials, and preserves explicit loopback-only control preference."
+# Failed reconfiguration keeps the previous binary, unit and key.
+old_bin=$(sha256sum "$HOME/.local/bin/soloist")
+old_unit=$(sha256sum "$unit")
+cp "$tmp/soloist" "$tmp/new-soloist"
+printf '\n# newer build\n' >> "$tmp/new-soloist"
+if TEST_RELOAD_FAIL=1 sh "$root/scripts/setup-soloist.sh" "$tmp/new-soloist" --local-control </dev/null; then
+    echo "Failed reload accepted" >&2; exit 1
+fi
+test "$old_bin" = "$(sha256sum "$HOME/.local/bin/soloist")"
+test "$old_unit" = "$(sha256sum "$unit")"
+if TEST_SERVICE_STATE=active sh "$root/scripts/setup-soloist.sh" "$tmp/new-soloist" </dev/null; then
+    echo "Active receiver replaced" >&2; exit 1
+fi
+test "$old_bin" = "$(sha256sum "$HOME/.local/bin/soloist")"
+# Failed first install preserves the saved key but not a partial installation.
+export HOME="$tmp/fresh"
+mkdir -p "$HOME"
+if printf 'retry-test-key\n' | TEST_RELOAD_FAIL=1 sh "$root/scripts/setup-soloist.sh" "$tmp/soloist"; then
+    echo "Failed first installation accepted" >&2; exit 1
+fi
+test ! -e "$HOME/.local/bin/soloist"
+test ! -e "$HOME/.config/systemd/user/hutspot-soloist.service"
+grep -Fxq 'SOLOIST_API_KEY=retry-test-key' "$HOME/.config/hutspot-soloist/soloist.env"
+sh "$root/scripts/setup-soloist.sh" "$tmp/soloist" </dev/null
+test -x "$HOME/.local/bin/soloist"
+echo "PASS: stopped receiver required, failed setup recoverable, key and loopback preferences retained."

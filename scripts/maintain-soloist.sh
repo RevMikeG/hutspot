@@ -69,7 +69,9 @@ chmod 700 "$HOME/.config/hutspot-soloist"
 lock="$HOME/.config/hutspot-soloist/maintenance.lock"
 mkdir "$lock" || fail "Another maintenance operation is running. If Hutspot crashed, remove the stale maintenance.lock directory after checking no update is running."
 work=
+keytmp=
 cleanup() {
+    [ -z "$keytmp" ] || rm -f "$keytmp"
     [ -z "$work" ] || rm -rf "$work"
     rmdir "$lock" 2>/dev/null || :
 }
@@ -101,7 +103,9 @@ key)
     keytmp=$(mktemp "$HOME/.config/hutspot-soloist/.key.XXXXXX")
     printf 'SOLOIST_API_KEY=%s\n' "$key" > "$keytmp"
     unset key
+    stopped
     mv -f "$keytmp" "$keyfile"
+    keytmp=
     if [ -f "$unitfile" ] && [ -x "$bin" ]; then
         printf 'API key saved. Start Soloist and pair again if needed.\n'
     else
@@ -156,8 +160,8 @@ if [ -x "$bin" ]; then
 fi
 stopped
 if [ -x "$bin" ]; then
+    [ ! -d "$bin.previous" ] || fail "The previous-build path is a directory. Check the installation privately."
     install -m 755 "$bin" "$work/previous"
-    mv -f "$work/previous" "$bin.previous"
 fi
 if [ "$action" = install ]; then
     # Setup handles protected key storage. It reads the supplied key on stdin.
@@ -170,4 +174,10 @@ else
     # Preserve the existing unit, API key, paired session and cache verbatim.
     mv -f "$work/candidate" "$bin"
 fi
-printf 'Soloist installed. Start the receiver when ready.\n'
+# Only replace the fallback after a successful installation. If saving a
+# fallback fails, the installed receiver remains usable.
+if [ -f "$work/previous" ] && ! mv -f "$work/previous" "$bin.previous"; then
+    printf 'Soloist installed, but the previous build could not be saved. Start the receiver when ready.\n'
+else
+    printf 'Soloist installed. Start the receiver when ready.\n'
+fi

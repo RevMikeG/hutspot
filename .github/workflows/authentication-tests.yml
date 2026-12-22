@@ -59,4 +59,7 @@ jobs:
           for catalog in translations/*.ts; do
             lrelease -nounfinished "$catalog" -qm "$RUNNER_TEMP/hutspot-translations/$(basename "$catalog" .ts).qm" || exit 1
           done
+          lupdate qml -ts "$RUNNER_TEMP/hutspot-translations/source.ts" > "$RUNNER_TEMP/hutspot-lupdate.log" 2>&1
+          cat "$RUNNER_TEMP/hutspot-lupdate.log"
+          if grep -Ei 'syntax error|parse error|expected token|unexpected token' "$RUNNER_TEMP/hutspot-lupdate.log"; then exit 1; fi
           desktop-file-validate hutspot.desktop

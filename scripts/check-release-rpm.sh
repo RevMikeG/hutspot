@@ -24,9 +24,24 @@ for pkg in "$@"; do
         /usr/share/hutspot/legal/terms.md \
         /usr/share/hutspot/legal/privacy.md \
         /usr/share/hutspot/qml/NativePlayback.js \
+        /usr/share/hutspot/qml/pages/Home.qml \
+        /usr/share/hutspot/qml/components/HomeRow.qml \
+        /usr/share/hutspot/qml/pages/GuidedSetup.qml \
+        /usr/share/hutspot/qml/pages/SoloistMaintenance.qml \
+        /usr/share/hutspot/qml/pages/ContinueListening.qml \
+        /usr/share/hutspot/qml/pages/PlaybackQueue.qml \
+        /usr/share/hutspot/qml/LibraryState.js \
+        /usr/share/hutspot/qml/SearchCategory.js \
+        /usr/share/hutspot/qml/Spotify.js \
+        /usr/share/hutspot/qml/components/ListeningController.qml \
         /usr/share/hutspot/tools/setup-soloist.sh \
         /usr/share/hutspot/tools/maintain-soloist.sh; do
         printf '%s\n' "$files" | grep -Fxq "$required" || fail "Missing $required"
+    done
+    modes=$(rpm -qp --qf '[%{FILENAMES}\t%{FILEMODES:perms}\n]' "$pkg") || fail "Could not read file modes"
+    for executable in /usr/bin/hutspot /usr/share/hutspot/tools/setup-soloist.sh /usr/share/hutspot/tools/maintain-soloist.sh; do
+        printf '%s\n' "$modes" | awk -F '\t' -v path="$executable" '$1 == path && $2 ~ /^-..x/ { found=1 } END { exit !found }' ||
+            fail "Missing executable permission on $executable"
     done
     for n in 86 108 128 172 256; do
         printf '%s\n' "$files" | grep -Fxq "/usr/share/icons/hicolor/${n}x${n}/apps/hutspot.png" ||

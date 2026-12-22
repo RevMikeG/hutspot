@@ -1,5 +1,12 @@
 # What's new in Hutspot Solo
 
+## 1.6.3 — 22 December 2026
+
+- Preserve the previous receiver executable and service configuration if setup or reconfiguration fails.
+- Retain saved credentials for installation retries, and require the receiver to be stopped before making changes.
+- Strengthen package and architecture validation for release builds.
+- Retain the playback, library and discovery features of the 1.6 series.
+
 ## 1.6.2 — 21 December 2026
 
 - Home brings together recent music, liked songs, playlists and unfinished audiobooks and podcasts, with shortcuts to their full library sections.

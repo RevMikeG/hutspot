@@ -3,6 +3,7 @@
 # Run as the regular Sailfish user, not via devel-su.
 set -eu
 umask 077
+fail() { printf '%s\n' "$*" >&2; exit 1; }
 if [ "$(id -u)" -eq 0 ]; then
     echo "Run as your ordinary Sailfish user, not root." >&2
     exit 1
@@ -25,6 +26,19 @@ config_dir="$HOME/.config/hutspot-soloist"
 unit_dir="$HOME/.config/systemd/user"
 key_file="$config_dir/soloist.env"
 unit_file="$unit_dir/hutspot-soloist.service"
+bin_file="$bin_dir/soloist"
+stopped() {
+    if ! state=$(systemctl --user show hutspot-soloist.service --property=ActiveState --value 2>/dev/null); then
+        load=$(systemctl --user show hutspot-soloist.service --property=LoadState --value 2>/dev/null) || :
+        [ "$state" = inactive ] && [ "$load" = not-found ] || fail "Cannot check Soloist service state."
+    fi
+    case "$state" in inactive|failed) ;; *) fail "Stop Soloist before installing or reconfiguring it.";; esac
+}
+stopped
+# Managed paths must be files, not directories that mv could move into.
+for file in "$bin_file" "$unit_file" "$key_file"; do
+    [ ! -L "$file" ] && { [ ! -e "$file" ] || [ -f "$file" ]; } || fail "A managed Soloist path is not a regular file. Check the installation privately."
+done
 ws_args=
 case ${2:-} in
     --local-control)
@@ -43,13 +57,41 @@ esac
 mkdir -p "$bin_dir" "$config_dir" "$unit_dir"
 chmod 700 "$config_dir"
 tty_state=
+key_stage=
 stage=
+unit_stage=
+bin_backup=
+unit_backup=
+bin_replaced=0
+unit_replaced=0
+committed=0
 cleanup() {
     if [ -n "$tty_state" ]; then
         stty "$tty_state" 2>/dev/null || :
     fi
-    if [ -n "$stage" ]; then
-        rm -f "$stage"
+    # Restore the previous files on a failed reload, failed replacement or
+    # interrupt. A separately saved key is retained intentionally for retries.
+    restore_failed=0
+    if [ "$committed" = 0 ]; then
+        if [ "$bin_replaced" = 1 ]; then
+            if [ -n "$bin_backup" ]; then mv -f "$bin_backup" "$bin_file" || restore_failed=1
+            else rm -f "$bin_file" || restore_failed=1; fi
+        fi
+        if [ "$unit_replaced" = 1 ]; then
+            if [ -n "$unit_backup" ]; then mv -f "$unit_backup" "$unit_file" || restore_failed=1
+            else rm -f "$unit_file" || restore_failed=1; fi
+            systemctl --user daemon-reload >/dev/null 2>&1 || :
+        fi
+    fi
+    for file in "$key_stage" "$stage" "$unit_stage"; do
+        [ -z "$file" ] || rm -f "$file" || :
+    done
+    if [ "$restore_failed" = 0 ]; then
+        for file in "$bin_backup" "$unit_backup"; do
+            [ -z "$file" ] || rm -f "$file" || :
+        done
+    else
+        echo "Could not restore all previous files. Backup files were retained for manual recovery." >&2
     fi
 }
 trap cleanup 0
@@ -78,16 +120,20 @@ if [ ! -s "$key_file" ]; then
             echo "Empty or unsupported key format; obtain a key from the Spotify developer dashboard." >&2
             exit 1 ;;
     esac
-    printf 'SOLOIST_API_KEY=%s\n' "$key" > "$key_file"
+    key_stage=$(mktemp "$config_dir/.key.XXXXXX")
+    printf 'SOLOIST_API_KEY=%s\n' "$key" > "$key_stage"
     unset key
+    stopped
+    mv -f "$key_stage" "$key_file"
+    key_stage=
 fi
 chmod 600 "$key_file"
 
-# Replace the executable atomically, including when an earlier build is running.
+# Stage both files beside their eventual destinations and preserve the
+# previous versions until systemd accepts the new configuration.
 stage=$(mktemp "$bin_dir/.soloist.XXXXXX")
 install -m 755 "$source_binary" "$stage"
-mv -f "$stage" "$bin_dir/soloist"
-stage=
+unit_stage=$(mktemp "$unit_dir/.hutspot-soloist.XXXXXX")
 {
 cat <<'UNIT'
 [Unit]
@@ -107,8 +153,25 @@ RestartPreventExitStatus=10
 
 # Static user service: Hutspot or the user starts it; do not enable at boot.
 UNIT
-} > "$unit_file"
-chmod 644 "$unit_file"
-systemctl --user daemon-reload
-systemctl --user try-restart hutspot-soloist.service
+} > "$unit_stage"
+chmod 644 "$unit_stage"
+if [ -f "$bin_file" ]; then
+    bin_backup=$(mktemp "$bin_dir/.soloist-backup.XXXXXX")
+    cp -p "$bin_file" "$bin_backup"
+fi
+if [ -f "$unit_file" ]; then
+    unit_backup=$(mktemp "$unit_dir/.hutspot-soloist-backup.XXXXXX")
+    cp -p "$unit_file" "$unit_backup"
+fi
+stopped
+# Mark before moving so a signal between commands still restores the old file.
+bin_replaced=1
+mv -f "$stage" "$bin_file"
+stage=
+unit_replaced=1
+mv -f "$unit_stage" "$unit_file"
+unit_stage=
+systemctl --user daemon-reload || fail "Could not reload the user service. Restoring the previous receiver configuration."
+committed=1
+# Do not start or restart a receiver as a side effect of setup.
 echo "Soloist installed. In Hutspot select Spotify Soloist under Settings > Playback engine."

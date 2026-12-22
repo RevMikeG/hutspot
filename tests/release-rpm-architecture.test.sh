@@ -11,7 +11,16 @@ cat > "$tmp/bin/rpm" <<'FAKE'
 case "$1" in
     -qp)
         case "$2" in
-            --qf) filename=${4##*/}; arch=${filename%.rpm}; arch=${arch##*.}
+            --qf)
+                case "$3" in
+                    *FILEMODES*)
+                        printf '%s\t-rwxr-xr-x\n' /usr/bin/hutspot /usr/share/hutspot/tools/setup-soloist.sh
+                        mode=-rwxr-xr-x
+                        [ "${TEST_BAD_MODE:-0}" != 1 ] || mode=-rw-r--r--
+                        printf '%s\t%s\n' /usr/share/hutspot/tools/maintain-soloist.sh "$mode"
+                        exit 0;;
+                esac
+                filename=${4##*/}; arch=${filename%.rpm}; arch=${arch##*.}
                 printf 'hutspot %s %s %s' "$TEST_VERSION" "$TEST_RELEASE" "$arch" ;;
             --requires) printf '%s\n' curl amber-qml-plugin-mpris libatomic
                 if [ "${TEST_64BIT_DEPS:-0}" = 1 ]; then
@@ -26,6 +35,10 @@ case "$1" in
             /usr/share/hutspot/legal/privacy.md /usr/share/hutspot/qml/NativePlayback.js \
             /usr/share/hutspot/tools/setup-soloist.sh /usr/share/hutspot/tools/maintain-soloist.sh \
             /usr/share/hutspot/licenses/LICENSE /usr/share/hutspot/licenses/THIRD_PARTY_NOTICES.txt
+        for p in pages/Home.qml components/HomeRow.qml pages/GuidedSetup.qml pages/SoloistMaintenance.qml pages/ContinueListening.qml pages/PlaybackQueue.qml LibraryState.js SearchCategory.js Spotify.js components/ListeningController.qml; do
+            [ "$p" != pages/Home.qml ] || [ "${TEST_MISSING_HOME:-0}" != 1 ] || continue
+            printf '/usr/share/hutspot/qml/%s\n' "$p"
+        done
         for n in 86 108 128 172 256; do
             echo "/usr/share/icons/hicolor/${n}x${n}/apps/hutspot.png"
         done ;;
@@ -55,6 +68,14 @@ make_elf "$prefix.aarch64.rpm" 2 183
 make_elf "$prefix.armv7hl.rpm" 1 40
 make_elf "$prefix.i486.rpm" 1 3
 sh scripts/check-release-rpm.sh "$prefix.aarch64.rpm" "$prefix.armv7hl.rpm" "$prefix.i486.rpm"
+if TEST_BAD_MODE=1 sh scripts/check-release-rpm.sh "$prefix.aarch64.rpm" > "$tmp/fail" 2>&1; then
+    echo "Incorrectly accepted non-executable helper" >&2; exit 1
+fi
+grep -q 'Missing executable permission' "$tmp/fail"
+if TEST_MISSING_HOME=1 sh scripts/check-release-rpm.sh "$prefix.aarch64.rpm" > "$tmp/fail" 2>&1; then
+    echo "Incorrectly accepted missing Home page" >&2; exit 1
+fi
+grep -q 'Missing /usr/share/hutspot/qml/pages/Home.qml' "$tmp/fail"
 if TEST_64BIT_DEPS=1 sh scripts/check-release-rpm.sh "$prefix.armv7hl.rpm" > "$tmp/fail" 2>&1; then
     echo "Incorrectly accepted 64-bit dependencies in a 32-bit package" >&2
     exit 1

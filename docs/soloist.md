@@ -110,13 +110,13 @@ Check that the executable runs:
 ./soloist --version
 ```
 
-From a checkout of the Hutspot Solo repository, run:
+Stop the managed receiver in Settings before installing or reconfiguring it. From a checkout of the Hutspot Solo repository, run:
 
 ```sh
 sh scripts/setup-soloist.sh /path/to/soloist
 ```
 
-Run the installer as the ordinary user, not root.
+Run the installer as the ordinary user, not root. It leaves the receiver stopped so you can start it when ready. If setup cannot reload the service, it attempts to restore the previous executable and configuration while retaining your saved API key for a retry.
 
 To explicitly enable local control for an existing
 installation:

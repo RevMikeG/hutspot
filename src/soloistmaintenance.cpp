@@ -15,11 +15,18 @@ SoloistMaintenance::SoloistMaintenance(const QString &helperPath, QObject *paren
     connect(&m_timeout, &QTimer::timeout, this, [this]() {
         if (!busy())
             return;
-        m_timedOut = true;
-        if (m_process.state() != QProcess::NotRunning)
-            m_process.kill();
-        else
+        if (m_process.state() == QProcess::NotRunning) {
+            m_timedOut = true;
             complete(-1, false);
+        } else if (!m_timedOut) {
+            // Let the maintenance shell run its cleanup/rollback traps.
+            // Kill only if graceful termination fails.
+            m_timedOut = true;
+            m_process.terminate();
+            m_timeout.start(5000);
+        } else {
+            m_process.kill();
+        }
     });
     connect(&m_process, &QProcess::started, this, [this]() {
         if (!m_pendingKey.isEmpty())
