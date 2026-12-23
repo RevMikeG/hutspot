@@ -19,8 +19,26 @@ private slots:
         QVERIFY(settingsDir.isValid());
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, settingsDir.path());
     }
+    void missingClientId() {
+        QSettings settings;
+        settings.remove("spotify-pkce");
+        settings.sync();
+        Spotify spotify;
+        QVERIFY(spotify.clientId().isEmpty());
+        QSignalSpy browser(&spotify, SIGNAL(openBrowser(QUrl)));
+        QSignalSpy errors(&spotify, SIGNAL(authenticationError(QString)));
+        spotify.doO2Auth("user-read-private");
+        QCOMPARE(browser.count(), 0);
+        QCOMPARE(errors.count(), 1);
+        QVERIFY(spotify.setClientId(QString(32, QLatin1Char('a'))));
+        QVERIFY(spotify.setClientId(QString()));
+        QVERIFY(spotify.clientId().isEmpty());
+        Spotify reopened;
+        QVERIFY(reopened.clientId().isEmpty());
+    }
     void callbackAndState() {
         Spotify spotify;
+        QVERIFY(spotify.setClientId(QString(32, QLatin1Char('a'))));
         QSignalSpy browser(&spotify, SIGNAL(openBrowser(QUrl)));
         QSignalSpy failures(&spotify, SIGNAL(authenticationError(QString)));
         spotify.doO2Auth("user-read-private user-read-playback-state");
