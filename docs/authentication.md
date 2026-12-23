@@ -27,8 +27,8 @@ use, obtain your own eligible registration:
 8. Return to Hutspot Solo and check that the connection is successful.
 
 Hutspot Solo no longer supplies a default Web API client ID. You must enter
-your own eligible registration. Existing explicitly saved IDs are retained;
-if you previously saved the original Hutspot ID, replace it with your own.
+your own eligible registration. Existing personal Client IDs are retained. The old shared Client ID
+and its associated login are removed during migration.
 
 ## Access and permissions
 

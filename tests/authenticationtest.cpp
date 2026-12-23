@@ -19,6 +19,35 @@ private slots:
         QVERIFY(settingsDir.isValid());
         QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, settingsDir.path());
     }
+
+    void legacyClientIdMigration() {
+        const QString legacy = QString::fromLatin1(
+            qgetenv("HUTSPOT_LEGACY_CLIENT_ID"));
+        if (legacy.isEmpty())
+            QSKIP("Legacy Client ID not supplied");
+
+        QSettings settings;
+        settings.remove("spotify-pkce");
+        settings.setValue("spotify-pkce/clientId", legacy);
+        settings.setValue("spotify-pkce/refreshToken", "test-token");
+        settings.sync();
+
+        Spotify spotify;
+        QVERIFY(spotify.clientId().isEmpty());
+        QVERIFY(!settings.contains("spotify-pkce/clientId"));
+        QVERIFY(!settings.contains("spotify-pkce/refreshToken"));
+        QVERIFY(!spotify.setClientId(legacy));
+
+        const QString personal(32, QLatin1Char('a'));
+        QVERIFY(spotify.setClientId(personal));
+
+        Spotify reopened;
+        QCOMPARE(reopened.clientId(), personal);
+
+        settings.remove("spotify-pkce");
+        settings.sync();
+    }
+
     void missingClientId() {
         QSettings settings;
         settings.remove("spotify-pkce");

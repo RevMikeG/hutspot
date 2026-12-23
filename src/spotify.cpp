@@ -12,6 +12,15 @@
 #include <openssl/rand.h>
 
 namespace {
+
+bool isLegacyClientId(const QString &id)
+{
+    return QCryptographicHash::hash(
+        id.trimmed().toLower().toLatin1(),
+        QCryptographicHash::Sha256
+    ).toHex() == "5156521b2b51e5ea3a576be7da69c97a8fe1e350c939d1bbb7097b82688a6160";
+}
+
 const char redirectUri[] = "http://127.0.0.1:8888/";
 const char tokenEndpoint[] = "https://accounts.spotify.com/api/token";
 
@@ -38,6 +47,18 @@ QByteArray encode(const QList<QPair<QString, QString> > &fields)
 Spotify::Spotify(QObject *parent) : QObject(parent)
 {
     clientId_ = settings_.value("spotify-pkce/clientId").toString();
+
+    // Retire the old shared registration without affecting
+    // independently configured Spotify or Soloist credentials.
+    if (isLegacyClientId(clientId_)) {
+        clientId_.clear();
+        settings_.remove("spotify-pkce/clientId");
+    }
+    if (clientId_.isEmpty()) {
+        settings_.remove("spotify-pkce/refreshToken");
+        settings_.remove("spotify-pkce/grantedScope");
+        settings_.sync();
+    }
     signedOut_ = settings_.value("spotify-pkce/signedOut", false).toBool();
     if (!signedOut_) refreshToken_ = settings_.value("spotify-pkce/refreshToken").toString();
     grantedScopeKnown_ = !refreshToken_.isEmpty() && settings_.contains("spotify-pkce/grantedScope");
@@ -87,6 +108,12 @@ bool Spotify::setClientId(const QString &value)
     const QString candidate = value.trimmed();
     if (!candidate.isEmpty() && !QRegExp("[0-9a-fA-F]{32}").exactMatch(candidate)) {
         emit authenticationError(tr("Enter a valid 32-character Spotify client ID."));
+        return false;
+    }
+
+    if (isLegacyClientId(candidate)) {
+        emit authenticationError(
+            tr("The old shared Spotify Client ID is no longer supported. Enter your own Client ID."));
         return false;
     }
     if (candidate == clientId_) return true;
