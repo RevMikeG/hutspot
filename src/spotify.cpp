@@ -12,7 +12,6 @@
 #include <openssl/rand.h>
 
 namespace {
-const char defaultClientId[] = "388f2d2f105b45ef95e159ac87ef5733";
 const char redirectUri[] = "http://127.0.0.1:8888/";
 const char tokenEndpoint[] = "https://accounts.spotify.com/api/token";
 
@@ -38,7 +37,7 @@ QByteArray encode(const QList<QPair<QString, QString> > &fields)
 
 Spotify::Spotify(QObject *parent) : QObject(parent)
 {
-    clientId_ = settings_.value("spotify-pkce/clientId", QString::fromLatin1(defaultClientId)).toString();
+    clientId_ = settings_.value("spotify-pkce/clientId").toString();
     signedOut_ = settings_.value("spotify-pkce/signedOut", false).toBool();
     if (!signedOut_) refreshToken_ = settings_.value("spotify-pkce/refreshToken").toString();
     grantedScopeKnown_ = !refreshToken_.isEmpty() && settings_.contains("spotify-pkce/grantedScope");
@@ -85,8 +84,8 @@ void Spotify::setGrantedScope(const QString &scope, bool known)
 
 bool Spotify::setClientId(const QString &value)
 {
-    const QString candidate = value.trimmed().isEmpty() ? QString::fromLatin1(defaultClientId) : value.trimmed();
-    if (!QRegExp("[0-9a-fA-F]{32}").exactMatch(candidate)) {
+    const QString candidate = value.trimmed();
+    if (!candidate.isEmpty() && !QRegExp("[0-9a-fA-F]{32}").exactMatch(candidate)) {
         emit authenticationError(tr("Enter a valid 32-character Spotify client ID."));
         return false;
     }
@@ -144,6 +143,10 @@ void Spotify::doO2Auth(const QString &scope)
 {
     // A repeated network-connected signal must not invalidate an in-progress login.
     if (server_.isListening() || pending_) return;
+    if (clientId_.isEmpty()) {
+        fail(tr("Enter your own Spotify Client ID in Settings before signing in."));
+        return;
+    }
     if (signedOut_) {
         signedOut_ = false;
         settings_.remove("spotify-pkce/signedOut");
@@ -252,6 +255,10 @@ void Spotify::readCallback(QTcpSocket *socket)
 void Spotify::refreshToken()
 {
     if (signedOut_ || pending_ || server_.isListening()) return;
+    if (clientId_.isEmpty()) {
+        fail(tr("Enter your own Spotify Client ID in Settings."), true);
+        return;
+    }
     if (QDateTime::currentMSecsSinceEpoch() / 1000 < refreshNotBefore_) return;
     if (refreshToken_.isEmpty()) {
         fail(tr("No saved Spotify login. Select Login in Settings."), true);
