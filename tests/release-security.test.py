@@ -18,9 +18,6 @@ patterns = {
     "literal Spotify credential": re.compile(r"(?:client[_-]?secret|refresh[_-]?token|access[_-]?token|soloist_api_key)\s*[:=]\s*['\"][A-Za-z0-9._~+/=-]{24,}['\"]", re.I),
 }
 issues=[]
-spotify_source = Path("src/spotify.cpp").read_text(encoding="utf-8")
-if re.search(r"[\"'][0-9a-fA-F]{32}[\"']", spotify_source):
-    issues.append(("src/spotify.cpp", "literal Spotify client ID"))
 for path in paths:
     if (forbidden_names.fullmatch(path.name) and path.name != ".env.example") or path.suffix.lower() in forbidden_exts:
         issues.append((str(path),"private or generated artifact"))

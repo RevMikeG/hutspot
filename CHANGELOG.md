@@ -1,14 +1,5 @@
 # What's new in Hutspot Solo
 
-## 1.6.5-1
-
-- Removed the bundled Spotify Web API Client ID.
-- Users must supply their own Spotify Client ID.
-- Retired the previous shared authentication registration.
-- Existing personal Client IDs and Soloist API keys are preserved.
-- No changes to playback functionality.
-
-
 ## 1.6.4 — 22 December 2026
 
 - Start compatible audiobooks as native Soloist collections, following the receiver’s chapter queue to the saved chapter before restoring the Spotify resume position. Fall back to individual chapter playback when the receiver cannot confirm the requested chapter.

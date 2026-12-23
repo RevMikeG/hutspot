@@ -26,9 +26,9 @@ use, obtain your own eligible registration:
 7. Authorise the requested access through Spotify in the system browser.
 8. Return to Hutspot Solo and check that the connection is successful.
 
-Hutspot Solo no longer supplies a default Web API client ID. You must enter
-your own eligible registration. Existing personal Client IDs are retained. The old shared Client ID
-and its associated login are removed during migration.
+If you previously used the original Hutspot registration, it may be
+restricted to approved accounts. Your own eligible registration is
+recommended for personal use.
 
 ## Access and permissions
 
